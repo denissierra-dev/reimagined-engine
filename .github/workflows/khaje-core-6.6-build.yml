@@ -52,27 +52,14 @@ jobs:
           make O=/tmp/build ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- olddefconfig
           grep -E "^CONFIG_(SM_GCC_6225|SM_DISPCC_6225|SM_GPUCC_6225|QCOM_CLK_SMD_RPM|PINCTRL_SM6115|INTERCONNECT_QCOM_SM6115|QCOM_MPM|QCOM_RPM_MASTER_STATS|QCOM_WDT|QCOM_TSENS|QCOM_SCM|QCOM_SMEM|QCOM_SMP2P|QRTR|QRTR_SMD|QCOM_Q6V5_PAS|PHY_QCOM_QMP_UFS|PHY_QCOM_USB_SNPS_FEMTO_V2|SCSI_UFS_QCOM|SERIAL_QCOM_GENI|REGULATOR_QCOM_SMD_RPM|QCOM_RPMPD|ARM_QCOM_CPUFREQ_HW|QCOM_GPI_DMA)=" /tmp/build/.config | sort
 
-      - name: Build ARM64 Image, sm6225-samsung-a235m.dtb (W=1) and Khaje Core modules
+      - name: Build ARM64 Image, modules and sm6225-samsung-a235m.dtb (W=1)
         run: |
           set -o pipefail
           cd /tmp/linux-6.6
           make O=/tmp/build ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- -j"$(nproc)" \
-            Image qcom/sm6225-samsung-a235m.dtb 2>&1 | tee /tmp/build/image-build.log
+            Image modules qcom/sm6225-samsung-a235m.dtb 2>&1 | tee /tmp/build/image-modules-build.log
           make O=/tmp/build ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- W=1 \
             qcom/sm6225-samsung-a235m.dtb 2>&1 | tee /tmp/build/dtb-w1.log
-          # Build vmlinux.symvers and compile Khaje Core in-tree modules (.ko)
-          make O=/tmp/build ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- -j"$(nproc)" \
-            drivers/clk/qcom/dispcc-sm6225.o \
-            drivers/clk/qcom/gpucc-sm6225.o \
-            drivers/soc/qcom/rpm_master_stats.o \
-            drivers/remoteproc/qcom_q6v5_pas.o 2>&1 | tee /tmp/build/khaje-modules-obj.log
-          # Link standalone Khaje Core .ko modules against vmlinux.symvers
-          make O=/tmp/build ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- -j"$(nproc)" \
-            KBUILD_MODPOST_WARN=1 M=drivers/clk/qcom modules 2>&1 | tee /tmp/build/clk-modules.log
-          make O=/tmp/build ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- -j"$(nproc)" \
-            KBUILD_MODPOST_WARN=1 M=drivers/soc/qcom modules 2>&1 | tee /tmp/build/soc-modules.log
-          make O=/tmp/build ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- -j"$(nproc)" \
-            KBUILD_MODPOST_WARN=1 M=drivers/remoteproc modules 2>&1 | tee /tmp/build/rproc-modules.log
 
       - name: Validate DTB structure, reserved-memory, resources and single-DTB dt-schema
         run: |
