@@ -1,0 +1,141 @@
+From f35806a96674a33eaec8a9b06206b3fd3682b8a0 Mon Sep 17 00:00:00 2001
+From: Codex Integration <codex-integration@localhost>
+Date: Fri, 4 Dec 2026 11:35:26 -0600
+Subject: [PATCH 09/11] docs: hand off OpenUSB integration and remaining A23
+ blockers
+
+---
+ HANDOFF_COMPILACION_A23_6_6.md   | 21 ++++++++++++---------
+ INTEGRACION_OPENUSB_6_6.md       | 30 ++++++++++++++++++++++++++++++
+ MATRIZ_COMPATIBILIDAD_A23_6_6.md | 12 ++++++++++--
+ 3 files changed, 52 insertions(+), 11 deletions(-)
+ create mode 100644 INTEGRACION_OPENUSB_6_6.md
+
+diff --git a/HANDOFF_COMPILACION_A23_6_6.md b/HANDOFF_COMPILACION_A23_6_6.md
+index d6719780d..e8796b160 100644
+--- a/HANDOFF_COMPILACION_A23_6_6.md
++++ b/HANDOFF_COMPILACION_A23_6_6.md
+@@ -1,22 +1,24 @@
+-# Traspaso al agente de GitHub Actions — A23 Khaje + OpenModem + OpenBluetooth
++# Traspaso al agente de GitHub Actions — A23 Khaje + OpenModem + OpenBluetooth + OpenUSB
+ 
+ ## Identidad reproducible
+ 
+ - Repositorio kernel de integración local: `/home/denissierra/.gemini/antigravity/scratch/a23-6.6-integration` (clon local con historial Git compartido mediante alternates); ramas Khaje, Bluetooth y la integración anterior intactas.
+ - Linux upstream v6.6.163: `e2bb30811e063ce0db964484357973b855b06572`.
+ - Base Khaje **intacta**: rama `khaje-core/sm6225-6.6`, commit `f2b0b8d3143163e2521c7ef60af51638bdade5bd` (12 commits desde upstream). La serie de 12 parches Khaje aplicada en el CI de [run 47284154029](https://github.com/denissierra-dev/reimagined-engine/actions/runs/47284154029) concluyó `success`: Image, módulos y DTB, con la salvedad de que el paso `dtbs_check` usa `|| true`.
+-- Rama de entrega: `integration/a23-6.6`; commits adaptados `bb17705db7ea8b65125699d4027006efda04ffa7` (Bluetooth DTS/Kconfig), `3236f8e396de0e64553aca8b0074cd305ffebc47` (OpenModem Kconfig) y `569d8c009ddf675661cecc472f335a6fc51760d2` (Android IPC/IPv6/ESP), más commit de documentación de esta entrega. No se cherry-pickeó `ae6a2b627` porque duplicaría UART/reguladores de Khaje.
++- Integración previa verificada: `950414c830ece7f295c05e97c270685b42051001` (OpenModem `3236f8e39`, OpenBluetooth `d9e89d590`, configuración común `569d8c009`, DTS Bluetooth `bb17705db` y documentación). No se usó la rama antigua basada en `564a4228`.
++- OpenUSB original: `5f4d0e41f89e39957c30fc924af76f735d1e7f38` y `800c19cf0f932007a34488c202840ffd73a9786f`, rama `openusb/a23-6.6`. Sus dos parches ordenados pasaron `git apply --check` juntos sobre `950414c8`; `git am` produjo `0ac93b19b03d6affa3fa53e1fff325bb8d9a5ce8` (DTS/Kconfig) y `29263be0d09b6a271c81d117ccbae21ef9ffc98a` (DTS SoC/bindings). El orden de configuración común se documentó en `6eb351e0cdefe32829f8df52f590a7c094a6e2da`.
+ - Proyecto CI Khaje existente: `/home/denissierra/KhajeCore-A23/ci-repo`, remoto `https://github.com/denissierra-dev/reimagined-engine`; su rama `main` y workflow quedaron intactos. La integración nueva no se publicó ni se compiló.
+-- Serie reproducible de cinco parches en `/home/denissierra/.gemini/antigravity/scratch/a23-6.6-patches/` (`0001` OpenModem, `0002` OpenBluetooth, `0003` configuración común, `0004` Device Tree, `0005` documentación). Se regenera con `git format-patch f2b0b8d3143163e2521c7ef60af51638bdade5bd..integration/a23-6.6` desde este checkout. No contiene capturas, claves, firmware ni registros privados. El commit final y los parches son accesibles al agente CI mediante estas rutas locales compartidas. No se hizo push.
++- Serie completa ordenada en `/home/denissierra/.gemini/antigravity/scratch/a23-6.6-patches/`, desde Khaje `f2b0b8d31` hasta el HEAD de `integration/a23-6.6`; regenerar con `git format-patch --output-directory /home/denissierra/.gemini/antigravity/scratch/a23-6.6-patches f2b0b8d3143163e2521c7ef60af51638bdade5bd..integration/a23-6.6`. Incluye los cinco commits anteriores y los nuevos USB, configuración y documentación. No contiene FDT crudo, capturas, claves ni firmware. No se hizo push.
++- Auxiliar ADB separado del kernel: `/home/denissierra/.gemini/antigravity/scratch/a23-6.6-userspace/openusb-adb.sh` (copia de `OpenUSB-A23/userspace/`, SHA-256 `a4d24c71e08687fe7c68f3e38781d4860f29c22c045ed5f19c8a954ec0a2efe0`), con sintaxis de shell comprobada. No se ejecutó sobre el teléfono ni se empaquetó en una imagen.
+ 
+ ## Comprobaciones solicitadas en GitHub Actions
+ 
+ 1. Partir de `f2b0b8d3143163e2521c7ef60af51638bdade5bd` o reconstruirlo desde `v6.6.163` con los 12 parches Khaje, incluido `0012` de MPM. Aplicar después los commits de esta entrega en orden. [Git cherry-pick](https://git-scm.com/docs/git-cherry-pick) describe la reproducción por commits; `git am` admite los parches generados.
+-2. Resolver Kconfig con `arch/arm64/configs/defconfig`, luego `khaje-core-a235m.config`, `openmodem-a235m.config`, `openbluetooth-a235m.config`, `a235m-integration.config`; ejecutar `olddefconfig` en CI y comparar opciones solicitadas con `.config` resuelta. Revisar `CONFIG_QCOM_IPA=m`, `CONFIG_RMNET=y`, BT/HCI QCA, PAS, QRTR, Binder, IPv6 y ESP.
+-3. Compilar en CI `Image`, `qcom/sm6225-samsung-a235m.dtb`, módulos (incluidos PAS e IPA si quedan `m`). Ninguna compilación local fue ejecutada para esta integración.
+-4. Ejecutar `dtbs_check` contra los esquemas del mismo checkout 6.6.163 y **propagar su fallo** al job; el workflow Khaje anterior usa `|| true`, así que un run verde no demostraría `dtbs_check` satisfactorio. Revisar también `W=1` del DTB y `git diff --check`.
+-5. Auditar DTB: `serial@4a8c000` e hijo `bluetooth` presentes y deshabilitados; reguladores `l9/l16/l17/l23` únicos; `remoteproc@6080000`, I2C3, SPI3, UART3 deshabilitados; UART4 consola habilitado; no solapamientos de MMIO o memoria reservada. Revisar phandles e IRQ 330.
+-6. Conservar como objetivos separados `Image`, `modules` y `qcom/sm6225-samsung-a235m.dtb`; no hay DTBO A23 nuevo en esta serie. Publicar solo artefactos de build libres de material privado: `.config` resuelta, logs sanitizados, `Image`, DTB, módulos compilados conforme a licencia y hashes. No incluir firmware, EFS, persist, logs de radio privados ni claves.
++2. Resolver Kconfig con `arch/arm64/configs/defconfig`, luego `khaje-core-a235m.config`, `openmodem-a235m.config`, `openbluetooth-a235m.config`, `openusb-a235m.config` y `a235m-integration.config`; ejecutar `olddefconfig` **en CI** y comparar `.config` resuelta. Revisar `CONFIG_QCOM_IPA=m`, `CONFIG_RMNET=y`, BT/HCI QCA, PAS, QRTR, Binder, IPv6 y ESP; exigir `CONFIG_USB_DWC3=y`, `CONFIG_USB_DWC3_GADGET=y`, `CONFIG_USB_DWC3_QCOM=y`, `CONFIG_PHY_QCOM_USB_SNPS_FEMTO_V2=y`, `CONFIG_USB_GADGET=y`, `CONFIG_CONFIGFS_FS=y`, `CONFIG_USB_CONFIGFS=y`, `CONFIG_USB_CONFIGFS_F_FS=y` y `CONFIG_USB_F_FS=y` para el camino de arranque temprano.
++3. Reutilizar la infraestructura ccache existente y compilar **en GitHub Actions** `Image`, `modules` y `qcom/sm6225-samsung-a235m.dtb`. En esta entrega no se compilaron fuentes ni se inició Actions.
++4. Ejecutar `dt_binding_check` para los bindings DWC3/PHY y `dtbs_check` para el A235M DTB con esquemas del mismo checkout 6.6.163. **Propagar fallos** al job: el workflow Khaje anterior usa `|| true` en `dtbs_check`. Distinguir errores previos Khaje de los nuevos USB; revisar también `W=1` y `git diff --check`.
++5. Auditar DTB: `serial@4a8c000` e hijo Bluetooth, `remoteproc@6080000`, I2C3, SPI3 y UART3 deshabilitados; IPA sin nodo. USB wrapper único `0x04ef8800`, core `0x04e00000`, PHY HS `0x01613000` habilitados; core en peripheral/high-speed con un PHY; IRQ de wrapper 302/422/184/188 con nombres y tipos correctos; core SPI 255. Confirmar PM6125 L4A/L12A/L15A, SID `0x120`, clocks, resets, phandles y ausencia de duplicados/solapamientos.
++6. No hay DTBO A23 nuevo en esta serie. Compartir solo `.config` resuelta, logs sanitizados, `Image`, DTB, módulos compilados conforme a licencia y hashes. Excluir el FDT original, firmware, EFS, persist, registros privados y claves. El auxiliar ADB requiere integración posterior con init/FunctionFS y `adbd` autenticado; no ejecutarlo ni desactivar SELinux.
+ 
+ ## Riesgos conocidos
+ 
+@@ -25,5 +27,6 @@
+ - ROM Bluetooth y firmware/NVM no confirmados; `qcom,wcn3990-bt` es provisional y permanece deshabilitado. GPIO87 no tiene función eléctrica demostrada.
+ - Los resultados 4.19 de OpenModem no prueban funcionamiento 6.6. El contrato de nombres de interfaz y multiplexación necesita adaptación de usuario futura; no se tocaron árboles de otro agente.
+ - HAL Bluetooth Android, VINTF, SELinux, audio e IMS continúan fuera de esta integración de kernel.
++- USB-C attach y VBUS dependen de S2MU106 (I²C `34-003c` observado en 4.19), sin controlador 6.6 integrado. El modo preparado es gadget HS; enumeración y ADB en 6.6 permanecen sin prueba física.
+ 
+-Al finalizar CI, devolver commit usado, `.config` resuelta, resultado de `Image`, DTB, `dtbs_check` **sin ocultar fallos**, errores/warnings relevantes y hashes de artefactos. No flashear ni probar físicamente.
++Al finalizar CI, devolver commit usado, `.config` resuelta, resultado de `Image`, módulos, DTB, `dt_binding_check` y `dtbs_check` **sin ocultar fallos**, errores/warnings relevantes y hashes de artefactos. No flashear ni probar físicamente.
+diff --git a/INTEGRACION_OPENUSB_6_6.md b/INTEGRACION_OPENUSB_6_6.md
+new file mode 100644
+index 000000000..aad04b7e4
+--- /dev/null
++++ b/INTEGRACION_OPENUSB_6_6.md
+@@ -0,0 +1,30 @@
++# OpenUSB A235M sobre la integración Khaje 6.6.163
++
++## Procedencia y alcance
++
++La rama `integration/a23-6.6` partía exactamente de `950414c830ece7f295c05e97c270685b42051001`, que incluye Khaje `f2b0b8d3143163e2521c7ef60af51638bdade5bd`, OpenModem y OpenBluetooth. Los parches ordenados de `/home/denissierra/OpenUSB-A23/patches/series/` pasaron juntos `git apply --check` sobre ese commit. Se aplicaron con `git am`: el original `5f4d0e41f89e39957c30fc924af76f735d1e7f38` corresponde a `0ac93b19b03d6affa3fa53e1fff325bb8d9a5ce8`; el original `800c19cf0f932007a34488c202840ffd73a9786f` a `29263be0d09b6a271c81d117ccbae21ef9ffc98a`. El orden de fragmentos se actualizó en `6eb351e0cdefe32829f8df52f590a7c094a6e2da`. No se compiló localmente ni se ejecutó GitHub Actions.
++
++## Recursos y controladores
++
++| Recurso | Archivo, función o binding en Linux 6.6.163 | Decisión |
++|---|---|---|
++| Wrapper DWC3 | `arch/arm64/boot/dts/qcom/sm6115.dtsi:usb@4ef8800`; `drivers/usb/dwc3/dwc3-qcom.c:dwc3_qcom_of_match`, `dwc3_qcom_setup_irq` | El nodo único heredado se habilita en el DTS A235M. El compatible SM6225 conserva el fallback `qcom,dwc3` que reconoce el driver. No se duplica MMIO, reloj, reset ni GDSC. |
++| Core DWC3 | `sm6115.dtsi:usb@4e00000`; `drivers/usb/dwc3/core.c:of_dwc3_match` | Se conserva `snps,dwc3`; la placa limita `dr_mode` a `peripheral`, velocidad a `high-speed` y usa solo `usb2-phy`. El core SPI 255 permanece heredado. |
++| PHY HS | `sm6225.dtsi:&usb_hsphy`; `drivers/phy/qualcomm/phy-qcom-snps-femto-v2.c:qcom_snps_hsphy_of_match_table` | Se habilita el PHY existente. El fallback `qcom,usb-snps-hs-7nm-phy` coincide con el driver. L4A/L12A/L15A, clock XO y reset pertenecen a Khaje. |
++| Wake IRQ | `sm6225-samsung-a235m.dts:&usb`; `Documentation/devicetree/bindings/usb/qcom,dwc3.yaml` | SPI 302 nivel (`pwr_event_irq`), 422 nivel (`ss_phy_irq`), 184 flanco ascendente (`dp_hs_phy_irq`) y 188 flanco ascendente (`dm_hs_phy_irq`) provienen del FDT activo 4.19 y de `/proc/interrupts` cuando existe handler. `dwc3_qcom_setup_irq` solicita DP/DM/SS por nombre; no solicita `pwr_event_irq`. |
++| Binding PHY | `Documentation/devicetree/bindings/phy/qcom,usb-snps-femto-v2.yaml` | Se agrega el compatible SM6225 junto con el fallback 7 nm, según el esquema del checkout. |
++| SMMU/ICC | `sm6115.dtsi` SID `0x120`; proveedores Khaje | No se crea segundo SMMU ni ruta ICC especulativa. La ruta USB carece de voto ICC explícito; revisar si el tráfico se estanca. |
++
++Los cuatro IRQ de wake se contrastan en `/home/denissierra/OpenUSB-A23/docs/USB_LIVE_HARDWARE_VALIDATION.md`. El FDT crudo y otros registros privados de `/home/denissierra/OpenUSB-A23/evidence/` quedan excluidos. El esquema se comprueba en CI con `dt_binding_check` y `dtbs_check` del checkout 6.6.163 conforme a la [guía de bindings](https://docs.kernel.org/devicetree/bindings/writing-schema.html).
++
++## Configuración común y ADB
++
++La resolución de Kconfig en CI debe usar, en orden, `defconfig`, `khaje-core-a235m.config`, `openmodem-a235m.config`, `openbluetooth-a235m.config`, `openusb-a235m.config` y `a235m-integration.config`; el fragmento OpenUSB solicita `USB_GADGET`, `USB_DWC3`, `USB_DWC3_GADGET`, `USB_DWC3_QCOM`, `PHY_QCOM_USB_SNPS_FEMTO_V2`, `CONFIGFS_FS`, `USB_CONFIGFS` y `USB_CONFIGFS_F_FS` como `y`. El Kconfig 6.6 hace que `USB_CONFIGFS_F_FS` seleccione `USB_F_FS`. Estos componentes integrados evitan depender de la carga de módulos para la vía de recuperación USB; la `.config` final debe verificarse en CI.
++
++El auxiliar `/home/denissierra/OpenUSB-A23/userspace/openusb-adb.sh` se conserva como artefacto de espacio de usuario separado del kernel. Su secuencia es `prepare` → iniciar `adbd` compatible con FunctionFS → `bind`, tras publicarse descriptores y endpoints. [FunctionFS](https://docs.kernel.org/6.6/usb/functionfs.html) exige descriptores antes de añadir la función; [ConfigFS gadget](https://docs.kernel.org/usb/gadget_configfs.html) describe la creación de configuración y su enlace al UDC. La futura imagen Android/recovery debe aportar init, montaje, permisos SELinux, `adbd` [AOSP](https://android.googlesource.com/platform/packages/modules/adb/) con autenticación efectiva y una política de autorización para el host. El auxiliar no configura ni desactiva la autenticación. No se ha ejecutado en el teléfono.
++
++## Límites pendientes
++
++El 4.19 activo asocia el controlador USB-C/MUIC S2MU106 en I²C `34-003c` y observa rol UFP/sink/device. No hay driver abierto S2MU106 integrado para 6.6; el comportamiento de VBUS y attach USB-C al arrancar 6.6 sigue sin probarse. El wrapper usa el VBUS override Qualcomm y se ha preparado únicamente gadget USB 2.0; no se habilitan host, OTG, carga ni SuperSpeed. No se inventaron propiedades de S2MU106 ni ajustes PHY. El éxito de compilación o validación DT no demostraría enumeración, ADB ni funcionamiento físico.
++
++MPSS, IPA y Bluetooth permanecen deshabilitados por los bloqueos registrados en los informes previos.
+diff --git a/MATRIZ_COMPATIBILIDAD_A23_6_6.md b/MATRIZ_COMPATIBILIDAD_A23_6_6.md
+index 944184028..471708e69 100644
+--- a/MATRIZ_COMPATIBILIDAD_A23_6_6.md
++++ b/MATRIZ_COMPATIBILIDAD_A23_6_6.md
+@@ -1,6 +1,6 @@
+ # Matriz A23 6.6.163
+ 
+-Base Khaje `f2b0b8d3143163e2521c7ef60af51638bdade5bd`, 12 commits sobre Linux 6.6.163. **Integrado** significa presente en código o DTS, **configurado** significa solicitado por un fragmento, **compilado** exige el resultado remoto del commit indicado y **funcional** exige prueba física; estos estados son independientes.
++Base Khaje `f2b0b8d3143163e2521c7ef60af51638bdade5bd`, 12 commits sobre Linux 6.6.163; OpenUSB se incorporó sobre la integración `950414c830ece7f295c05e97c270685b42051001`. **Integrado** significa presente en código o DTS, **configurado** significa solicitado por un fragmento, **compilado** exige el resultado remoto del commit indicado y **funcional** exige prueba física; estos estados son independientes.
+ 
+ | Componente | Fuente/versión, recurso y justificación | Estado actual | Dependencia pendiente |
+ |---|---|---|---|
+@@ -15,6 +15,10 @@ Base Khaje `f2b0b8d3143163e2521c7ef60af51638bdade5bd`, 12 commits sobre Linux 6.
+ | Bluetooth UART | `sm6225.dtsi:uart3` Khaje `87f56ad70` + GPIO en `sm6225-samsung-a235m-openbluetooth.dtsi` `bb17705db7ea8b65125699d4027006efda04ffa7` | Integrado, deshabilitado | Mapeo pin/energía, ROM ID. |
+ | Bluetooth QCA | `drivers/bluetooth/hci_qca.c`, `btqca.c`, Linux 6.6.163 | Fuente presente/configurada; no se modificó | Firmware y NVM, HCI físico. |
+ | Binder/IPv6/ESP | `drivers/android/`, `net/ipv6/`, `net/xfrm/`; `569d8c009ddf675661cecc472f335a6fc51760d2` | Kconfig solicitado | Kconfig resuelto y entorno Android. |
++| USB DWC3/PHY HS | `sm6225.dtsi`, `sm6225-samsung-a235m.dts`; OpenUSB `0ac93b19b`, `29263be0d` | Integrado y habilitado en DTS; compilación de esta rama pendiente | VBUS, attach USB-C, reset/clock/ICC y enumeración física. |
++| USB wake IRQ | SPI 302/422/184/188 del FDT activo 4.19; binding `qcom,dwc3.yaml` en `29263be0d` | Integrado en DTS y schema; DP/DM de flanco ascendente | `dt_binding_check`, `dtbs_check`, wake real. |
++| ADB FunctionFS | `openusb-a235m.config`; auxiliar de usuario separado | Kconfig solicitado `=y`, auxiliar no ejecutado | Init, `adbd` autenticado, FunctionFS, SELinux y autorización del host. |
++| USB-C/S2MU106 | I²C `34-003c`, rol UFP/sink/device observado en 4.19 | Referencia documentada; sin driver 6.6 | VBUS/attach y gestión de rol sin suponer hardware no verificado. |
+ | IMS/VoLTE | PhhIMS v39 del release 4.19; 130 pruebas locales previas | Conservado como referencia; no portado ni validado en 6.6 | IPsec real, renovación IMS, audio/telefonía completos. |
+ 
+ ## Auditoría de recursos compartidos
+@@ -23,6 +27,7 @@ Base Khaje `f2b0b8d3143163e2521c7ef60af51638bdade5bd`, 12 commits sobre Linux 6.
+ - PM6125 `l9/l16/l17/l23` existe **una sola vez**, en DTS de placa Khaje. Bluetooth usa phandles, no crea reguladores.
+ - Modem `remoteproc@6080000` heredado, memoria `pil_modem_mem` reemplazada en DTS A23; no se añadió otro nodo MPSS ni IPA.
+ - SMMU e interconnects existentes no se alteraron; el mapeo específico IPA Khaje está pendiente y bloquea su habilitación.
++- USB reutiliza el wrapper `0x04ef8800`, core `0x04e00000`, PHY `0x01613000`, SID `0x120`, clocks, resets, GDSC y PM6125 L4A/L12A/L15A de Khaje. No añade nodos ni reguladores duplicados. MPSS, IPA y Bluetooth siguen deshabilitados.
+ - Se verificaron estáticamente etiquetas y nombres; el agente CI debe confirmar phandles y conflictos en el DTB final.
+ 
+ ## Fuentes del checkout inspeccionadas
+@@ -41,8 +46,11 @@ Todas las rutas requeridas existen en `f2b0b8d31`. La tabla identifica la funci
+ | `drivers/tty/serial/qcom_geni_serial.c` | `qcom_geni_serial_probe` | Khaje `87f56ad70`, DTS `bb17705db`; reutiliza UART3 sin duplicar MMIO/IRQ. |
+ | `Documentation/devicetree/bindings/` | `net/bluetooth/qualcomm-bluetooth.yaml`, `serial/qcom,serial-geni-qcom.yaml` | DTS `bb17705db`; validar con esquemas 6.6 y [guía de schemas](https://www.kernel.org/doc/html/v6.9/devicetree/bindings/writing-schema.html). |
+ | `arch/arm64/boot/dts/qcom/` | `sm6115.dtsi:remoteproc_mpss`, `sm6225.dtsi:uart3`, `sm6225-samsung-a235m.dts` | Khaje `87f56ad70`/`f2b0b8d31`, DTS `bb17705db`; recursos y phandles de SoC/placa. |
++| `drivers/usb/dwc3/dwc3-qcom.c`, `core.c` | `dwc3_qcom_of_match`, `dwc3_qcom_setup_irq`, `of_dwc3_match` | OpenUSB `0ac93b19b`/`29263be0d`; fallbacks `qcom,dwc3` y `snps,dwc3` presentes en 6.6. |
++| `drivers/phy/qualcomm/phy-qcom-snps-femto-v2.c` | `qcom_snps_hsphy_of_match_table` | OpenUSB `29263be0d`; fallback `qcom,usb-snps-hs-7nm-phy` presente en 6.6. |
++| `Documentation/devicetree/bindings/usb/qcom,dwc3.yaml`, `phy/qcom,usb-snps-femto-v2.yaml` | Compatibles SM6225 y cuatro IRQ wake | OpenUSB `29263be0d`; [guía de schemas](https://docs.kernel.org/devicetree/bindings/writing-schema.html). |
+ 
+-El alcance de cada commit nuevo es Kconfig o DTS. Los controladores y funciones anteriores se reutilizan sin modificación. No se emplearon APIs de versiones posteriores a 6.6.
++Los controladores anteriores se reutilizan sin modificación. OpenUSB cambia Kconfig, DTS y bindings del checkout 6.6.163; no introduce APIs de versiones posteriores.
+ 
+ ## Requisitos Android
+ 
+-- 
+2.56.1
+

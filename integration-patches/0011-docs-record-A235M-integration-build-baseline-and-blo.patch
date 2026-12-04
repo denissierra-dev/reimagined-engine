@@ -1,0 +1,123 @@
+From 7097c980430d9daa10293efd5b4feda2595e4fa5 Mon Sep 17 00:00:00 2001
+From: Khaje Core Build Agent <khaje-build@localhost>
+Date: Fri, 4 Dec 2026 11:47:41 -0600
+Subject: [PATCH 11/11] docs: record A235M integration build baseline and
+ blockers
+
+---
+ BUILD_ERRORS.md             | 10 ++++++++++
+ BUILD_INTEGRATION_STATUS.md | 14 ++++++++++++++
+ BUILD_MANIFEST.md           | 11 +++++++++++
+ KHAJE_CORE_BUILD_REPORT.md  | 22 ++++++++++++++++++++++
+ KHAJE_CORE_PROGRESS.md      | 14 ++++++++++++++
+ 5 files changed, 71 insertions(+)
+ create mode 100644 BUILD_ERRORS.md
+ create mode 100644 BUILD_INTEGRATION_STATUS.md
+ create mode 100644 BUILD_MANIFEST.md
+ create mode 100644 KHAJE_CORE_BUILD_REPORT.md
+ create mode 100644 KHAJE_CORE_PROGRESS.md
+
+diff --git a/BUILD_ERRORS.md b/BUILD_ERRORS.md
+new file mode 100644
+index 000000000..b7d93e099
+--- /dev/null
++++ b/BUILD_ERRORS.md
+@@ -0,0 +1,10 @@
++# Errores y advertencias de compilación
++
++Fecha 2026-12-04. Rama `integration/a23-6.6`, HEAD `eada13d3586ce78575a2d3c46c70c7811a500af8`; GCC cruzado 16.2.1, `ARCH=arm64`, O= aislado. CI de esta integración: NOT TESTED; último run base [47284154029](https://github.com/denissierra-dev/reimagined-engine/actions/runs/47284154029), 33m47s.
++
++1. **Resuelto localmente, Kconfig Bluetooth.** `openbluetooth-a235m.config` solicitaba `CONFIG_BT=y`, `CONFIG_BT_HCIUART=y` y `CONFIG_BT_QCA=y`, pero `olddefconfig` resolvía los tres a `m` porque `CONFIG_RFKILL=m` en defconfig limita `BT` (`net/bluetooth/Kconfig:9`). Se añadió `CONFIG_RFKILL=y` al fragmento común de integración. Repetición de `olddefconfig`: los cuatro símbolos resuelven a `y`. Pendiente de CI.
++2. **Advertencias activas, DTB.** `W=1` reporta `avoid_unnecessary_addr_size` en `sm6115.dtsi:1567` y `graph_child_address` en `sm6115.dtsi:1525`. Son líneas heredadas; informe para responsable de Khaje/DT, sin modificar el DTS de otro agente. DTB generado con SHA256 `e6c0101e2a2f084c3b85ad61470d4de3a96a62e06142665854ed5bfa7cdd6e6d`.
++3. **Validación no concluyente en CI base.** El workflow usa `CHECK_DTBS=y ... || true`; el [run 47284154029](https://github.com/denissierra-dev/reimagined-engine/actions/runs/47284154029) registra fallos de schema para compatibles y propiedades de RPMCC, PHY, UFS, GPU, MDSS, APCS y temporizador, pero conserva estado global `success`. Requiere dueño de cada DTS/binding y nueva validación estricta; no se alteraron compatibles para silenciarla.
++4. **Histórico resuelto, infraestructura.** El [run fallido 47278480154](https://github.com/denissierra-dev/reimagined-engine/actions/runs/47278480154) terminó en `__modfinal` por falta de `drivers/clk/qcom/lpass-gfm-sm8250.ko`; el workflow posterior dejó de usar la selección parcial de módulos y el [run 47280286294](https://github.com/denissierra-dev/reimagined-engine/actions/runs/47280286294) completó Image y módulos in-tree. Conservar para regresiones; no repetir el run antiguo.
++
++Registros locales originales: `../a23-6.6-validation/{merge,olddefconfig,dtb-w1}.log`. Cambios: una línea Kconfig; `git diff --check` PASS. Próximo paso: CI completo de la integración con registros y schema sin supresión de errores.
+diff --git a/BUILD_INTEGRATION_STATUS.md b/BUILD_INTEGRATION_STATUS.md
+new file mode 100644
+index 000000000..c90ed685a
+--- /dev/null
++++ b/BUILD_INTEGRATION_STATUS.md
+@@ -0,0 +1,14 @@
++# Estado de integración
++
++Fecha 2026-12-04. Rama `integration/a23-6.6`, HEAD `eada13d3586ce78575a2d3c46c70c7811a500af8`, incluido `RFKILL=y` en `eada13d35`. Configuración, herramientas, run y duración: `KHAJE_CORE_BUILD_REPORT.md`. La evidencia de compilación remota corresponde solo a base Khaje [run 47284154029](https://github.com/denissierra-dev/reimagined-engine/actions/runs/47284154029), 33m47s.
++
++| Componente / responsable | Commit integrado | Dependencias | Compilación de integración | Validación / bloqueo |
++|---|---|---|---|---|
++| Khaje Core / agente Khaje | `f2b0b8d31` y 11 previos | GCC/ARM64, DT, PMIC, clocks | Base: PASS WITH WARNINGS; integración: NOT TESTED | Schema no estricto; arranque pendiente. |
++| OpenModem / agente OpenModem | `3236f8e39` | QRTR, SMEM, PAS, IPA, RMNET | Kconfig PASS; Image/módulos NOT TESTED | MPSS/IPA sin DT habilitado ni datos de plataforma completos. |
++| OpenBluetooth / agente OpenBluetooth | `d9e89d590`, `bb17705db` | RFKILL, GENI UART, firmware, reguladores | Kconfig PASS tras ajuste RFKILL; Image NOT TESTED | DTS deshabilitado; ROM y energía pendientes. |
++| OpenUSB / agente OpenUSB | `0ac93b19b`, `29263be0d` | DWC3, PHY, PM6125, clocks, S2MU106 | Kconfig PASS; DTB PASS WITH WARNINGS; Image NOT TESTED | `dt_binding_check`, `dtbs_check`, attach y VBUS pendientes. |
++| Android IPC/red común / integración | `569d8c009`, `6eb351e0c`; RFKILL local | Binder, IPv6, ESP, FunctionFS | Kconfig PASS; Image NOT TESTED | Requiere compilación CI y configuración de usuariospace. |
++| Pantalla, audio, sensores, cámaras, almacenamiento, memoria, energía, seguridad / agentes respectivos | Sin entrega nueva verificada en esta serie | DT, controladores y firmware específicos | NOT TESTED para integración | No atribuir el PASS de Khaje a estos subsistemas. |
++
++El DTB local tiene SHA256 `e6c0101e2a2f084c3b85ad61470d4de3a96a62e06142665854ed5bfa7cdd6e6d`. No hay Image, módulos ni hashes de ellos para este commit. Estado máximo B1; próxima acción: publicar la serie de integración con el ajuste de Kconfig en la infraestructura CI y ejecutar Image, módulos, DTB y schema estricto, con manifiesto completo.
+diff --git a/BUILD_MANIFEST.md b/BUILD_MANIFEST.md
+new file mode 100644
+index 000000000..ec5ff3ece
+--- /dev/null
++++ b/BUILD_MANIFEST.md
+@@ -0,0 +1,11 @@
++# Manifiesto de compilación
++
++Fecha 2026-12-04. Fuente local: rama `integration/a23-6.6`, HEAD `eada13d3586ce78575a2d3c46c70c7811a500af8` incluido el commit `eada13d35` de `CONFIG_RFKILL=y`. Salida aislada: `../a23-6.6-validation/`. Configuración: defconfig ARM64 + fragmentos Khaje, OpenModem, OpenBluetooth, OpenUSB y común. GCC cruzado 16.2.1, GCC host 16.2.1, DTC 1.8.1 instalado; Clang/LLD no disponibles. Run CI para esta fuente: ninguno. Duración local: no medida instrumentalmente.
++
++| Artefacto local | Estado | SHA256 |
++|---|---|---|
++| `arch/arm64/boot/dts/qcom/sm6225-samsung-a235m.dtb` bajo el directorio O= | PASS WITH WARNINGS; generado con W=1 | `e6c0101e2a2f084c3b85ad61470d4de3a96a62e06142665854ed5bfa7cdd6e6d` |
++| `.config`, `merge.log`, `olddefconfig.log`, `dtb-w1.log` bajo O= | Disponibles | Hashes pendientes de manifiesto CI, pendientes del siguiente run CI. |
++| Image, Image.gz, vmlinux, System.map, `.ko`, Module.symvers, modules.order, modules.builtin, DTBO | NOT TESTED / no generados para esta integración | — |
++
++Artefacto remoto anterior: [run 47284154029](https://github.com/denissierra-dev/reimagined-engine/actions/runs/47284154029), commit CI `6ae866d187ad6c6618d1741432b5a5834ae85f01`, fuente Khaje `f2b0b8d3143163e2521c7ef60af51638bdade5bd`, 33m47s, ZIP SHA256 `41b88276d30a3f22802be74f9593ecb206832d0cb52d34457f303785e5413657`. Sus productos no se reutilizan como productos de la integración. Lista y límites en `KHAJE_CORE_BUILD_REPORT.md`.
+diff --git a/KHAJE_CORE_BUILD_REPORT.md b/KHAJE_CORE_BUILD_REPORT.md
+new file mode 100644
+index 000000000..409d2a45c
+--- /dev/null
++++ b/KHAJE_CORE_BUILD_REPORT.md
+@@ -0,0 +1,22 @@
++# Khaje Core 6.6 — informe de compilación
++
++Fecha: 2026-12-04. Rama: `integration/a23-6.6`. Commit inspeccionado: `eada13d3586ce78575a2d3c46c70c7811a500af8`, con corrección de `CONFIG_RFKILL=y` en el commit `eada13d3586ce78575a2d3c46c70c7811a500af8`.
++
++Configuración: `arch/arm64/configs/defconfig` + `khaje-core-a235m.config` + `openmodem-a235m.config` + `openbluetooth-a235m.config` + `openusb-a235m.config` + `a235m-integration.config`, en ese orden; `ARCH=arm64`, `O=../a23-6.6-validation`, GCC cruzado. Herramientas locales: `aarch64-linux-gnu-gcc 16.2.1`, GCC host 16.2.1, DTC del sistema 1.8.1. Clang, LLD y ccache no están instalados localmente. El DTC usado por Kbuild se compiló desde el checkout. La toolchain de CI es GCC/binutils de Ubuntu 24.04; el workflow no fija sus versiones exactas.
++
++| Etapa | Estado | Evidencia |
++|---|---|---|
++| Git y procedencia | PASS | Rama limpia antes del ajuste; serie de nueve commits posteriores a Khaje, `git diff --check` sin errores. |
++| Kconfig local, `olddefconfig` | PASS WITH WARNINGS | Bluetooth requería `RFKILL=y` para cumplir `BT=y`; ajustado el fragmento común. Las redefiniciones intencionales frente a `defconfig` constan en `../a23-6.6-validation/merge.log`. |
++| DTB A235M local, `W=1` | PASS WITH WARNINGS | `sm6225-samsung-a235m.dtb` generado; SHA256 `e6c0101e2a2f084c3b85ad61470d4de3a96a62e06142665854ed5bfa7cdd6e6d`. Dos avisos DTC heredados en `sm6115.dtsi:1525` y `:1567`; registro `../a23-6.6-validation/dtb-w1.log`. |
++| Image, vmlinux, MODPOST, módulos y Module.symvers de esta integración | NOT TESTED | Sin compilación completa para este commit. |
++| `dt_binding_check`, `dtbs_check` estricto, DTBO | NOT TESTED | `dt-schema` no está disponible localmente; no hay DTBO nuevo en la serie. |
++| Arranque y Android 16 | NOT TESTED | Sin candidato de arranque ni prueba física. |
++
++Último CI base: [run 47284154029](https://github.com/denissierra-dev/reimagined-engine/actions/runs/47284154029), commit CI `6ae866d187ad6c6618d1741432b5a5834ae85f01`, duración 33m47s, `success` para base Khaje `f2b0b8d3143163e2521c7ef60af51638bdade5bd`. Compiló Image, módulos y DTB, pero `dtbs_check` usa `|| true`, por lo que sus fallos no afectan el resultado del job. Su [artefacto 15817994915](https://github.com/denissierra-dev/reimagined-engine/actions/runs/47284154029/artifacts/15817994915) contiene Image, DTB, cuatro `.ko`, `.config`, tres logs y SHA256SUMS; no contiene `vmlinux`, `System.map`, `Module.symvers`, `modules.order`, `modules.builtin` ni todos los módulos. Digest ZIP: `sha256:41b88276d30a3f22802be74f9593ecb206832d0cb52d34457f303785e5413657`. Hashes del log: Image `68b1a497a47c7010f7dc5a3d7f16d378eba96d282b72c0d51eddbd21c3753b8a`, DTB `449e4c258b6f3e08bbaccd2ec625bee4b7d3a18ff8d402df7f8b1e88f9046d1e`.
++
++Última falla: [run 47278480154](https://github.com/denissierra-dev/reimagined-engine/actions/runs/47278480154), etapa de módulos, primer error causal `No rule to make target 'drivers/clk/qcom/lpass-gfm-sm8250.ko', needed by '__modfinal'`. El run posterior `47280286294` corrigió el método de compilación in-tree y terminó correctamente; este error permanece documentado como histórico. No se observó un run activo en la lista pública de cinco runs al momento de la inspección.
++
++Nivel máximo respaldado para la integración: **B1**, con DTB individual generado. No hay evidencia B3/B4 para `f35806a9` actual. La base Khaje alcanzó B4 para los productos compilados, con validación de schema pendiente.
++
++Próxima acción: incorporar la integración y el ajuste Kconfig al workflow CI, ejecutar compilación completa `W=1` de Image, módulos y DTB, propagar errores de schema y conservar el conjunto completo de artefactos y hashes. No se ejecutó ninguna compilación idéntica repetida.
+diff --git a/KHAJE_CORE_PROGRESS.md b/KHAJE_CORE_PROGRESS.md
+new file mode 100644
+index 000000000..05c66a791
+--- /dev/null
++++ b/KHAJE_CORE_PROGRESS.md
+@@ -0,0 +1,14 @@
++# Progreso Khaje Core 6.6
++
++Fecha: 2026-12-04. Rama `integration/a23-6.6`, HEAD `eada13d3586ce78575a2d3c46c70c7811a500af8`; corrección `CONFIG_RFKILL=y` en `eada13d35`. Configuración y herramientas: véase `KHAJE_CORE_BUILD_REPORT.md`.
++
++| Nivel | Base Khaje `f2b0b8d31` | Integración actual |
++|---|---|---|
++| B0 infraestructura | PASS: [run 47284154029](https://github.com/denissierra-dev/reimagined-engine/actions/runs/47284154029), 33m47s | BLOCKED: workflow aún aplica solo 12 parches Khaje. |
++| B1 Kconfig | PASS | PASS WITH WARNINGS: resuelto localmente tras `RFKILL=y`. |
++| B2 componentes individuales | PASS para los objetos documentados de Khaje | PASS WITH WARNINGS solo para DTB A235M; controladores de la serie posterior no compilados. |
++| B3 kernel enlazado | PASS base | NOT TESTED. |
++| B4 módulos y DTB | PASS WITH WARNINGS base, schema no estricto | NOT TESTED en conjunto; DTB individual PASS WITH WARNINGS. |
++| B5–B9 | NOT TESTED | NOT TESTED. |
++
++Image, módulos y DTB de la base pertenecen al run y commit indicados; no representan la integración actual. La integración incluye OpenModem, OpenBluetooth y OpenUSB en configuración o DTS, con los nodos de módem y Bluetooth deshabilitados por evidencia de hardware pendiente. No se ha demostrado función física de ningún componente 6.6. Bloqueadores y próxima acción: `BUILD_ERRORS.md` y `KHAJE_CORE_BUILD_REPORT.md`.
+-- 
+2.56.1
+

@@ -1,0 +1,31 @@
+From d9e89d5905a7518268dd1854b595f782797e16d6 Mon Sep 17 00:00:00 2001
+From: Codex Integration <codex-integration@localhost>
+Date: Fri, 4 Dec 2026 11:17:32 -0600
+Subject: [PATCH 02/11] arm64: configs: stage OpenBluetooth HCI support for
+ A235M
+
+---
+ arch/arm64/configs/openbluetooth-a235m.config | 11 +++++++++++
+ 1 file changed, 11 insertions(+)
+ create mode 100644 arch/arm64/configs/openbluetooth-a235m.config
+
+diff --git a/arch/arm64/configs/openbluetooth-a235m.config b/arch/arm64/configs/openbluetooth-a235m.config
+new file mode 100644
+index 000000000..d45c9d59d
+--- /dev/null
++++ b/arch/arm64/configs/openbluetooth-a235m.config
+@@ -0,0 +1,11 @@
++# Galaxy A23 4G SM-A235M Bluetooth experiment.
++# Merge after defconfig and khaje-core-a235m.config; this is not a production defconfig.
++# Khaje already supplies GENI UART, serdev, firmware loader, regulators and TLMM.
++# Bluetooth UART and child remain disabled in DTS pending ROM/firmware confirmation.
++CONFIG_BT=y
++CONFIG_BT_BREDR=y
++CONFIG_BT_LE=y
++CONFIG_BT_HCIUART=y
++CONFIG_BT_HCIUART_H4=y
++CONFIG_BT_HCIUART_QCA=y
++CONFIG_BT_QCA=y
+-- 
+2.56.1
+

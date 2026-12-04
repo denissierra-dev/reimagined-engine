@@ -1,0 +1,168 @@
+From 950414c830ece7f295c05e97c270685b42051001 Mon Sep 17 00:00:00 2001
+From: Codex Integration <codex-integration@localhost>
+Date: Fri, 4 Dec 2026 11:18:44 -0600
+Subject: [PATCH 05/11] docs: hand off A235M 6.6 modem and Bluetooth
+ integration to CI
+
+---
+ HANDOFF_COMPILACION_A23_6_6.md   | 29 +++++++++++++++++++
+ INTEGRACION_OPENBLUETOOTH_6_6.md | 13 +++++++++
+ INTEGRACION_OPENMODEM_6_6.md     | 33 +++++++++++++++++++++
+ MATRIZ_COMPATIBILIDAD_A23_6_6.md | 49 ++++++++++++++++++++++++++++++++
+ 4 files changed, 124 insertions(+)
+ create mode 100644 HANDOFF_COMPILACION_A23_6_6.md
+ create mode 100644 INTEGRACION_OPENBLUETOOTH_6_6.md
+ create mode 100644 INTEGRACION_OPENMODEM_6_6.md
+ create mode 100644 MATRIZ_COMPATIBILIDAD_A23_6_6.md
+
+diff --git a/HANDOFF_COMPILACION_A23_6_6.md b/HANDOFF_COMPILACION_A23_6_6.md
+new file mode 100644
+index 000000000..d6719780d
+--- /dev/null
++++ b/HANDOFF_COMPILACION_A23_6_6.md
+@@ -0,0 +1,29 @@
++# Traspaso al agente de GitHub Actions — A23 Khaje + OpenModem + OpenBluetooth
++
++## Identidad reproducible
++
++- Repositorio kernel de integración local: `/home/denissierra/.gemini/antigravity/scratch/a23-6.6-integration` (clon local con historial Git compartido mediante alternates); ramas Khaje, Bluetooth y la integración anterior intactas.
++- Linux upstream v6.6.163: `e2bb30811e063ce0db964484357973b855b06572`.
++- Base Khaje **intacta**: rama `khaje-core/sm6225-6.6`, commit `f2b0b8d3143163e2521c7ef60af51638bdade5bd` (12 commits desde upstream). La serie de 12 parches Khaje aplicada en el CI de [run 47284154029](https://github.com/denissierra-dev/reimagined-engine/actions/runs/47284154029) concluyó `success`: Image, módulos y DTB, con la salvedad de que el paso `dtbs_check` usa `|| true`.
++- Rama de entrega: `integration/a23-6.6`; commits adaptados `bb17705db7ea8b65125699d4027006efda04ffa7` (Bluetooth DTS/Kconfig), `3236f8e396de0e64553aca8b0074cd305ffebc47` (OpenModem Kconfig) y `569d8c009ddf675661cecc472f335a6fc51760d2` (Android IPC/IPv6/ESP), más commit de documentación de esta entrega. No se cherry-pickeó `ae6a2b627` porque duplicaría UART/reguladores de Khaje.
++- Proyecto CI Khaje existente: `/home/denissierra/KhajeCore-A23/ci-repo`, remoto `https://github.com/denissierra-dev/reimagined-engine`; su rama `main` y workflow quedaron intactos. La integración nueva no se publicó ni se compiló.
++- Serie reproducible de cinco parches en `/home/denissierra/.gemini/antigravity/scratch/a23-6.6-patches/` (`0001` OpenModem, `0002` OpenBluetooth, `0003` configuración común, `0004` Device Tree, `0005` documentación). Se regenera con `git format-patch f2b0b8d3143163e2521c7ef60af51638bdade5bd..integration/a23-6.6` desde este checkout. No contiene capturas, claves, firmware ni registros privados. El commit final y los parches son accesibles al agente CI mediante estas rutas locales compartidas. No se hizo push.
++
++## Comprobaciones solicitadas en GitHub Actions
++
++1. Partir de `f2b0b8d3143163e2521c7ef60af51638bdade5bd` o reconstruirlo desde `v6.6.163` con los 12 parches Khaje, incluido `0012` de MPM. Aplicar después los commits de esta entrega en orden. [Git cherry-pick](https://git-scm.com/docs/git-cherry-pick) describe la reproducción por commits; `git am` admite los parches generados.
++2. Resolver Kconfig con `arch/arm64/configs/defconfig`, luego `khaje-core-a235m.config`, `openmodem-a235m.config`, `openbluetooth-a235m.config`, `a235m-integration.config`; ejecutar `olddefconfig` en CI y comparar opciones solicitadas con `.config` resuelta. Revisar `CONFIG_QCOM_IPA=m`, `CONFIG_RMNET=y`, BT/HCI QCA, PAS, QRTR, Binder, IPv6 y ESP.
++3. Compilar en CI `Image`, `qcom/sm6225-samsung-a235m.dtb`, módulos (incluidos PAS e IPA si quedan `m`). Ninguna compilación local fue ejecutada para esta integración.
++4. Ejecutar `dtbs_check` contra los esquemas del mismo checkout 6.6.163 y **propagar su fallo** al job; el workflow Khaje anterior usa `|| true`, así que un run verde no demostraría `dtbs_check` satisfactorio. Revisar también `W=1` del DTB y `git diff --check`.
++5. Auditar DTB: `serial@4a8c000` e hijo `bluetooth` presentes y deshabilitados; reguladores `l9/l16/l17/l23` únicos; `remoteproc@6080000`, I2C3, SPI3, UART3 deshabilitados; UART4 consola habilitado; no solapamientos de MMIO o memoria reservada. Revisar phandles e IRQ 330.
++6. Conservar como objetivos separados `Image`, `modules` y `qcom/sm6225-samsung-a235m.dtb`; no hay DTBO A23 nuevo en esta serie. Publicar solo artefactos de build libres de material privado: `.config` resuelta, logs sanitizados, `Image`, DTB, módulos compilados conforme a licencia y hashes. No incluir firmware, EFS, persist, logs de radio privados ni claves.
++
++## Riesgos conocidos
++
++- MPSS heredado tiene compatible SM6115 pero no está validado con secuencia SM6225; permanece deshabilitado.
++- IPA v4.2 está declarada por `qcom,ipa-hw-ver=<0x10>` y `IPA_HW_v4_2=16` en 4.19; IPA 6.6 carece de datos SM6225; `CONFIG_QCOM_IPA=m` solicita compilar la fuente en CI, pero aún no puede asociarse al hardware. Por tanto RMNET/ModemManager no ofrecerán datos aún.
++- ROM Bluetooth y firmware/NVM no confirmados; `qcom,wcn3990-bt` es provisional y permanece deshabilitado. GPIO87 no tiene función eléctrica demostrada.
++- Los resultados 4.19 de OpenModem no prueban funcionamiento 6.6. El contrato de nombres de interfaz y multiplexación necesita adaptación de usuario futura; no se tocaron árboles de otro agente.
++- HAL Bluetooth Android, VINTF, SELinux, audio e IMS continúan fuera de esta integración de kernel.
++
++Al finalizar CI, devolver commit usado, `.config` resuelta, resultado de `Image`, DTB, `dtbs_check` **sin ocultar fallos**, errores/warnings relevantes y hashes de artefactos. No flashear ni probar físicamente.
+diff --git a/INTEGRACION_OPENBLUETOOTH_6_6.md b/INTEGRACION_OPENBLUETOOTH_6_6.md
+new file mode 100644
+index 000000000..e3f08e9ca
+--- /dev/null
++++ b/INTEGRACION_OPENBLUETOOTH_6_6.md
+@@ -0,0 +1,13 @@
++# OpenBluetooth en Khaje 6.6.163 — integración experimental
++
++Base Khaje `f2b0b8d3143163e2521c7ef60af51638bdade5bd`, antecedente Bluetooth `ae6a2b627288b7bf4d878ea3659c6abd23288028`, commit adaptado en esta rama `bb17705db7ea8b65125699d4027006efda04ffa7`. El antecedente se adaptó manualmente: **no** se aplicó directamente sobre `sm6115.dtsi`.
++
++`sm6225.dtsi` de Khaje ya contiene `uart3: serial@4a8c000`, MMIO `0x04a8c000`, tamaño `0x4000`, IRQ GIC SPI 330 y `GCC_QUPV3_WRAP0_S3_CLK` (commit `87f56ad70`). El DTS A235M ya define PM6125 `vreg_l9a`, `vreg_l16a`, `vreg_l17a`, `vreg_l23a`. El nuevo `sm6225-samsung-a235m-openbluetooth.dtsi` usa esas cinco etiquetas; solo añade pinctrl GPIO8/9/10/11 y el hijo Bluetooth de UART3. `sm6225-samsung-a235m.dts` incluye este fragmento, por lo que el DTB futuro lo contendrá. Tanto UART3 como Bluetooth siguen `status = "disabled"`; I2C3/SPI3 del mismo SE3 también siguen deshabilitados.
++
++El fragmento Kconfig `openbluetooth-a235m.config` solicita BT Core, HCI UART/H4/QCA y BT_QCA. Se reutilizan sin copiar `drivers/bluetooth/hci_qca.c`, `btqca.c`, `btqca.h`, serdev y `drivers/tty/serial/qcom_geni_serial.c` del checkout. Khaje ya configura GENI, serdev, firmware loader, RPM regulator y TLMM. El binding del checkout es `Documentation/devicetree/bindings/net/bluetooth/qualcomm-bluetooth.yaml`; el compatible `qcom,wcn3990-bt` coincide con el DT original **declarado**, pero la variante ROM física sigue sin confirmar.
++
++La fuente de placa es `~/OpenBluetooth-A23/evidence/a23-running.dtb`, SHA256 `8b4b36638def280f7ce684f4c6e3229ba6c5e04477b5f7f64f81827a496a8491`. GPIO87 aparece como `qca,bt-sw-ctrl-gpio` downstream; función eléctrica y propiedad siguen pendientes, por lo que no se configura. La asignación interna exacta CTS/RX y la secuencia de energía permanecen provisionales. Los archivos de firmware/NVM inventariados (`crbtfw21.tlv`, `crnv21.bin`, `crnv21.b71`, `apbtfw11.tlv`, `apnv11.bin`) no se copiarán ni seleccionarán hasta confirmar ID ROM y carga real.
++
++HAL Bluetooth AIDL/HIDL, VINTF, SELinux, audio A2DP/HFP/SCO, coexistencia Wi-Fi, suspensión/despertar y consumo quedan pendientes de validación. `AIDL_HAL_COMPATIBILITY.md` registra que la HAL AOSP requiere `hci0` desde `hci_qca` y que no carga el firmware Qualcomm por sí misma. El HAL heredado y serdev no pueden poseer el mismo UART. No se modificaron servicios Android ni el teléfono. Integración de fuente/DTS no implica habilitación del radio ni funcionamiento físico.
++
++Referencias: `Documentation/devicetree/bindings/net/bluetooth/qualcomm-bluetooth.yaml`, `Documentation/devicetree/bindings/serial/qcom,serial-geni-qcom.yaml`, `drivers/bluetooth/hci_qca.c`, `drivers/tty/serial/qcom_geni_serial.c` del checkout exacto; [guía de validación DT](https://www.kernel.org/doc/html/v6.9/devicetree/bindings/writing-schema.html). Versiones locales: base Linux 6.6.163 + 12 commits Khaje; QCA no modificado.
+diff --git a/INTEGRACION_OPENMODEM_6_6.md b/INTEGRACION_OPENMODEM_6_6.md
+new file mode 100644
+index 000000000..41451d45a
+--- /dev/null
++++ b/INTEGRACION_OPENMODEM_6_6.md
+@@ -0,0 +1,33 @@
++# OpenModem en Khaje 6.6.163 — integración experimental
++
++Base Khaje validada por GitHub Actions: `f2b0b8d3143163e2521c7ef60af51638bdade5bd` (Linux 6.6.163); [run 47284154029](https://github.com/denissierra-dev/reimagined-engine/actions/runs/47284154029). Commit de preparación del módem en esta rama: `3236f8e396de0e64553aca8b0074cd305ffebc47`. La integración nueva no se compiló ni probó en el teléfono.
++
++## Código reutilizado
++
++| Recurso | Archivo / función de 6.6.163 | Estado |
++|---|---|---|
++| QRTR / AF_QIPCRTR | `net/qrtr/af_qrtr.c`, `net/qrtr/smd.c`; Khaje ya incluye `0f88c8dd1` para anuncios del name service | Configurado `CONFIG_QRTR=y`, `CONFIG_QRTR_SMD=y`; transporte físico aún no verificado. |
++| SMEM / SMP2P / GLINK | `drivers/soc/qcom/smem.c`, `smp2p.c`, `drivers/rpmsg/qcom_glink_smem.c`, `qcom_smd.c` | Configurado en Khaje; el DTS de SM6115 aporta SMP2P y GLINK MPSS. |
++| Remoteproc MPSS | `drivers/remoteproc/qcom_q6v5_pas.c`, `qcom_q6v5.c` | `CONFIG_QCOM_Q6V5_PAS=m`; `remoteproc_mpss` heredado sigue deshabilitado. Su compatible SM6115 no prueba la secuencia real SM6225. |
++| IPA | `drivers/net/ipa/ipa_main.c:ipa_match`, `ipa_data.h`, `ipa_qmi.c` | `CONFIG_QCOM_IPA=m` para evaluación. En `ipa_match[]` no hay SM6115/SM6225, ni datos Khaje; no se añadió DT ni fallback falso. |
++| RMNET MAP | `drivers/net/ethernet/qualcomm/rmnet/` | `CONFIG_RMNET=y`; interfaces lógicas por rtnetlink. Requiere interfaz base IPA funcional. |
++| IPv4/IPv6/IPsec | `net/ipv4/`, `net/ipv6/`, `net/xfrm/` | Configuración común solicita IPv6, XFRM_USER y ESP en ambas familias. Sin validación de IMS. |
++| Binder | `drivers/android/Kconfig`, `drivers/android/binder.c`, binderfs | Configuración común solicita Binder y BinderFS para Android. Montaje/init pendiente. |
++
++La memoria reservada MPSS `0x49f00000`/`0x07500000`, IPA FW `0x57300000`/`0x10000`, GSI `0x57310000`/`0x5000` y memoria compartida `0xd0000000`/`0x06000000` ya están en `sm6225-samsung-a235m.dts` de Khaje (`87f56ad70`); no se duplicaron. No se importó ningún `.ko` de 4.19.
++
++## Contrato con OpenModem de usuario
++
++El árbol funcional de 4.19 está en `~/OpenModem/workspace/a23_mm_radio/` y el repositorio de entrega en `~/OpenModem/workspace/a23_open_modem/`; ambos fueron solo leídos. `mm-radio` registra servicios Binder AIDL; ModemManager/libqmi usan `qrtr://0`/AF_QIPCRTR. `ModemManager/src/mm-port-qmi.c` llama `qmi_device_add_link_with_flags[_and_initial_mux_id]` y `qmi_device_delete_link`; `libqmi/src/libqmi-glib/qmi-net-port-manager-rmnet.c` crea y elimina enlaces mediante `RTM_NEWLINK`/`RTM_DELLINK`, `IFLA_INFO_KIND=rmnet`, `IFLA_RMNET_MUX_ID`. El script histórico `module_open_modem/service.sh` exige `rmnet_ipa0`; el nombre que publicará IPA upstream en esta placa no está confirmado. Antes de ejecutar el módulo, adaptar **solo** el descubrimiento de interfaz base y validar el mismo mux-id en WDS y netlink. No copiar el script 4.19 al kernel 6.6.
++
++La captura 4.19 registra `rmnet_ipa0` con `rmnet_data0..10` y tráfico en datos/IMS. Eso verifica el sistema anterior, no 6.6. El helper `tools/a23_ipa_init/a23_ipa_init.c` usa `RMNET_IOCTL_EXTENDED`, que no es la interfaz de configuración del controlador RMNET upstream; el script histórico `module_open_modem/service.sh` llama ese helper y fija `rmnet_ipa0`. Esos dos puntos requieren adaptación localizada **después** de identificar la interfaz IPA real. `~/OpenModem/RELEASE_NOTES.md` conserva 130/130 pruebas locales, mm-radio P1.2, ModemManager P1.1 y PhhIMS v39; también advierte que renovación IMS, renegociación IPsec y VoLTE definitivo no están validados. No se implementó PhhIMS v40 ni se tocó el usuario activo.
++
++## Bloqueos y criterio de avance
++
++1. La versión declarada en el DT efectivo es `qcom,ipa-hw-ver=<0x10>` y `include/uapi/linux/msm_ipa.h:782` del kernel 4.19 define `IPA_HW_v4_2 = 16`; por tanto el hardware está declarado **IPA v4.2** en la fuente downstream. Faltan endpoints, recursos, IOMMU, clocks, interconnects y memoria compartida verificados para crear `ipa_data` de SM6225. La misma versión no justifica reutilizar la tabla `ipa_data_v4_2` de SC7180.
++2. Confirmar que PAS MPSS SM6115 coincide con Khaje en firmware, SCM/PAS, secuencia de alimentación y GLINK. Hasta entonces `remoteproc_mpss` queda deshabilitado.
++3. Validar `qrtr-ns`, PD mapping, TFTP/RFS y disponibilidad de firmware/EFS desde el sistema Android 16 sin publicar su contenido.
++4. Confirmar nombre/interfaz base y formato MAP; entonces adaptar en OpenModem de usuario la elección de interfaz, ciclo de bearer y recuperación tras SSR, preservando mux-id y direcciones IPv4/IPv6. Requiere prueba física futura.
++5. Confirmar init/VINTF/SELinux para la nueva pila; no se cambiaron políticas.
++
++Referencias: [remoteproc 6.6](https://docs.kernel.org/6.6/staging/remoteproc.html) describe carga y ciclo de vida; [rmnet 6.6](https://docs.kernel.org/6.6/networking/device_drivers/cellular/qualcomm/rmnet.html) describe MAP y multiplexación. La compatibilidad específica se evalúa contra el checkout `f2b0b8d31` y sus bindings 6.6. El commit Khaje `0f88c8dd1` cambió `net/qrtr/ns.c`; este paquete no altera funciones del kernel porque el transporte ya existe y faltan datos de hardware para IPA/MPSS.
+diff --git a/MATRIZ_COMPATIBILIDAD_A23_6_6.md b/MATRIZ_COMPATIBILIDAD_A23_6_6.md
+new file mode 100644
+index 000000000..944184028
+--- /dev/null
++++ b/MATRIZ_COMPATIBILIDAD_A23_6_6.md
+@@ -0,0 +1,49 @@
++# Matriz A23 6.6.163
++
++Base Khaje `f2b0b8d3143163e2521c7ef60af51638bdade5bd`, 12 commits sobre Linux 6.6.163. **Integrado** significa presente en código o DTS, **configurado** significa solicitado por un fragmento, **compilado** exige el resultado remoto del commit indicado y **funcional** exige prueba física; estos estados son independientes.
++
++| Componente | Fuente/versión, recurso y justificación | Estado actual | Dependencia pendiente |
++|---|---|---|---|
++| SoC SM6225 | `sm6225.dtsi`, Khaje `87f56ad70`; clock/ICC propios en commits Khaje | Base compilada en [CI 47284154029](https://github.com/denissierra-dev/reimagined-engine/actions/runs/47284154029); integración posterior sin compilar | Arranque físico. |
++| A23 DTS | `sm6225-samsung-a235m.dts`, Khaje `87f56ad70`; memoria reservada y PM6125; MPM corregido en `f2b0b8d31` | Base compilada; integración posterior sin compilar | `dtbs_check` estricto y boot. |
++| QRTR | `net/qrtr/af_qrtr.c`, `smd.c`, Khaje `0f88c8dd1`; AF_QIPCRTR coincide con libqmi | Integrado/configurado | Canal MPSS operativo. |
++| SMEM/SMP2P/GLINK | `drivers/soc/qcom/`, `drivers/rpmsg/`, DTS SM6115 heredado | Integrado/configurado | Handshake MPSS real. |
++| Remoteproc/PAS | `drivers/remoteproc/qcom_q6v5_pas.c` con `qcom,sm6115-mpss-pas` en `sm6115.dtsi` | Disponible/configurado, nodo deshabilitado | Compatibilidad eléctrica/firmware SM6225 no demostrada. |
++| IPA | `drivers/net/ipa/ipa_main.c:ipa_match`; `qcom,sm6225-ipa` ausente | Fuente presente, Kconfig solicitado como módulo; sin DT, no funcional | IPA v4.2 declarada por DT/enum 4.19; faltan endpoints/SMMU/clocks/datos de plataforma. |
++| RMNET MAP | `drivers/net/ethernet/qualcomm/rmnet/`; `rmnet` vía rtnetlink | Fuente presente/configurado | Interfaz base IPA; mux-id y formato. |
++| ModemManager/libqmi | `~/OpenModem/workspace/a23_mm_radio/ModemManager`, `libqmi` | Fuera del repo kernel; solo inspeccionado | Nombre IPA base, SELinux, init; el árbol de usuario conserva cambios no commit de otro agente. |
++| Bluetooth UART | `sm6225.dtsi:uart3` Khaje `87f56ad70` + GPIO en `sm6225-samsung-a235m-openbluetooth.dtsi` `bb17705db7ea8b65125699d4027006efda04ffa7` | Integrado, deshabilitado | Mapeo pin/energía, ROM ID. |
++| Bluetooth QCA | `drivers/bluetooth/hci_qca.c`, `btqca.c`, Linux 6.6.163 | Fuente presente/configurada; no se modificó | Firmware y NVM, HCI físico. |
++| Binder/IPv6/ESP | `drivers/android/`, `net/ipv6/`, `net/xfrm/`; `569d8c009ddf675661cecc472f335a6fc51760d2` | Kconfig solicitado | Kconfig resuelto y entorno Android. |
++| IMS/VoLTE | PhhIMS v39 del release 4.19; 130 pruebas locales previas | Conservado como referencia; no portado ni validado en 6.6 | IPsec real, renovación IMS, audio/telefonía completos. |
++
++## Auditoría de recursos compartidos
++
++- UART3 `0x04a8c000`/IRQ 330/clock SE3 existe **una sola vez**, en SoC Khaje; `i2c3`, `spi3` y `uart3` siguen deshabilitados. `uart4` es consola separada.
++- PM6125 `l9/l16/l17/l23` existe **una sola vez**, en DTS de placa Khaje. Bluetooth usa phandles, no crea reguladores.
++- Modem `remoteproc@6080000` heredado, memoria `pil_modem_mem` reemplazada en DTS A23; no se añadió otro nodo MPSS ni IPA.
++- SMMU e interconnects existentes no se alteraron; el mapeo específico IPA Khaje está pendiente y bloquea su habilitación.
++- Se verificaron estáticamente etiquetas y nombres; el agente CI debe confirmar phandles y conflictos en el DTB final.
++
++## Fuentes del checkout inspeccionadas
++
++Todas las rutas requeridas existen en `f2b0b8d31`. La tabla identifica la función o el binding revisado, el commit de integración y la razón de no portar código 4.19:
++
++| Ruta 6.6 | Punto inspeccionado | Commit / referencia técnica |
++|---|---|---|
++| `net/qrtr/` | `af_qrtr.c:qrtr_create`, `smd.c`, `ns.c` | Khaje `0f88c8dd1`; OpenModem `3236f8e39`; AF_QIPCRTR de libqrtr, sin nuevo controlador. |
++| `drivers/net/ipa/` | `ipa_main.c:ipa_match`, `ipa_probe`, `ipa_setup`, `ipa_modem.c:ipa_modem_netdev_setup` | OpenModem `3236f8e39`; falta `ipa_data` SM6225; [RMNET 6.6](https://docs.kernel.org/6.6/networking/device_drivers/cellular/qualcomm/rmnet.html). |
++| `drivers/net/ethernet/qualcomm/rmnet/` | `rmnet_config.c:rmnet_newlink`, `rmnet_dellink` | OpenModem `3236f8e39`; MAP y mux-id mediante rtnetlink según [RMNET 6.6](https://docs.kernel.org/6.6/networking/device_drivers/cellular/qualcomm/rmnet.html). |
++| `drivers/remoteproc/` | `qcom_q6v5_pas.c:adsp_of_match`, `qcom,sm6115-mpss-pas` | OpenModem `3236f8e39`; secuencia Khaje pendiente; [remoteproc 6.6](https://docs.kernel.org/6.6/staging/remoteproc.html). |
++| `drivers/rpmsg/` | `qcom_glink_smem.c`, `qcom_smd.c` | Khaje `87f56ad70`, OpenModem `3236f8e39`; transportes compartidos del DTS heredado. |
++| `drivers/soc/qcom/` | `smem.c:qcom_smem_probe`, `smp2p.c:qcom_smp2p_probe` | Khaje `87f56ad70`, OpenModem `3236f8e39`; memoria/estados compartidos de la placa. |
++| `drivers/bluetooth/hci_qca.c` | `qca_serdev_probe`, `qca_power_on`, `qca_setup` | OpenBluetooth `d9e89d590`, DTS `bb17705db`; ROM y firmware sin comprobar. |
++| `drivers/tty/serial/qcom_geni_serial.c` | `qcom_geni_serial_probe` | Khaje `87f56ad70`, DTS `bb17705db`; reutiliza UART3 sin duplicar MMIO/IRQ. |
++| `Documentation/devicetree/bindings/` | `net/bluetooth/qualcomm-bluetooth.yaml`, `serial/qcom,serial-geni-qcom.yaml` | DTS `bb17705db`; validar con esquemas 6.6 y [guía de schemas](https://www.kernel.org/doc/html/v6.9/devicetree/bindings/writing-schema.html). |
++| `arch/arm64/boot/dts/qcom/` | `sm6115.dtsi:remoteproc_mpss`, `sm6225.dtsi:uart3`, `sm6225-samsung-a235m.dts` | Khaje `87f56ad70`/`f2b0b8d31`, DTS `bb17705db`; recursos y phandles de SoC/placa. |
++
++El alcance de cada commit nuevo es Kconfig o DTS. Los controladores y funciones anteriores se reutilizan sin modificación. No se emplearon APIs de versiones posteriores a 6.6.
++
++## Requisitos Android
++
++[Android módulos](https://source.android.com/docs/core/architecture/kernel/loadable-kernel-modules) aplica si se empaquetan `.ko` PAS/IPA; verificar orden de carga, firma, `modules.load` y acceso a firmware en la imagen real. [KMI estable de Android](https://source.android.com/docs/core/architecture/kernel/stable-kmi) se refiere a kernels GKI y sus módulos; este árbol parte de Linux stable v6.6.163 más parches Khaje, sin evidencia de build GKI ni KMI Android. No se declara GKI ni compatibilidad KMI. `dtbs_check` debe usar los esquemas del checkout 6.6; la [guía de escritura de esquemas](https://www.kernel.org/doc/html/v6.9/devicetree/bindings/writing-schema.html) solo orienta el método.
+-- 
+2.56.1
+

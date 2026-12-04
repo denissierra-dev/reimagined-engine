@@ -1,0 +1,163 @@
+name: A235M integrated Linux 6.6.163 build
+
+on:
+  push:
+    branches: [ci/a235m-full-integration]
+  workflow_dispatch:
+
+env:
+  CCACHE_DIR: ${{ github.workspace }}/.ccache
+  CCACHE_MAXSIZE: 4G
+  CCACHE_COMPRESS: '1'
+  CCACHE_BASEDIR: /tmp/linux-6.6
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: ${{ env.CCACHE_DIR }}
+          key: a235m-gcc-6.6.163-${{ github.run_id }}
+          restore-keys: a235m-gcc-6.6.163-
+      - name: Install validated GCC toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu ccache bc bison flex libssl-dev libelf-dev dwarves device-tree-compiler cpio kmod rsync xz-utils git
+      - name: Reconstruct exact integrated source
+        run: |
+          set -euo pipefail
+          git clone --depth 1 --branch v6.6.163 https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git /tmp/linux-6.6
+          test "$(git -C /tmp/linux-6.6 rev-parse HEAD)" = e2bb30811e063ce0db964484357973b855b06572
+          git -C /tmp/linux-6.6 config user.name 'Khaje Core CI'
+          git -C /tmp/linux-6.6 config user.email 'khaje-core-ci@localhost'
+          git -C /tmp/linux-6.6 am "$GITHUB_WORKSPACE"/patches/*.patch
+          test "$(git -C /tmp/linux-6.6 rev-parse HEAD)" = "$(git -C /tmp/linux-6.6 log -1 --format=%H)"
+          git -C /tmp/linux-6.6 am "$GITHUB_WORKSPACE"/integration-patches/*.patch
+          git -C /tmp/linux-6.6 diff --check v6.6.163..HEAD
+          git -C /tmp/linux-6.6 log --format='%H %s' v6.6.163..HEAD > "$GITHUB_WORKSPACE/kernel-commits.txt"
+          sha256sum patches/*.patch integration-patches/*.patch > "$GITHUB_WORKSPACE/patch-SHA256SUMS.txt"
+          git -C /tmp/linux-6.6 rev-parse HEAD | tee "$GITHUB_WORKSPACE/kernel-commit.txt"
+      - name: Resolve and verify Kconfig
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/build
+          cd /tmp/linux-6.6
+          ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- scripts/kconfig/merge_config.sh -m -O /tmp/build arch/arm64/configs/defconfig arch/arm64/configs/khaje-core-a235m.config arch/arm64/configs/openmodem-a235m.config arch/arm64/configs/openbluetooth-a235m.config arch/arm64/configs/openusb-a235m.config arch/arm64/configs/a235m-integration.config 2>&1 | tee /tmp/build/merge.log
+          make O=/tmp/build ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- olddefconfig 2>&1 | tee /tmp/build/olddefconfig.log
+          python3 "$GITHUB_WORKSPACE/scripts/check-a235m-config.py" /tmp/build/.config | tee /tmp/build/config-check.log
+      - name: Build complete in-tree Image, modules and A235M DTB with W=1
+        run: |
+          set -euo pipefail
+          cd /tmp/linux-6.6
+          make O=/tmp/build ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- CC='ccache aarch64-linux-gnu-gcc' W=1 -j"$(nproc)" Image modules qcom/sm6225-samsung-a235m.dtb 2>&1 | tee /tmp/build/build.log
+          ccache -s | tee /tmp/build/ccache.log
+      - name: Validate build products and collect all artifacts
+        run: |
+          set -euo pipefail
+          mkdir -p "$GITHUB_WORKSPACE/artifacts/modules" "$GITHUB_WORKSPACE/artifacts/logs"
+          out=/tmp/build
+          art="$GITHUB_WORKSPACE/artifacts"
+          for f in arch/arm64/boot/Image vmlinux System.map arch/arm64/boot/dts/qcom/sm6225-samsung-a235m.dtb Module.symvers modules.order modules.builtin .config; do test -s "$out/$f"; done
+          cp "$out/arch/arm64/boot/Image" "$out/vmlinux" "$out/System.map" "$out/Module.symvers" "$out/modules.order" "$out/modules.builtin" "$out/.config" "$art/"
+          cp "$out/arch/arm64/boot/dts/qcom/sm6225-samsung-a235m.dtb" "$art/"
+          find "$out" -name '*.ko' -type f -print0 | while IFS= read -r -d '' f; do mkdir -p "$art/modules/$(dirname "${f#"$out"/}")"; cp "$f" "$art/modules/${f#"$out"/}"; done
+          test "$(find "$art/modules" -name '*.ko' | wc -l)" -gt 0
+          file "$art/vmlinux" "$art/Image" "$art/sm6225-samsung-a235m.dtb" | tee "$art/logs/file.log"
+          readelf -h "$art/vmlinux" | tee "$art/logs/vmlinux-elf.log"
+          grep -q 'Machine:.*AArch64' "$art/logs/vmlinux-elf.log"
+          kernel_release="$(make -s -C /tmp/linux-6.6 O=/tmp/build ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- kernelrelease)"
+          : > "$art/logs/modules.log"
+          while IFS= read -r -d '' f; do
+            readelf -h "$f" | grep -q 'Machine:.*AArch64'
+            vermagic="$(modinfo -F vermagic "$f" | cut -d' ' -f1)"
+            test "$vermagic" = "$kernel_release"
+            printf '%s | %s | depends=%s\n' "${f#"$art"/}" "$vermagic" "$(modinfo -F depends "$f")" >> "$art/logs/modules.log"
+          done < <(find "$art/modules" -name '*.ko' -type f -print0)
+          cp /tmp/build/*.log "$art/logs/"
+          cp "$GITHUB_WORKSPACE/kernel-commits.txt" "$GITHUB_WORKSPACE/patch-SHA256SUMS.txt" "$art/"
+          {
+            echo "ci_commit=$GITHUB_SHA"
+            echo "kernel_commit=$(cat "$GITHUB_WORKSPACE/kernel-commit.txt")"
+            echo 'base_commit=e2bb30811e063ce0db964484357973b855b06572'
+            echo 'arch=arm64'
+            echo 'toolchain=GCC/binutils ubuntu-24.04'
+            echo "kernel_release=$kernel_release"
+            echo "modules_count=$(find "$art/modules" -name '*.ko' | wc -l)"
+            aarch64-linux-gnu-gcc --version | head -1
+            ld.bfd --version | head -1
+            dtc --version
+            ccache --version | head -1
+          } > "$art/BUILD-MANIFEST.txt"
+          cd "$art"
+          find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: a235m-integration-${{ github.sha }}
+          path: artifacts/
+          if-no-files-found: error
+          include-hidden-files: true
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: a235m-build-logs-${{ github.sha }}
+          path: /tmp/build/*.log
+          if-no-files-found: warn
+          retention-days: 14
+
+  devicetree:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install DT schema tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu bc bison flex libssl-dev libelf-dev device-tree-compiler python3-venv git
+          python3 -m venv /tmp/dtschema-venv
+          /tmp/dtschema-venv/bin/pip install 'dtschema==2023.11' 'jsonschema==4.17.3'
+      - name: Build baseline DTB and capture warnings
+        run: |
+          set -euo pipefail
+          git clone --depth 1 --branch v6.6.163 https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git /tmp/linux-6.6
+          git -C /tmp/linux-6.6 config user.name 'Khaje Core CI'
+          git -C /tmp/linux-6.6 config user.email 'khaje-core-ci@localhost'
+          git -C /tmp/linux-6.6 am "$GITHUB_WORKSPACE"/patches/*.patch
+          mkdir -p /tmp/base-build "$GITHUB_WORKSPACE/schema-logs"
+          cd /tmp/linux-6.6
+          ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- scripts/kconfig/merge_config.sh -m -O /tmp/base-build arch/arm64/configs/defconfig arch/arm64/configs/khaje-core-a235m.config > "$GITHUB_WORKSPACE/schema-logs/base-merge.log" 2>&1
+          make O=/tmp/base-build ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- olddefconfig > "$GITHUB_WORKSPACE/schema-logs/base-config.log" 2>&1
+          make O=/tmp/base-build ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- W=1 qcom/sm6225-samsung-a235m.dtb 2>&1 | tee "$GITHUB_WORKSPACE/schema-logs/base-dtb.log"
+      - name: Validate integrated bindings and DTB strictly
+        run: |
+          set -uo pipefail
+          git -C /tmp/linux-6.6 am "$GITHUB_WORKSPACE"/integration-patches/*.patch || exit 1
+          mkdir -p /tmp/verify-build
+          cd /tmp/linux-6.6
+          ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- scripts/kconfig/merge_config.sh -m -O /tmp/verify-build arch/arm64/configs/defconfig arch/arm64/configs/khaje-core-a235m.config arch/arm64/configs/openmodem-a235m.config arch/arm64/configs/openbluetooth-a235m.config arch/arm64/configs/openusb-a235m.config arch/arm64/configs/a235m-integration.config > "$GITHUB_WORKSPACE/schema-logs/integration-merge.log" 2>&1
+          make O=/tmp/verify-build ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- olddefconfig > "$GITHUB_WORKSPACE/schema-logs/integration-config.log" 2>&1
+          make O=/tmp/verify-build ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- W=1 qcom/sm6225-samsung-a235m.dtb 2>&1 | tee "$GITHUB_WORKSPACE/schema-logs/integration-dtb.log"
+          grep 'Warning ' "$GITHUB_WORKSPACE/schema-logs/base-dtb.log" | sed 's@/tmp/linux-6.6/@@' > "$GITHUB_WORKSPACE/schema-logs/base-warnings.txt" || :
+          grep 'Warning ' "$GITHUB_WORKSPACE/schema-logs/integration-dtb.log" | sed 's@/tmp/linux-6.6/@@' > "$GITHUB_WORKSPACE/schema-logs/integration-warnings.txt" || :
+          diff -u "$GITHUB_WORKSPACE/schema-logs/base-warnings.txt" "$GITHUB_WORKSPACE/schema-logs/integration-warnings.txt" > "$GITHUB_WORKSPACE/schema-logs/warning-diff.txt" || :
+          export PATH="/tmp/dtschema-venv/bin:$PATH"
+          make O=/tmp/verify-build ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- DT_SCHEMA_FILES='Documentation/devicetree/bindings/usb/qcom,dwc3.yaml Documentation/devicetree/bindings/phy/qcom,usb-snps-femto-v2.yaml' dt_binding_check 2>&1 | tee "$GITHUB_WORKSPACE/schema-logs/dt-binding-check.log"
+          binding_rc=${PIPESTATUS[0]}
+          make O=/tmp/verify-build ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- CHECK_DTBS=y qcom/sm6225-samsung-a235m.dtb 2>&1 | tee "$GITHUB_WORKSPACE/schema-logs/dtbs-check.log"
+          dtbs_rc=${PIPESTATUS[0]}
+          python3 "$GITHUB_WORKSPACE/scripts/check-dt-schema-log.py" "$GITHUB_WORKSPACE/schema-logs/dt-binding-check.log" "$GITHUB_WORKSPACE/schema-logs/dtbs-check.log"
+          diagnostic_rc=$?
+          printf 'binding_rc=%s\ndtbs_rc=%s\ndiagnostic_rc=%s\n' "$binding_rc" "$dtbs_rc" "$diagnostic_rc" | tee "$GITHUB_WORKSPACE/schema-logs/RESULT.txt"
+          test "$binding_rc" -eq 0 && test "$dtbs_rc" -eq 0 && test "$diagnostic_rc" -eq 0
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: a235m-schema-${{ github.sha }}
+          path: schema-logs/
+          if-no-files-found: error
+          retention-days: 14
