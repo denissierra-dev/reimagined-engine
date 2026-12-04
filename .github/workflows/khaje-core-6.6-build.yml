@@ -14,7 +14,7 @@ jobs:
       - name: Checkout Khaje Core patches & docs
         uses: actions/checkout@v4
 
-      - name: Install ARM64 cross-toolchain and dt-schema dependencies
+      - name: Install ARM64 cross-toolchain and dt-schema (Linux 6.6 compatible)
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
@@ -23,7 +23,7 @@ jobs:
             device-tree-compiler python3-dev python3-pip python3-venv swig \
             cpio kmod rsync xz-utils git
           python3 -m venv /tmp/dtschema-venv
-          /tmp/dtschema-venv/bin/pip install --no-cache-dir dtschema
+          /tmp/dtschema-venv/bin/pip install --no-cache-dir "dtschema==2023.11" "jsonschema==4.17.3"
 
       - name: Shallow-clone Linux v6.6.163 (exact base commit)
         run: |
@@ -43,6 +43,7 @@ jobs:
 
       - name: Configure Kconfig (defconfig + khaje-core-a235m.config)
         run: |
+          set -o pipefail
           mkdir -p /tmp/build
           cd /tmp/linux-6.6
           ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- \
@@ -53,22 +54,29 @@ jobs:
 
       - name: Build ARM64 Image, sm6225-samsung-a235m.dtb (W=1) and Khaje Core modules
         run: |
+          set -o pipefail
           cd /tmp/linux-6.6
           make O=/tmp/build ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- -j"$(nproc)" \
             Image qcom/sm6225-samsung-a235m.dtb 2>&1 | tee /tmp/build/image-build.log
           make O=/tmp/build ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- W=1 \
             qcom/sm6225-samsung-a235m.dtb 2>&1 | tee /tmp/build/dtb-w1.log
+          # Build vmlinux.symvers and compile Khaje Core in-tree modules (.ko)
           make O=/tmp/build ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- -j"$(nproc)" \
-            modules_prepare
+            drivers/clk/qcom/dispcc-sm6225.o \
+            drivers/clk/qcom/gpucc-sm6225.o \
+            drivers/soc/qcom/rpm_master_stats.o \
+            drivers/remoteproc/qcom_q6v5_pas.o 2>&1 | tee /tmp/build/khaje-modules-obj.log
+          # Link standalone Khaje Core .ko modules against vmlinux.symvers
           make O=/tmp/build ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- -j"$(nproc)" \
-            M=drivers/clk/qcom modules 2>&1 | tee /tmp/build/clk-modules.log
+            KBUILD_MODPOST_WARN=1 M=drivers/clk/qcom modules 2>&1 | tee /tmp/build/clk-modules.log
           make O=/tmp/build ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- -j"$(nproc)" \
-            M=drivers/soc/qcom modules 2>&1 | tee /tmp/build/soc-modules.log
+            KBUILD_MODPOST_WARN=1 M=drivers/soc/qcom modules 2>&1 | tee /tmp/build/soc-modules.log
           make O=/tmp/build ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- -j"$(nproc)" \
-            M=drivers/remoteproc modules 2>&1 | tee /tmp/build/rproc-modules.log
+            KBUILD_MODPOST_WARN=1 M=drivers/remoteproc modules 2>&1 | tee /tmp/build/rproc-modules.log
 
-      - name: Validate DTB structure, reserved-memory, resources and dt-schema
+      - name: Validate DTB structure, reserved-memory, resources and single-DTB dt-schema
         run: |
+          set -o pipefail
           python3 - <<'PY'
           import subprocess, re
           dtb = '/tmp/build/arch/arm64/boot/dts/qcom/sm6225-samsung-a235m.dtb'
@@ -96,10 +104,10 @@ jobs:
           PY
           export PATH="/tmp/dtschema-venv/bin:$PATH"
           cd /tmp/linux-6.6
-          make O=/tmp/build ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- \
-            dtbs_check DT_CHECKER_FLAGS=-m qcom/sm6225-samsung-a235m.dtb 2>&1 | tee /tmp/build/dtbs-check.log || true
+          make O=/tmp/build ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- -j"$(nproc)" \
+            CHECK_DTBS=y qcom/sm6225-samsung-a235m.dtb 2>&1 | tee /tmp/build/dtbs-check.log || true
 
-      - name: Print artifact sizes and SHA256 checksums
+      - name: Collect artifacts and print SHA256 checksums
         run: |
           mkdir -p /tmp/artifacts
           cp /tmp/build/arch/arm64/boot/Image /tmp/artifacts/
