@@ -1,0 +1,98 @@
+From a6fa9d1eb1e6805da7c5ca572040b685e554d071 Mon Sep 17 00:00:00 2001
+From: Khaje Core <khaje-core@localhost>
+Date: Thu, 3 Dec 2026 22:52:37 -0600
+Subject: [PATCH 01/11] clk: qcom: alpha-pll: fix Zonda negative alpha and
+ Trion/Lucid FSM legacy mode
+
+Backport two SM6225 (Khaje) PLL fixes to Linux 6.6:
+- Adjust L and handle signed negative alpha (MSB set) on Zonda PLLs
+  (matches downstream 4.19 clk-alpha-pll.c and aupad-linux 42e83532372f).
+- Honour SUPPORTS_FSM_LEGACY_MODE in clk_trion_pll_configure() so Lucid
+  PLLs such as SM6225 gpll10 lock properly (matches downstream 4.19
+  clk-alpha-pll.c and aupad-linux f1c8f5af9b4e).
+---
+ drivers/clk/qcom/clk-alpha-pll.c | 47 +++++++++++++++++++++++++++++++-
+ 1 file changed, 46 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/clk/qcom/clk-alpha-pll.c b/drivers/clk/qcom/clk-alpha-pll.c
+index 732ca4670..1f168da91 100644
+--- a/drivers/clk/qcom/clk-alpha-pll.c
++++ b/drivers/clk/qcom/clk-alpha-pll.c
+@@ -1624,6 +1624,10 @@ void clk_trion_pll_configure(struct clk_alpha_pll *pll, struct regmap *regmap,
+ 	regmap_update_bits(regmap, PLL_MODE(pll), PLL_UPDATE_BYPASS,
+ 			   PLL_UPDATE_BYPASS);
+ 
++	if (pll->flags & SUPPORTS_FSM_LEGACY_MODE)
++		regmap_update_bits(regmap, PLL_MODE(pll), PLL_FSM_LEGACY_MODE,
++				   PLL_FSM_LEGACY_MODE);
++
+ 	/* Disable PLL output */
+ 	regmap_update_bits(regmap, PLL_MODE(pll),  PLL_OUTCTRL, 0);
+ 
+@@ -2140,6 +2144,44 @@ static void clk_zonda_pll_disable(struct clk_hw *hw)
+ 	regmap_write(regmap, PLL_OPMODE(pll), 0x0);
+ }
+ 
++static void zonda_pll_adjust_l_val(unsigned long rate, unsigned long prate,
++				   u32 *l)
++{
++	u64 remainder, quotient;
++
++	quotient = rate;
++	remainder = do_div(quotient, prate);
++
++	*l = quotient + (u32)(remainder * 2 >= prate);
++}
++
++/*
++ * With its MSB set, Zonda's 16-bit alpha is negative: the effective rate is
++ * below L * parent_rate, matching zonda_pll_adjust_l_val().
++ */
++static unsigned long
++clk_zonda_pll_recalc_rate(struct clk_hw *hw, unsigned long parent_rate)
++{
++	struct clk_alpha_pll *pll = to_clk_alpha_pll(hw);
++	u32 l, frac, alpha_width = pll_alpha_width(pll);
++	u64 tmp;
++
++	if (regmap_read(pll->clkr.regmap, PLL_L_VAL(pll), &l))
++		return 0;
++
++	if (regmap_read(pll->clkr.regmap, PLL_ALPHA_VAL(pll), &frac))
++		return 0;
++
++	if (!(frac & BIT(alpha_width - 1)))
++		return alpha_pll_calc_rate(parent_rate, l, frac, alpha_width);
++
++	tmp = parent_rate;
++	tmp *= BIT(alpha_width) - frac;
++	tmp >>= alpha_width;
++
++	return parent_rate * l - tmp;
++}
++
+ static int clk_zonda_pll_set_rate(struct clk_hw *hw, unsigned long rate,
+ 				  unsigned long prate)
+ {
+@@ -2156,6 +2198,9 @@ static int clk_zonda_pll_set_rate(struct clk_hw *hw, unsigned long rate,
+ 	if (ret < 0)
+ 		return ret;
+ 
++	if (a & BIT(alpha_width - 1))
++		zonda_pll_adjust_l_val(rate, prate, &l);
++
+ 	regmap_write(pll->clkr.regmap, PLL_ALPHA_VAL(pll), a);
+ 	regmap_write(pll->clkr.regmap, PLL_L_VAL(pll), l);
+ 
+@@ -2182,7 +2227,7 @@ const struct clk_ops clk_alpha_pll_zonda_ops = {
+ 	.enable = clk_zonda_pll_enable,
+ 	.disable = clk_zonda_pll_disable,
+ 	.is_enabled = clk_trion_pll_is_enabled,
+-	.recalc_rate = clk_trion_pll_recalc_rate,
++	.recalc_rate = clk_zonda_pll_recalc_rate,
+ 	.round_rate = clk_alpha_pll_round_rate,
+ 	.set_rate = clk_zonda_pll_set_rate,
+ };
+-- 
+2.56.1
+

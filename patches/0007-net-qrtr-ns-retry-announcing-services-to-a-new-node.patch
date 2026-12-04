@@ -1,0 +1,59 @@
+From 0f88c8dd1256caaf8b08310d2163cd3a8b6cadd8 Mon Sep 17 00:00:00 2001
+From: Khaje Core <khaje-core@localhost>
+Date: Thu, 3 Dec 2026 22:59:34 -0600
+Subject: [PATCH 07/11] net: qrtr: ns: retry announcing services to a new node
+
+Backport from aupad-linux 97191b0f1579 (GPL-2.0): retry up to 1 s when
+service_announce_new() returns -EAGAIN because a remote subsystem's
+HELLO arrived before the local node's delayed HELLO went out. Prevents
+SM6225 modem/DSP from missing rmtfs and tftp service announcements.
+---
+ net/qrtr/ns.c | 17 +++++++++++++++--
+ 1 file changed, 15 insertions(+), 2 deletions(-)
+
+diff --git a/net/qrtr/ns.c b/net/qrtr/ns.c
+index 90244ce7e..db416cd9c 100644
+--- a/net/qrtr/ns.c
++++ b/net/qrtr/ns.c
+@@ -5,6 +5,7 @@
+  * Copyright (c) 2020, Linaro Ltd.
+  */
+ 
++#include <linux/delay.h>
+ #include <linux/module.h>
+ #include <linux/qrtr.h>
+ #include <linux/workqueue.h>
+@@ -224,6 +225,7 @@ static int announce_servers(struct sockaddr_qrtr *sq)
+ 	struct qrtr_server *srv;
+ 	struct qrtr_node *node;
+ 	unsigned long index;
++	int retries = 50;
+ 	int ret;
+ 
+ 	node = node_get(qrtr_ns.local_node);
+@@ -232,9 +234,20 @@ static int announce_servers(struct sockaddr_qrtr *sq)
+ 
+ 	/* Announce the list of servers registered in this node */
+ 	xa_for_each(&node->servers, index, srv) {
+-		ret = service_announce_new(sq, srv);
++		do {
++			ret = service_announce_new(sq, srv);
++			/* The remote said hello first, ours is still pending */
++			if (ret == -EAGAIN && retries--)
++				msleep(20);
++			else
++				break;
++		} while (1);
++
+ 		if (ret < 0) {
+-			pr_err("failed to announce new service\n");
++			if (ret == -ENODEV)
++				continue;
++
++			pr_err("failed to announce new service: %d\n", ret);
+ 			return ret;
+ 		}
+ 	}
+-- 
+2.56.1
+

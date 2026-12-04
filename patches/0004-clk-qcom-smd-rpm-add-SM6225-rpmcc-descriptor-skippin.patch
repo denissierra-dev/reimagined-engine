@@ -1,0 +1,78 @@
+From dd28f29d56254c79714d13673d836f5e57a54bf6 Mon Sep 17 00:00:00 2001
+From: Khaje Core <khaje-core@localhost>
+Date: Thu, 3 Dec 2026 22:55:34 -0600
+Subject: [PATCH 04/11] clk: qcom: smd-rpm: add SM6225 rpmcc descriptor
+ skipping clock handoff
+
+Add a dedicated qcom,rpmcc-sm6225 match reusing sm6115_clks and
+sm_qnoc_icc_clks with skip_clks_handoff enabled (backported from
+aupad-linux 1afad790b912) so unclaimed RPM clocks do not retain
+permanent INT_MAX sleep-set votes on SM6225.
+---
+ drivers/clk/qcom/clk-smd-rpm.c | 28 ++++++++++++++++++++++------
+ 1 file changed, 22 insertions(+), 6 deletions(-)
+
+diff --git a/drivers/clk/qcom/clk-smd-rpm.c b/drivers/clk/qcom/clk-smd-rpm.c
+index 789903a1b..527bb64aa 100644
+--- a/drivers/clk/qcom/clk-smd-rpm.c
++++ b/drivers/clk/qcom/clk-smd-rpm.c
+@@ -182,6 +182,11 @@ struct rpm_smd_clk_desc {
+ 	const struct clk_smd_rpm ** const icc_clks;
+ 	size_t num_icc_clks;
+ 	bool scaling_before_handover;
++	/*
++	 * Skip INT_MAX handoff votes on non-interconnect RPM clocks so unclaimed
++	 * clocks do not hold permanent sleep-set votes preventing XO shutdown.
++	 */
++	bool skip_clks_handoff;
+ };
+ 
+ static DEFINE_MUTEX(rpm_smd_clk_lock);
+@@ -1138,6 +1143,14 @@ static const struct rpm_smd_clk_desc rpm_clk_sm6115 = {
+ 	.num_icc_clks = ARRAY_SIZE(sm_qnoc_icc_clks)
+ };
+ 
++static const struct rpm_smd_clk_desc rpm_clk_sm6225 = {
++	.clks = sm6115_clks,
++	.num_clks = ARRAY_SIZE(sm6115_clks),
++	.icc_clks = sm_qnoc_icc_clks,
++	.num_icc_clks = ARRAY_SIZE(sm_qnoc_icc_clks),
++	.skip_clks_handoff = true,
++};
++
+ static struct clk_smd_rpm *sm6375_clks[] = {
+ 	[RPM_SMD_XO_CLK_SRC] = &clk_smd_rpm_branch_bi_tcxo,
+ 	[RPM_SMD_XO_A_CLK_SRC] = &clk_smd_rpm_branch_bi_tcxo_a,
+@@ -1220,6 +1233,7 @@ static const struct of_device_id rpm_smd_clk_match_table[] = {
+ 	{ .compatible = "qcom,rpmcc-sdm660",  .data = &rpm_clk_sdm660  },
+ 	{ .compatible = "qcom,rpmcc-sm6115",  .data = &rpm_clk_sm6115  },
+ 	{ .compatible = "qcom,rpmcc-sm6125",  .data = &rpm_clk_sm6125  },
++	{ .compatible = "qcom,rpmcc-sm6225",  .data = &rpm_clk_sm6225  },
+ 	{ .compatible = "qcom,rpmcc-sm6375",  .data = &rpm_clk_sm6375  },
+ 	{ }
+ };
+@@ -1273,13 +1287,15 @@ static int rpm_smd_clk_probe(struct platform_device *pdev)
+ 			goto err;
+ 	}
+ 
+-	for (i = 0; i < num_clks; i++) {
+-		if (!rpm_smd_clks[i])
+-			continue;
++	if (!desc->skip_clks_handoff) {
++		for (i = 0; i < num_clks; i++) {
++			if (!rpm_smd_clks[i])
++				continue;
+ 
+-		ret = clk_smd_rpm_handoff(rpm_smd_clks[i]);
+-		if (ret)
+-			goto err;
++			ret = clk_smd_rpm_handoff(rpm_smd_clks[i]);
++			if (ret)
++				goto err;
++		}
+ 	}
+ 
+ 	for (i = 0; i < desc->num_icc_clks; i++) {
+-- 
+2.56.1
+

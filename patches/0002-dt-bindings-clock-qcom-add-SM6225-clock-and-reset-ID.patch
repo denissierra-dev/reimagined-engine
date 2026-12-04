@@ -1,0 +1,75 @@
+From 0604b1a18d91c9d6398f072e43335fa7600f6022 Mon Sep 17 00:00:00 2001
+From: Khaje Core <khaje-core@localhost>
+Date: Thu, 3 Dec 2026 22:53:15 -0600
+Subject: [PATCH 02/11] dt-bindings: clock: qcom: add SM6225 clock and reset
+ IDs
+
+Extend the SM6115 GCC, DISPCC and GPUCC headers with the additional
+clock and reset IDs required by SM6225 (Khaje), preserving full
+compatibility with sm6115.dtsi (aligned with aupad-linux dc25e57fdd87
+and verified against downstream 4.19 qcom,{gcc,dispcc,gpucc}-khaje.h).
+---
+ include/dt-bindings/clock/qcom,gcc-sm6115.h    | 10 ++++++++++
+ include/dt-bindings/clock/qcom,sm6115-dispcc.h |  5 +++++
+ include/dt-bindings/clock/qcom,sm6115-gpucc.h  |  1 +
+ 3 files changed, 16 insertions(+)
+
+diff --git a/include/dt-bindings/clock/qcom,gcc-sm6115.h b/include/dt-bindings/clock/qcom,gcc-sm6115.h
+index b91a7b460..7b8a6f4c3 100644
+--- a/include/dt-bindings/clock/qcom,gcc-sm6115.h
++++ b/include/dt-bindings/clock/qcom,gcc-sm6115.h
+@@ -172,6 +172,15 @@
+ #define GCC_CAMSS_CPHY_2_CLK					164
+ #define GCC_UFS_CLKREF_CLK					165
+ #define GCC_DISP_GPLL0_CLK_SRC					166
++#define GCC_UFS_PHY_RX_SYMBOL_1_CLK				167
++#define GCC_DISP_SLEEP_CLK					168
++#define GCC_USB3_PRIM_PHY_PIPE_CLK_SRC				169
++#define GPLL0_OUT_EVEN						170
++#define GPLL1							171
++#define GPLL3_OUT_EVEN						172
++#define GPLL5							173
++#define GPLL6_OUT_EVEN						174
++#define GPLL8_OUT_EVEN						175
+ 
+ /* GCC resets */
+ #define GCC_QUSB2PHY_PRIM_BCR					0
+@@ -186,6 +195,7 @@
+ #define GCC_USB3PHY_PHY_PRIM_SP0_BCR				9
+ #define GCC_USB3_PHY_PRIM_SP0_BCR				10
+ #define GCC_SDCC2_BCR						11
++#define GCC_USB3_DP_PHY_PRIM_BCR				12
+ 
+ /* Indexes for GDSCs */
+ #define GCC_CAMSS_TOP_GDSC			0
+diff --git a/include/dt-bindings/clock/qcom,sm6115-dispcc.h b/include/dt-bindings/clock/qcom,sm6115-dispcc.h
+index d1a6c45b5..f3abc9f0f 100644
+--- a/include/dt-bindings/clock/qcom,sm6115-dispcc.h
++++ b/include/dt-bindings/clock/qcom,sm6115-dispcc.h
+@@ -29,6 +29,11 @@
+ #define DISP_CC_MDSS_VSYNC_CLK_SRC	19
+ #define DISP_CC_SLEEP_CLK		20
+ #define DISP_CC_SLEEP_CLK_SRC		21
++#define DISP_CC_MDSS_RSCC_AHB_CLK	22
++#define DISP_CC_MDSS_RSCC_VSYNC_CLK	23
++
++/* Resets */
++#define DISP_CC_MDSS_CORE_BCR		0
+ 
+ /* DISP_CC GDSCR */
+ #define MDSS_GDSC			0
+diff --git a/include/dt-bindings/clock/qcom,sm6115-gpucc.h b/include/dt-bindings/clock/qcom,sm6115-gpucc.h
+index 945f21a7d..3118578ee 100644
+--- a/include/dt-bindings/clock/qcom,sm6115-gpucc.h
++++ b/include/dt-bindings/clock/qcom,sm6115-gpucc.h
+@@ -25,6 +25,7 @@
+ #define GPU_CC_GX_GFX3D_CLK_SRC		14
+ #define GPU_CC_SLEEP_CLK		15
+ #define GPU_CC_HLOS1_VOTE_GPU_SMMU_CLK	16
++#define GPU_CC_PLL0_OUT_MAIN		17
+ 
+ /* Resets */
+ #define GPU_GX_BCR			0
+-- 
+2.56.1
+
