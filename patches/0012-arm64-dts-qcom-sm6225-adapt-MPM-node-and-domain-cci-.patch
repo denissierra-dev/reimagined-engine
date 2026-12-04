@@ -1,0 +1,106 @@
+From f2b0b8d3143163e2521c7ef60af51638bdade5bd Mon Sep 17 00:00:00 2001
+From: Khaje Core <khaje-core@localhost>
+Date: Fri, 4 Dec 2026 00:45:38 -0600
+Subject: [PATCH 12/12] arm64: dts: qcom: sm6225: adapt MPM node and
+ domain-cci-pc to Linux 6.6 bindings
+
+Caught by dt-schema (CHECK_DTBS=y) on GitHub Actions run 47280286294:
+- Linux 6.6 irq-qcom-mpm.c maps vMPM via devm_platform_ioremap_resource(pdev, 0)
+  (reg = <0x0 0x045f01b8 0x0 0x48>), not via qcom,rpm-msg-ram phandle.
+  Move mpm: interrupt-controller@45f01b8 under &soc with reg to match
+  Documentation/devicetree/bindings/interrupt-controller/qcom,mpm.yaml.
+- Rename cci-pc to domain-cci-pc to satisfy the domain-idle-states schema.
+---
+ arch/arm64/boot/dts/qcom/sm6225.dtsi | 55 +++++++++++++---------------
+ 1 file changed, 25 insertions(+), 30 deletions(-)
+
+diff --git a/arch/arm64/boot/dts/qcom/sm6225.dtsi b/arch/arm64/boot/dts/qcom/sm6225.dtsi
+index fb01226fd..17dd5b75d 100644
+--- a/arch/arm64/boot/dts/qcom/sm6225.dtsi
++++ b/arch/arm64/boot/dts/qcom/sm6225.dtsi
+@@ -33,31 +33,6 @@ / {
+ 	 * watchdog reset when a CPU stays active without reaching idle.
+ 	 */
+ 	/delete-node/ pmu;
+-
+-	/*
+-	 * Wakeup from APSS power collapse goes through vMPM in RPM MSG RAM
+-	 * (0x45f01b8) rather than the GIC directly. Pin-to-GIC SPI mappings are
+-	 * verified against downstream 4.19 qcom-mpm-khaje.c and the effective
+-	 * SM-A235M Device Tree.
+-	 */
+-	mpm: interrupt-controller {
+-		compatible = "qcom,mpm";
+-		qcom,rpm-msg-ram = <&apss_mpm>;
+-		interrupts = <GIC_SPI 197 IRQ_TYPE_EDGE_RISING>;
+-		mboxes = <&apcs_glb 1>;
+-		interrupt-controller;
+-		#interrupt-cells = <2>;
+-		#power-domain-cells = <0>;
+-		interrupt-parent = <&intc>;
+-		qcom,mpm-pin-count = <96>;
+-		qcom,mpm-pin-map = <2 275>,  /* TSENS0 uplow */
+-				   <5 296>,  /* LPASS SoundWire master_irq */
+-				   <12 422>, /* DWC3 ss_phy_irq */
+-				   <24 79>,  /* LPASS SoundWire wake_irq */
+-				   <86 183>, /* MPM wake, SPMI periph_irq */
+-				   <90 188>, /* USB HS PHY DM wake */
+-				   <91 184>; /* USB HS PHY DP wake */
+-	};
+ };
+ 
+ /*
+@@ -76,7 +51,7 @@ &CLUSTER_1_PD {
+ };
+ 
+ &{/cpus/domain-idle-states} {
+-	cci_pc: cci-pc {
++	cci_pc: domain-cci-pc {
+ 		compatible = "domain-idle-state";
+ 		arm,psci-suspend-param = <0x42000343>;
+ 		entry-latency-us = <10831>;
+@@ -136,10 +111,6 @@ apss_master_stats: sram@150 {
+ 		reg = <0x150 0x50>;
+ 	};
+ 
+-	apss_mpm: sram@1b8 {
+-		reg = <0x1b8 0x48>;
+-	};
+-
+ 	mpss_master_stats: sram@1150 {
+ 		reg = <0x1150 0x50>;
+ 	};
+@@ -200,6 +171,30 @@ bimc: interconnect@4480000 {
+ 		reg = <0x0 0x04480000 0x0 0x80000>;
+ 		#interconnect-cells = <2>;
+ 	};
++
++	/*
++	 * Linux 6.6 irq-qcom-mpm.c maps vMPM directly from reg (0x045f01b8).
++	 * Pin-to-GIC SPI mappings are verified against downstream 4.19
++	 * qcom-mpm-khaje.c and the effective SM-A235M Device Tree.
++	 */
++	mpm: interrupt-controller@45f01b8 {
++		compatible = "qcom,mpm";
++		reg = <0x0 0x045f01b8 0x0 0x48>;
++		interrupts = <GIC_SPI 197 IRQ_TYPE_EDGE_RISING>;
++		mboxes = <&apcs_glb 1>;
++		interrupt-controller;
++		#interrupt-cells = <2>;
++		#power-domain-cells = <0>;
++		interrupt-parent = <&intc>;
++		qcom,mpm-pin-count = <96>;
++		qcom,mpm-pin-map = <2 275>,  /* TSENS0 uplow */
++				   <5 296>,  /* LPASS SoundWire master_irq */
++				   <12 422>, /* DWC3 ss_phy_irq */
++				   <24 79>,  /* LPASS SoundWire wake_irq */
++				   <86 183>, /* MPM wake, SPMI periph_irq */
++				   <90 188>, /* USB HS PHY DM wake */
++				   <91 184>; /* USB HS PHY DP wake */
++	};
+ };
+ 
+ &gcc {
+-- 
+2.56.1
+

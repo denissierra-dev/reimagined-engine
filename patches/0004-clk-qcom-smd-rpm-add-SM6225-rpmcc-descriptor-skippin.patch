@@ -1,7 +1,7 @@
 From dd28f29d56254c79714d13673d836f5e57a54bf6 Mon Sep 17 00:00:00 2001
 From: Khaje Core <khaje-core@localhost>
 Date: Thu, 3 Dec 2026 22:55:34 -0600
-Subject: [PATCH 04/11] clk: qcom: smd-rpm: add SM6225 rpmcc descriptor
+Subject: [PATCH 04/12] clk: qcom: smd-rpm: add SM6225 rpmcc descriptor
  skipping clock handoff
 
 Add a dedicated qcom,rpmcc-sm6225 match reusing sm6115_clks and

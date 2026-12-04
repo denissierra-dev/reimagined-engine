@@ -1,0 +1,38 @@
+# Registro de Progreso — Proyecto Khaje Core (SM6225 / Linux 6.6)
+
+Última actualización: 2026-12-04  
+Estado global: **Experimental offline completado y compilado (pendiente de pruebas físicas autorizadas)**
+
+## 1. Avance por fase
+
+| Fase | Estado | Resultado clave |
+|---|---|---|
+| Fase 0 — Auditoría local (`kernel-4.19.157`, `linux-6.6`, evidencia A23) | **Completada** | Verificadas versiones exactas (`4.19.157` solo lectura; `6.6.163` commit `e2bb30811`), creada rama/worktree aislado `khaje-core/sm6225-6.6`, inspeccionado `a23-running.dts` y coordinación OpenBluetooth/OpenModem |
+| Fase 1 — Investigación de código abierto (`aupad-linux`, upstream) | **Completada** | Auditado `sleeply4cat/aupad-linux` (`13a818781fc1`), identificados backports de API 7.3 -> 6.6 y backport upstream de `drivers/interconnect/qcom/sm6115.c` (`2adc731188b6`) |
+| Fase 2 — Mapeo completo de SM6225 en SM-A235M | **Completada** | Documentados CPU/PSCI/GIC, memoria (25 regiones `reserved-memory` exactas del A23), relojes/PLLs, PM6125 único (sin PM7250B/PM8008), TLMM/QUPv3, interconnect, SMMU, MPM y comunicación con firmware |
+| Fase 3 — Mapa de recursos físicos | **Completada** | Cada MMIO, IRQ, clock, reset, regulador y SID respaldado con evidencia verificable (`[CONFIRMADO]` / `[INFERIDO]` / `[PENDIENTE]`) |
+| Fase 4 & 5 — Implementación Khaje Core en Linux 6.6 | **Completada** | 12 commits atómicos, reversibles e independientes en `khaje-core/sm6225-6.6`, exportados como `patches/0001..0012` |
+| Fase 6 — Compilación experimental y validación offline | **Completada** | 23 drivers + DTB compilados localmente; `Image` ARM64 (41 MiB) + todos los `.ko` + `sm6225-samsung-a235m.dtb` + auditoría DTB + `CHECK_DTBS=y` completados en GitHub Actions ([run `47280286294`](https://github.com/denissierra-dev/reimagined-engine/actions/runs/47280286294)); bug de binding `qcom,mpm` en 6.6 detectado por `dt-schema` y corregido en commit `f2b0b8d31` |
+| Documentación obligatoria (13/13 documentos) | **Completada** | Todos generados en `/home/denissierra/KhajeCore-A23/docs/` y publicados en `denissierra-dev/reimagined-engine` |
+| Validación física en SM-A235M | **Pendiente** | Bloqueada intencionalmente hasta contar con autorización explícita y preparación del paquete completo de arranque |
+
+## 2. Serie de commits en `khaje-core/sm6225-6.6` (base `e2bb30811`)
+
+1. `a6fa9d1eb` — `clk: qcom: alpha-pll: fix Zonda negative alpha and Trion/Lucid FSM legacy mode`
+2. `0604b1a18` — `dt-bindings: clock: qcom: add SM6225 clock and reset IDs`
+3. `24be0af55` — `clk: qcom: add SM6225 GCC, DISPCC and GPUCC clock controllers`
+4. `dd28f29d5` — `clk: qcom: smd-rpm: add SM6225 rpmcc descriptor skipping clock handoff`
+5. `998261a2f` — `interconnect: qcom: backport SM6115/SM6225 interconnect provider driver`
+6. `64534d5e0` — `phy: qcom-qmp-ufs: add SM6225 2-lane QMP v4 UFS PHY support`
+7. `0f88c8dd1` — `net: qrtr: ns: retry announcing services to a new node`
+8. `87f56ad70` — `arm64: dts: qcom: add SM6225 (Khaje) SoC and Samsung Galaxy A23 4G base DTS`
+9. `9103a0641` — `arm64: configs: add experimental khaje-core-a235m.config fragment`
+10. `77a4281db` — `interconnect: qcom: sm6115: use Linux 6.6 .remove callback`
+11. `f29341f1c` — `arm64: configs: khaje-core-a235m: fix QMP UFS and SNPS femto PHY symbols`
+12. `f2b0b8d31` — `arm64: dts: qcom: sm6225: adapt MPM node and domain-cci-pc to Linux 6.6 bindings`
+
+## 3. Verificación de restricciones obligatorias
+- `/home/denissierra/kernel-4.19.157`: **intacto** (solo lectura).
+- `/home/denissierra/linux-6.6` (`linux-6.6.y`): **limpio e intacto** (`e2bb30811`).
+- `/home/denissierra/OpenBluetooth-A23` y `/home/denissierra/OpenModem`: **intactos**, sin duplicación de nodos ni interferencia.
+- Teléfono, bootloader, firmware, EFS, persist, seguridad y protecciones térmicas: **sin modificaciones**.

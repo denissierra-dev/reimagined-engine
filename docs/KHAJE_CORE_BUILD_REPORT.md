@@ -1,0 +1,51 @@
+# Informe de Compilación y Validación Offline — Khaje Core (Linux 6.6.163)
+
+Fecha: 2026-12-04  
+Árbol base: `/home/denissierra/linux-6.6`, rama `linux-6.6.y`, tag `v6.6.163` (`e2bb30811e063ce0db964484357973b855b06572`).  
+Rama aislada local: `khaje-core/sm6225-6.6` en worktree `/home/denissierra/KhajeCore-A23/worktrees/linux-6.6` (HEAD `f2b0b8d31`, 12 commits atómicos).  
+Repositorio CI remoto: [`https://github.com/denissierra-dev/reimagined-engine`](https://github.com/denissierra-dev/reimagined-engine).
+
+## 1. Resumen de comprobaciones (Local + GitHub Actions)
+
+| Comprobación | Entorno | Resultado | Detalle verificable |
+|---|---|---|---|
+| `git diff --check` | Local + CI | **PASÓ** | 0 errores de espacios/formato en `linux-6.6.y..HEAD` (12 commits) |
+| Kconfig (`merge_config.sh` + `olddefconfig`) | Local + CI | **PASÓ** | 24/24 símbolos Khaje Core resueltos (`SM_GCC_6225=y`, `SM_DISPCC_6225=m`, `SM_GPUCC_6225=m`, `QCOM_CLK_SMD_RPM=y`, `PINCTRL_SM6115=y`, `INTERCONNECT_QCOM_SM6115=y`, `QCOM_MPM=y`, `QCOM_RPM_MASTER_STATS=m`, `QCOM_WDT=y`, `QCOM_TSENS=y`, `QCOM_SCM=y`, `QCOM_SMEM=y`, `QCOM_SMP2P=y`, `QRTR=y`, `QRTR_SMD=y`, `QCOM_Q6V5_PAS=m`, `PHY_QCOM_QMP_UFS=y`, `PHY_QCOM_USB_SNPS_FEMTO_V2=y`, `SCSI_UFS_QCOM=y`, `SERIAL_QCOM_GENI=y`, `REGULATOR_QCOM_SMD_RPM=y`, `QCOM_RPMPD=y`, `ARM_QCOM_CPUFREQ_HW=y`, `QCOM_GPI_DMA=y`) |
+| Controladores individuales (23 objetos `.o`) | Local (GCC 16.2.1 aarch64) | **PASÓ** | 0 errores y 0 warnings en `clk-alpha-pll.o`, `gcc-sm6225.o`, `dispcc-sm6225.o`, `gpucc-sm6225.o`, `clk-smd-rpm.o`, `icc-rpm.o`, `sm6115.o`, `phy-qcom-qmp-ufs.o`, `phy-qcom-snps-femto-v2.o`, `pinctrl-sm6115.o`, `irq-qcom-mpm.o`, `rpm_master_stats.o`, `qcom_scm.o`, `smem.o`, `smp2p.o`, `smd-rpm.o`, `rpmpd.o`, `qcom_smd-regulator.o`, `qcom_geni_serial.o`, `qcom-wdt.o`, `tsens.o`, `qcom_q6v5_pas.o`, `net/qrtr/ns.o` |
+| Kernel completo `Image` + `modules` ARM64 | GitHub Actions Run [`47280286294`](https://github.com/denissierra-dev/reimagined-engine/actions/runs/47280286294) (`ubuntu-24.04`, 25m25s) | **PASÓ** | `Image` (41 MiB), todos los módulos `.ko` in-tree enlazados con `modpost` sin errores (`dispcc-sm6225.ko`, `gpucc-sm6225.ko`, `qcom_q6v5_pas.ko`, `rpm_master_stats.ko`) |
+| DTB `qcom/sm6225-samsung-a235m.dtb` (`W=1`) | Local + CI | **PASÓ** | 0 errores y 0 warnings propios en `sm6225.dtsi` y `sm6225-samsung-a235m.dts` (únicos 2 avisos provienen de líneas preexistentes `sm6115.dtsi:1525,1567`) |
+| Auditoría estructural de DTB | Local + CI | **PASÓ** | 25 regiones `reserved-memory` verificadas, **0 solapamientos**, `/pmu` ausente, `qcom,msm-id = <0x206 0x10000>`, `qcom,board-id = <0x10022 0x09>`, 13 reguladores PM6125, exclusividad QUPv3 SE (`uart4` único activo, `uart3`/`i2c3`/`spi3` deshabilitados), 150 phandles definidos, 17/17 compatibles clave presentes |
+| Validación `dt-schema` (`CHECK_DTBS=y`) | GitHub Actions Run `47280286294` (`dtschema==2023.11`) | **EJECUTADO + BUG DETECTADO Y CORREGIDO** | Detectó que en Linux 6.6 `irq-qcom-mpm.c` exige `reg = <0x0 0x045f01b8 0x0 0x48>` (no `qcom,rpm-msg-ram`) y que `domain-idle-states` espera prefijo `domain-` (`domain-cci-pc`). Corregido en commit `f2b0b8d31` (parche `0012`). Resto de avisos de `dt-schema` son únicamente compatibles SM6225 nuevos aún sin YAML upstream (`samsung,a235m`, `qcom,rpmcc-sm6225`, `qcom,sm6225-ufshc`, `mdss` 4 relojes, etc.) |
+
+## 2. Artefactos y checksums SHA256
+
+### 2.1 Artefactos del build completo en GitHub Actions (Run `47280286294`, artefacto `khaje-core-sm6225-a235m-linux-6.6.163`)
+
+| Artefacto | Tamaño | SHA256 |
+|---|---|---|
+| `Image` (ARM64 sin comprimir) | 41 MiB | `d82befb8d84a616f5d6087faafdb892097732ff0ad35fe429f8c007b9a9f9366` |
+| `sm6225-samsung-a235m.dtb` (commit `f29341f1c`, bit-a-bit idéntico local/CI) | 53 KiB | `38e3078977ddd23ea869b93274fdd7970564dedc058bc97874c870cd660d1e9c` |
+| `dispcc-sm6225.ko` | 48 KiB | `005ed6522c54d8bc93ac673bcc73809affece25890e1aaf4d58a2c643d008ca5` |
+| `gpucc-sm6225.ko` | 49 KiB | `784541d2ba6b8fe77b80a3aec6cfb73b146afead968a70ebeba52140d4807f6a` |
+| `qcom_q6v5_pas.ko` | 128 KiB | `209e116d3c1425fc69bcda8b37bc94103d600df5db9e0bfe3c742a8ba663dec7` |
+| `rpm_master_stats.ko` | 38 KiB | `c70b0492e7223d25afaaca1467f891b9b30f10adde2d5d12ae5867bb041ceace` |
+
+### 2.2 DTB actualizado tras corrección MPM Linux 6.6 (`f2b0b8d31`, parche `0012`)
+
+| Artefacto | SHA256 |
+|---|---|
+| `sm6225-samsung-a235m.dtb` (post-fix `mpm@45f01b8` + `domain-cci-pc`, `W=1` limpio) | `449e4c258b6f3e08bbaccd2ec625bee4b7d3a18ff8d402df7f8b1e88f9046d1e` |
+
+### 2.3 Objetos clave compilados localmente (GCC 16.2.1 aarch64)
+
+- `gcc-sm6225.o`: `dd4852e90ff4203e5210fefa17291d9f9cda898c7a198dc060373e4415ec6e42`
+- `dispcc-sm6225.o`: `fdb7fb0f3390c9738267997190c1f5a56ee3fe74b8c9ae0f9a64600ff392ae7b`
+- `gpucc-sm6225.o`: `fbd6e62ce00c98e220dbeb4e3aca0f622f6ec2d44ed667f1bc787752fd6fc19d`
+- `clk-alpha-pll.o`: `61a3f2b8bab772b034115644f6a76efa807716db310e93989474ff9ae07c4fa6`
+- `clk-smd-rpm.o`: `10cc2d35cf247fc363203853f601fce3f6d642f05b14e8348ca7bfe65c1b62b0`
+- `sm6115.o` (interconnect): `9f54fae90b28777d6dd1216568bc6f831f85435bbfa79f7693510db6865767c6`
+- `phy-qcom-qmp-ufs.o`: `d03153b1fb85d8d7b620947f51920ee7ec695f30289a9a9757d8107416b9408e`
+- `net/qrtr/ns.o`: `dfce504e05a1e61dd757322664298a648edbc7e53699a8410d833a7b6ee22938`
+
+## 3. Advertencia de alcance
+La compilación exitosa de `Image`, módulos y `sm6225-samsung-a235m.dtb` confirma corrección sintáctica, resolución de símbolos, coherencia de recursos y compatibilidad de APIs con Linux 6.6.163, **pero no equivale a funcionamiento físico en el Samsung Galaxy A23 4G SM-A235M**, que queda pendiente de pruebas autorizadas futuras.

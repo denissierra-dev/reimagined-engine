@@ -4,8 +4,8 @@
 
 | Ítem | Estado / Bloqueo exacto | Mitigación o acción futura |
 |---|---|---|
-| `dt-schema` (`make dtbs_check`) | **No ejecutable localmente**: `dt-validate` no está instalado en el sistema y la instalación vía pip falla al compilar `pylibfdt` por ausencia de `Python.h` (`python3-devel`), mismo bloqueo documentado por OpenBluetooth. | Instalar `python3-devel` + `dtschema` (o ejecutar en CI con `dt-validate`) y añadir bindings YAML formales para `qcom,sm6225-{gcc,dispcc,gpucc}`, `qcom,rpmcc-sm6225`, `qcom,sm6225-qmp-ufs-phy` y `samsung,a235m`. |
-| Módulos completos fuera de Khaje Core | Se priorizó el enlace completo de `Image`, `sm6225-samsung-a235m.dtb` y módulos Khaje Core (`dispcc-sm6225.ko`, `gpucc-sm6225.ko`). | Ejecutar `make modules` completo cuando se prepare el paquete initramfs/rootfs de prueba física. |
+| `dt-schema` (`CHECK_DTBS=y`) | **Ejecutado en GitHub Actions** (`dtschema==2023.11`, run `47280286294`), no ejecutable localmente por falta de `python3-devel`. Detectó y permitió corregir el binding de `mpm@45f01b8` y `domain-cci-pc` (`f2b0b8d31`). | Añadir esquemas YAML formales de bindings para los compatibles nuevos de SM6225 (`samsung,a235m`, `qcom,sm6225-{gcc,dispcc,gpucc,qmp-ufs-phy,usb-hs-phy,ufshc}`, `qcom,rpmcc-sm6225`) cuando se prepare el envío a upstream. |
+| Módulos completos del kernel | **Compilados en GitHub Actions** (`Image` + `modules` + `qcom/sm6225-samsung-a235m.dtb`, run `47280286294`). | Empaquetar `modules_install` en el futuro initramfs/rootfs de prueba física autorizada. |
 
 ## 2. Validación física pendiente (NO ejecutar sin autorización explícita)
 

@@ -1,7 +1,7 @@
 From 0604b1a18d91c9d6398f072e43335fa7600f6022 Mon Sep 17 00:00:00 2001
 From: Khaje Core <khaje-core@localhost>
 Date: Thu, 3 Dec 2026 22:53:15 -0600
-Subject: [PATCH 02/11] dt-bindings: clock: qcom: add SM6225 clock and reset
+Subject: [PATCH 02/12] dt-bindings: clock: qcom: add SM6225 clock and reset
  IDs
 
 Extend the SM6115 GCC, DISPCC and GPUCC headers with the additional
