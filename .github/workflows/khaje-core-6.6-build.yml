@@ -5,6 +5,14 @@ on:
     branches: [ main ]
   workflow_dispatch:
 
+env:
+  CCACHE_DIR: ${{ github.workspace }}/.ccache
+  CCACHE_MAXSIZE: 4G
+  CCACHE_COMPRESS: "1"
+  CCACHE_SLOPPINESS: file_macro,locale,time_macros
+  CCACHE_NOHASHDIR: "1"
+  CCACHE_BASEDIR: /tmp/linux-6.6
+
 jobs:
   build-khaje-core:
     runs-on: ubuntu-24.04
@@ -14,16 +22,34 @@ jobs:
       - name: Checkout Khaje Core patches & docs
         uses: actions/checkout@v4
 
-      - name: Install ARM64 cross-toolchain and dt-schema (Linux 6.6 compatible)
+      - name: Restore ccache
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.CCACHE_DIR }}
+          key: ccache-khaje-6.6.163-arm64-${{ github.run_id }}
+          restore-keys: |
+            ccache-khaje-6.6.163-arm64-
+
+      - name: Restore dt-schema venv cache
+        id: cache-dtschema
+        uses: actions/cache@v4
+        with:
+          path: /tmp/dtschema-venv
+          key: dtschema-venv-2023.11-ubuntu2404
+
+      - name: Install ARM64 cross-toolchain, ccache and dt-schema
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu \
+            gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu ccache \
             bc bison flex libssl-dev libelf-dev dwarves \
             device-tree-compiler python3-dev python3-pip python3-venv swig \
             cpio kmod rsync xz-utils git
-          python3 -m venv /tmp/dtschema-venv
-          /tmp/dtschema-venv/bin/pip install --no-cache-dir "dtschema==2023.11" "jsonschema==4.17.3"
+          if [ ! -x /tmp/dtschema-venv/bin/dt-validate ]; then
+            python3 -m venv /tmp/dtschema-venv
+            /tmp/dtschema-venv/bin/pip install --no-cache-dir "dtschema==2023.11" "jsonschema==4.17.3"
+          fi
+          ccache -z
 
       - name: Shallow-clone Linux v6.6.163 (exact base commit)
         run: |
@@ -52,14 +78,16 @@ jobs:
           make O=/tmp/build ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- olddefconfig
           grep -E "^CONFIG_(SM_GCC_6225|SM_DISPCC_6225|SM_GPUCC_6225|QCOM_CLK_SMD_RPM|PINCTRL_SM6115|INTERCONNECT_QCOM_SM6115|QCOM_MPM|QCOM_RPM_MASTER_STATS|QCOM_WDT|QCOM_TSENS|QCOM_SCM|QCOM_SMEM|QCOM_SMP2P|QRTR|QRTR_SMD|QCOM_Q6V5_PAS|PHY_QCOM_QMP_UFS|PHY_QCOM_USB_SNPS_FEMTO_V2|SCSI_UFS_QCOM|SERIAL_QCOM_GENI|REGULATOR_QCOM_SMD_RPM|QCOM_RPMPD|ARM_QCOM_CPUFREQ_HW|QCOM_GPI_DMA)=" /tmp/build/.config | sort
 
-      - name: Build ARM64 Image, modules and sm6225-samsung-a235m.dtb (W=1)
+      - name: Build ARM64 Image, modules and sm6225-samsung-a235m.dtb (W=1, with ccache)
         run: |
           set -o pipefail
           cd /tmp/linux-6.6
-          make O=/tmp/build ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- -j"$(nproc)" \
+          make O=/tmp/build ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- \
+            CC="ccache aarch64-linux-gnu-gcc" -j"$(nproc)" \
             Image modules qcom/sm6225-samsung-a235m.dtb 2>&1 | tee /tmp/build/image-modules-build.log
           make O=/tmp/build ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- W=1 \
             qcom/sm6225-samsung-a235m.dtb 2>&1 | tee /tmp/build/dtb-w1.log
+          ccache -s
 
       - name: Validate DTB structure, reserved-memory, resources and single-DTB dt-schema
         run: |
