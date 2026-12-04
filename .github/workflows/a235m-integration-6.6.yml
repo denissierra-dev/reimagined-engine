@@ -37,6 +37,7 @@ jobs:
           test "$(git -C /tmp/linux-6.6 rev-parse HEAD)" = "$(git -C /tmp/linux-6.6 log -1 --format=%H)"
           git -C /tmp/linux-6.6 am "$GITHUB_WORKSPACE"/integration-patches/*.patch
           git -C /tmp/linux-6.6 diff --check v6.6.163..HEAD
+          test "$(git -C /tmp/linux-6.6 rev-parse HEAD^{tree})" = bbe4eae7d2e6ded28d298a4ce0d4ede63c142c24
           git -C /tmp/linux-6.6 log --format='%H %s' v6.6.163..HEAD > "$GITHUB_WORKSPACE/kernel-commits.txt"
           sha256sum patches/*.patch integration-patches/*.patch > "$GITHUB_WORKSPACE/patch-SHA256SUMS.txt"
           git -C /tmp/linux-6.6 rev-parse HEAD | tee "$GITHUB_WORKSPACE/kernel-commit.txt"
@@ -81,6 +82,7 @@ jobs:
           {
             echo "ci_commit=$GITHUB_SHA"
             echo "kernel_commit=$(cat "$GITHUB_WORKSPACE/kernel-commit.txt")"
+            echo "kernel_tree=$(git -C /tmp/linux-6.6 rev-parse HEAD^{tree})"
             echo 'base_commit=e2bb30811e063ce0db964484357973b855b06572'
             echo 'arch=arm64'
             echo 'toolchain=GCC/binutils ubuntu-24.04'
@@ -93,6 +95,11 @@ jobs:
           } > "$art/BUILD-MANIFEST.txt"
           cd "$art"
           find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
+          sha256sum -c SHA256SUMS > /tmp/a235m-hash-verification.log
+          printf 'Verified %s artifact files against SHA256SUMS\n' "$(wc -l < SHA256SUMS)"
+          grep -E '  \./(Image|vmlinux|System.map|Module.symvers|modules.order|modules.builtin|\.config|sm6225-samsung-a235m\.dtb)$' SHA256SUMS
+          sha256sum SHA256SUMS
+          cat BUILD-MANIFEST.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -135,7 +142,7 @@ jobs:
           make O=/tmp/base-build ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- W=1 qcom/sm6225-samsung-a235m.dtb 2>&1 | tee "$GITHUB_WORKSPACE/schema-logs/base-dtb.log"
       - name: Validate integrated bindings and DTB strictly
         run: |
-          set -uo pipefail
+          set -euo pipefail
           git -C /tmp/linux-6.6 am "$GITHUB_WORKSPACE"/integration-patches/*.patch || exit 1
           mkdir -p /tmp/verify-build
           cd /tmp/linux-6.6
@@ -146,13 +153,17 @@ jobs:
           grep 'Warning ' "$GITHUB_WORKSPACE/schema-logs/integration-dtb.log" | sed 's@/tmp/linux-6.6/@@' > "$GITHUB_WORKSPACE/schema-logs/integration-warnings.txt" || :
           diff -u "$GITHUB_WORKSPACE/schema-logs/base-warnings.txt" "$GITHUB_WORKSPACE/schema-logs/integration-warnings.txt" > "$GITHUB_WORKSPACE/schema-logs/warning-diff.txt" || :
           export PATH="/tmp/dtschema-venv/bin:$PATH"
-          make O=/tmp/verify-build ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- DT_SCHEMA_FILES='Documentation/devicetree/bindings/usb/qcom,dwc3.yaml Documentation/devicetree/bindings/phy/qcom,usb-snps-femto-v2.yaml' dt_binding_check 2>&1 | tee "$GITHUB_WORKSPACE/schema-logs/dt-binding-check.log"
-          binding_rc=${PIPESTATUS[0]}
+          set +e
+          make O=/tmp/verify-build ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- DT_SCHEMA_FILES=Documentation/devicetree/bindings/usb/qcom,dwc3.yaml dt_binding_check 2>&1 | tee "$GITHUB_WORKSPACE/schema-logs/dt-binding-usb.log"
+          usb_rc=${PIPESTATUS[0]}
+          make O=/tmp/verify-build ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- DT_SCHEMA_FILES=Documentation/devicetree/bindings/phy/qcom,usb-snps-femto-v2.yaml dt_binding_check 2>&1 | tee "$GITHUB_WORKSPACE/schema-logs/dt-binding-phy.log"
+          phy_rc=${PIPESTATUS[0]}
+          binding_rc=$(( usb_rc != 0 || phy_rc != 0 ))
           make O=/tmp/verify-build ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- CHECK_DTBS=y qcom/sm6225-samsung-a235m.dtb 2>&1 | tee "$GITHUB_WORKSPACE/schema-logs/dtbs-check.log"
           dtbs_rc=${PIPESTATUS[0]}
-          python3 "$GITHUB_WORKSPACE/scripts/check-dt-schema-log.py" "$GITHUB_WORKSPACE/schema-logs/dt-binding-check.log" "$GITHUB_WORKSPACE/schema-logs/dtbs-check.log"
+          python3 "$GITHUB_WORKSPACE/scripts/check-dt-schema-log.py" "$GITHUB_WORKSPACE/schema-logs/dt-binding-usb.log" "$GITHUB_WORKSPACE/schema-logs/dt-binding-phy.log" "$GITHUB_WORKSPACE/schema-logs/dtbs-check.log"
           diagnostic_rc=$?
-          printf 'binding_rc=%s\ndtbs_rc=%s\ndiagnostic_rc=%s\n' "$binding_rc" "$dtbs_rc" "$diagnostic_rc" | tee "$GITHUB_WORKSPACE/schema-logs/RESULT.txt"
+          printf 'usb_binding_rc=%s\nphy_binding_rc=%s\nbinding_rc=%s\ndtbs_rc=%s\ndiagnostic_rc=%s\n' "$usb_rc" "$phy_rc" "$binding_rc" "$dtbs_rc" "$diagnostic_rc" | tee "$GITHUB_WORKSPACE/schema-logs/RESULT.txt"
           test "$binding_rc" -eq 0 && test "$dtbs_rc" -eq 0 && test "$diagnostic_rc" -eq 0
       - uses: actions/upload-artifact@v4
         if: always()
