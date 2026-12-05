@@ -1,0 +1,36 @@
+{
+  "mission": "7.23",
+  "candidate_name": "E3-G",
+  "boot_e3": "/home/denissierra/KhajeCore-A23/first-boot/mission-7.18/cross-controls/candidate-e3/boot-control-e3-419.img",
+  "boot_e3_sha256": "f5e6cfef2cbfe575590adf9733cdb2fc4c881b6e9f266e4c46163209af857269",
+  "boot_unchanged": true,
+  "base_dtbo_e3_f": "/home/denissierra/KhajeCore-A23/first-boot/mission-7.22/reproduction/dtbo-control-e3-f.img",
+  "base_dtbo_e3_f_sha256": "e8d950b5f6e35574900ac068532d1f7104d55db4d2dde7ff467c9d62b0b6ae15",
+  "entry1_dts_source": "/home/denissierra/KhajeCore-A23/first-boot/mission-7.22/e3-f/e3-f-entry-1.dts",
+  "entry1_dts_sha256": "982bf754a5b7f2d2e4d5e3a516b09acc8b23545b1769f1fc80c82ee6e4647db7",
+  "dtc_command": "dtc -I dts -O dtb -@ -S 3896 -o e3-g-entry-1.dtbo e3-f-entry-1.dts",
+  "candidate_dtbo": "/home/denissierra/KhajeCore-A23/first-boot/mission-7.23/e3-g-candidate/dtbo-control-e3-g.img",
+  "candidate_dtbo_sha256": "2758b258a3d342ec730f610f514eec66d94956fc86f2ff8087aa44e9c2b0af6a",
+  "entry0_sha256": "d45ec11cbf1050c99b99912fe06bb7485b2f2941a1304395429ee68548cf6c73",
+  "entry1_sha256": "fc588c8b2b8f25574ee48266cf18054228108f09b1e135cc5266c0400b36fa56",
+  "entry_offsets": [
+    96,
+    200
+  ],
+  "entry_sizes": [
+    101,
+    3896
+  ],
+  "dt_table_total_size": 4096,
+  "image_size": 4096,
+  "abl_out_fdt_size_e3": 520412,
+  "abl_required_size_e3": 517109,
+  "abl_slack_bytes_e3": 3303,
+  "abl_out_fdt_size_stock": 336273,
+  "abl_required_size_stock": 332755,
+  "abl_slack_bytes_stock": 3518,
+  "abl_out_fdt_size_linux66": 76870,
+  "abl_required_size_linux66": 73000,
+  "abl_slack_bytes_linux66": 3870,
+  "flash_authorized": false
+}
