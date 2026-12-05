@@ -1,0 +1,100 @@
+name: A235M native DTBO 7.3 dtbs_check
+
+on:
+  push:
+    branches: [ci/a235m-native-dtbo-7.3]
+  workflow_dispatch:
+
+jobs:
+  dtbs-check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install DT and schema tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu bc bison flex libssl-dev libelf-dev device-tree-compiler python3-venv git
+          python3 -m venv /tmp/dtschema-venv
+          /tmp/dtschema-venv/bin/pip install 'dtschema==2023.11' 'jsonschema==4.17.3'
+      - name: Reconstruct baseline and run baseline dtbs_check
+        run: |
+          set -euo pipefail
+          git clone --depth 1 --branch v6.6.163 https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git /tmp/linux-6.6
+          git -C /tmp/linux-6.6 config user.name 'Khaje Core CI'
+          git -C /tmp/linux-6.6 config user.email 'khaje-core-ci@localhost'
+          git -C /tmp/linux-6.6 am "$GITHUB_WORKSPACE"/patches/*.patch
+          git -C /tmp/linux-6.6 am "$GITHUB_WORKSPACE"/integration-patches/*.patch
+          test "$(git -C /tmp/linux-6.6 rev-parse HEAD^{tree})" = bbe4eae7d2e6ded28d298a4ce0d4ede63c142c24
+          mkdir -p /tmp/base-build "$GITHUB_WORKSPACE/dtbo-7.3-logs"
+          cd /tmp/linux-6.6
+          ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- scripts/kconfig/merge_config.sh -m -O /tmp/base-build \
+            arch/arm64/configs/defconfig arch/arm64/configs/khaje-core-a235m.config \
+            arch/arm64/configs/openmodem-a235m.config arch/arm64/configs/openbluetooth-a235m.config \
+            arch/arm64/configs/openusb-a235m.config arch/arm64/configs/a235m-integration.config \
+            > "$GITHUB_WORKSPACE/dtbo-7.3-logs/base-merge.log" 2>&1
+          make O=/tmp/base-build ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- olddefconfig \
+            > "$GITHUB_WORKSPACE/dtbo-7.3-logs/base-config.log" 2>&1
+          export PATH="/tmp/dtschema-venv/bin:$PATH"
+          make O=/tmp/base-build ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- W=1 qcom/sm6225-samsung-a235m.dtb \
+            2>&1 | tee "$GITHUB_WORKSPACE/dtbo-7.3-logs/base-dtb-w1.log"
+          make O=/tmp/base-build ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- CHECK_DTBS=y qcom/sm6225-samsung-a235m.dtb \
+            2>&1 | tee "$GITHUB_WORKSPACE/dtbo-7.3-logs/base-dtbs-check.log"
+      - name: Apply experimental 7.1+7.3 patches and validate DTB/DTBO/dtbs_check
+        run: |
+          set -euo pipefail
+          git -C /tmp/linux-6.6 am "$GITHUB_WORKSPACE"/experimental-patches/*.patch
+          git -C /tmp/linux-6.6 diff --check HEAD~2..HEAD
+          mkdir -p /tmp/exp-build
+          cp /tmp/base-build/.config /tmp/exp-build/.config
+          cd /tmp/linux-6.6
+          export PATH="/tmp/dtschema-venv/bin:$PATH"
+          make O=/tmp/exp-build ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- W=1 \
+            qcom/sm6225-samsung-a235m.dtb \
+            qcom/sm6225-samsung-a235m-placeholder.dtbo \
+            qcom/sm6225-samsung-a235m-rev09.dtbo \
+            2>&1 | tee "$GITHUB_WORKSPACE/dtbo-7.3-logs/exp-dtb-w1.log"
+          /tmp/exp-build/scripts/dtc/fdtoverlay \
+            -i /tmp/exp-build/arch/arm64/boot/dts/qcom/sm6225-samsung-a235m.dtb \
+            -o /tmp/exp-build/merged-nosym.dtb \
+            /tmp/exp-build/arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-rev09.dtbo
+          sha256sum \
+            /tmp/exp-build/arch/arm64/boot/dts/qcom/sm6225-samsung-a235m.dtb \
+            /tmp/exp-build/arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-placeholder.dtbo \
+            /tmp/exp-build/arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-rev09.dtbo \
+            /tmp/exp-build/merged-nosym.dtb | tee "$GITHUB_WORKSPACE/dtbo-7.3-logs/exp-sha256.txt"
+          set +e
+          make O=/tmp/exp-build ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- \
+            DT_SCHEMA_FILES=Documentation/devicetree/bindings/usb/qcom,dwc3.yaml dt_binding_check \
+            2>&1 | tee "$GITHUB_WORKSPACE/dtbo-7.3-logs/exp-dt-binding-usb.log"
+          usb_rc=${PIPESTATUS[0]}
+          make O=/tmp/exp-build ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- \
+            DT_SCHEMA_FILES=Documentation/devicetree/bindings/phy/qcom,usb-snps-femto-v2.yaml dt_binding_check \
+            2>&1 | tee "$GITHUB_WORKSPACE/dtbo-7.3-logs/exp-dt-binding-phy.log"
+          phy_rc=${PIPESTATUS[0]}
+          make O=/tmp/exp-build ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- \
+            CHECK_DTBS=y qcom/sm6225-samsung-a235m.dtb \
+            2>&1 | tee "$GITHUB_WORKSPACE/dtbo-7.3-logs/exp-dtbs-check.log"
+          dtbs_rc=${PIPESTATUS[0]}
+          set -e
+          grep -E '^(.*: Warning |/.*/sm6225-samsung-a235m\.dtb:|.*: )' "$GITHUB_WORKSPACE/dtbo-7.3-logs/base-dtbs-check.log" \
+            | sed 's@/tmp/base-build/@@g; s@/tmp/linux-6.6/@@g' > "$GITHUB_WORKSPACE/dtbo-7.3-logs/base-diag.txt" || true
+          grep -E '^(.*: Warning |/.*/sm6225-samsung-a235m\.dtb:|.*: )' "$GITHUB_WORKSPACE/dtbo-7.3-logs/exp-dtbs-check.log" \
+            | sed 's@/tmp/exp-build/@@g; s@/tmp/linux-6.6/@@g' > "$GITHUB_WORKSPACE/dtbo-7.3-logs/exp-diag.txt" || true
+          diff -u "$GITHUB_WORKSPACE/dtbo-7.3-logs/base-diag.txt" "$GITHUB_WORKSPACE/dtbo-7.3-logs/exp-diag.txt" \
+            > "$GITHUB_WORKSPACE/dtbo-7.3-logs/diag-diff.txt" || true
+          echo "=== Diagnostic diff (baseline vs experimental) ==="
+          cat "$GITHUB_WORKSPACE/dtbo-7.3-logs/diag-diff.txt"
+          python3 "$GITHUB_WORKSPACE/scripts/check-dt-schema-log.py" \
+            "$GITHUB_WORKSPACE/dtbo-7.3-logs/exp-dt-binding-usb.log" \
+            "$GITHUB_WORKSPACE/dtbo-7.3-logs/exp-dt-binding-phy.log" \
+            "$GITHUB_WORKSPACE/dtbo-7.3-logs/exp-dtbs-check.log" || diag_rc=$?
+          diag_rc=${diag_rc:-0}
+          printf 'usb_rc=%s\nphy_rc=%s\ndtbs_rc=%s\ndiag_rc=%s\n' "$usb_rc" "$phy_rc" "$dtbs_rc" "$diag_rc" \
+            | tee "$GITHUB_WORKSPACE/dtbo-7.3-logs/RESULT.txt"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: a235m-native-dtbo-7.3-schema-${{ github.sha }}
+          path: dtbo-7.3-logs/
+          retention-days: 14
