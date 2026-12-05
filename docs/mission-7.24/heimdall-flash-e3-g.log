@@ -1,0 +1,34 @@
+Heimdall v2.2.2
+
+Copyright (c) 2010-2017 Benjamin Dobell, Glass Echidna https://glassechidna.com.au
+Copyright (c) 2021-2024 Henrik Grimler
+This software is provided free of charge. Copying and redistribution is encouraged.
+
+Initialising connection...
+Detecting device...
+Claiming interface...
+Initialising protocol...
+Protocol initialisation successful.
+
+Beginning session...
+
+Some devices may take up to 2 minutes to respond.
+Please be patient!
+
+Session begun.
+
+Downloading device's PIT file...
+PIT file download successful.
+
+Uploading BOOT
+0%5%10%16%21%27%32%37%43%48%54%59%64%70%75%81%86%91%97%100%
+BOOT upload successful
+
+Uploading DTBO
+0%100%
+DTBO upload successful
+
+Ending session...
+Rebooting device...
+Releasing device interface...
+

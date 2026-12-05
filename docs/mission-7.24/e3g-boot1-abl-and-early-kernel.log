@@ -1,0 +1,191 @@
+{ 3178588 }[ ABL ] IsUnlocked : (1)
+{ 3179167 }[ ABL ] Boot State is : 1
+{ 3179167 }[ ABL ] GlibBltOperationFillBgColor : Color(1) 
+{ 3185145 }[ XBL ] Called SS_EFI_GuidedFvIsMounted
+{ 3662135 }[ XBL ] Called SS_EFI_LoadFileFromGuidedFv
+{ 3662135 }[ XBL ] FileName : orange_state.jpg
+{ 3662165 }[ ABL ] LoadImageFromImagefv orange_state.jpg is end 
+{ 3742594 }[ ABL ] GlibDrawJpegImage : HorizontalResolution : 1080, VerticalResolution : 2408
+{ 3742655 }[ ABL ] GlibDrawJpegImage : PosX : 72, PoxY : 304, ImgW : 936, ImgH : 1800
+{ 5141781 }[ ABL ] ==== GlibDrawBootImage Start(5136) ==== 
+{ 5143062 }[ ABL ] GlibDrawBootImage : IMAGE_BLACK|IMAGE_NETWORK_DEFAULT 
+{ 5146112 }[ ABL ] GlibDrawJpegImage : HorizontalResolution : 1080, VerticalResolution : 2408
+{ 5146143 }[ ABL ] GlibDrawJpegImage : PosX : 264, PoxY : 1000, ImgW : 552, ImgH : 88
+{ 5149040 }[ ABL ] GlibDrawJpegImage : HorizontalResolution : 1080, VerticalResolution : 2408
+{ 5149101 }[ ABL ] GlibDrawJpegImage : PosX : 264, PoxY : 1120, ImgW : 400, ImgH : 112
+{ 5150108 }[ ABL ] GlibDrawJpegImage : HorizontalResolution : 1080, VerticalResolution : 2408
+{ 5150169 }[ ABL ] GlibDrawJpegImage : PosX : 536, PoxY : 1264, ImgW : 280, ImgH : 33
+{ 5150352 }[ ABL ] GlibDrawJpegImage : HorizontalResolution : 1080, VerticalResolution : 2408
+{ 5150382 }[ ABL ] GlibDrawJpegImage : PosX : 706, PoxY : 1298, ImgW : 8, ImgH : 3
+{ 5150870 }[ ABL ] GlibDrawJpegImage : HorizontalResolution : 1080, VerticalResolution : 2408
+{ 5150901 }[ ABL ] GlibDrawJpegImage : PosX : 384, PoxY : 2144, ImgW : 160, ImgH : 31
+{ 5152212 }[ ABL ] GlibDrawJpegImage : HorizontalResolution : 1080, VerticalResolution : 2408
+{ 5152243 }[ ABL ] GlibDrawJpegImage : PosX : 384, PoxY : 2176, ImgW : 312, ImgH : 56
+{ 5152365 }[ ABL ] ==== GlibDrawBootImage Finish(5147) ====
+{ 5154408 }[ ABL ] Memory Base Address: 0x40000000
+{ 5612671 }[ ABL ] Decompressing kernel image total time: 456 ms
+{ 5614135 }[ ABL ] Override DTB: GetBlkIOHandles failed loading user_dtbo!
+{ 5614379 }[ ABL ] EDTBO check fail
+{ 5757759 }[ ABL ] Apply Overlay total time: 144 ms 
+{ 5757820 }[ ABL ] Final Dtb version = 0
+{ 5799148 }[ ABL ] [LoadIcccApp] call success status=0, IcccAppId=7
+{ 5799209 }[ ABL ] [ConvertWBReasonToChar]: 0xE03 -> 'F'
+{ 5799239 }[ ABL ] [ICCC] UsedIcccToIccc
+{ 5799270 }[ ABL ] IcccBlDataToIccc:
+{ 5801130 }[ ABL ] IcccRotDataToIccc
+{ 5802625 }[ ABL ] IcccSysToIccc
+{ 5804119 }[ ABL ] IcccKernToIccc
+{ 5805583 }[ ABL ] [ICCC]: 1:0:2C000:14A:94A:94A:1 
+{ 5805614 }[ ABL ] HdmLoadPolicy:
+{ 5867498 }[ ABL ] [LoadHdmApp] call success status=0, AppId=8
+{ 5871860 }[ XBL ] Read: NumHalfSectors 0x8, ReliableWriteCount 0x0 
+{ 5879271 }[ ABL ] [HdmAppSendCmd] call Fail AppId=8, cmd_id=4 status=37
+{ 5880400 }[ ABL ] UFS Vendor : SAMSUNG
+{ 5880430 }[ ABL ] FW rev     : 0002
+{ 5880430 }[ ABL ] Product    : KM5P9001DM-B424
+{ 5880461 }[ ABL ] UFS MD     : 0222
+{ 5883145 }[ XBL ] VB: RWDeviceState: read_req err ! status: 0 read status: -15 
+{ 5883145 }[ ABL ] VBRwDevice failed with: 00000050
+{ 5883175 }[ ABL ] Unable to read display cmdline: 00000050
+{ 5883419 }[ ABL ] sec_update_cmdline start
+ Orig : console=null androidboot.hardware=qcom androidboot.memcg=1 lpm_levels.sleep_disabled=1 video=vfb:640x400,bpp=32,memsize=3072000 msm_rtb.filter=0x237 service_locator.enable=1 androidboot.usbcontroller=4e{ 5885280 }[ ABL ] GetPcbResistance ADC value:1346
+{ 5885310 }[ ABL ] SUB PCB Voltage : 1346
+{ 5885341 }[ ABL ] SUB PCB ID : 5
+{ 5885371 }[ XBL ] ccic_check_active
+{ 5885402 }[ ABL ]  CheckActive: 1
+{ 5885432 }[ XBL ] [fuel_gauge_check_reset]
+{ 5885432 }[ ABL ]  FgGetFgReset: 0
+{ 5886744 }[ ABL ] Unknown DumpSink(0x0)
+{ 5887476 }[ ABL ] [serialno] change to barcode serialnum
+{ 5888116 }[ ABL ] [UCS] ucs flag is Unknown
+{ 5888116 }[ ABL ] [UCS] ucs flag : 00 00 00 00
+{ 5888147 }[ ABL ] [UCS] ucs_value  : 0
+{ 5888177 }[ ABL ] [WP] Value : 0x8000033F,0x0,0x0
+{ 5888269 }[ ABL ] !!!!!!! Dtbo_Version = 0 
+{ 5889184 }[ ABL ] GetHdmStatus:
+{ 5893393 }[ XBL ] Read: NumHalfSectors 0x8, ReliableWriteCount 0x0 
+{ 5898639 }[ ABL ] [HdmAppSendCmd] call Fail AppId=8, cmd_id=8 status=37
+{ 5898669 }[ ABL ] hdm_status len : 4
+{ 5898700 }[ ABL ] Memory Base Address: 0x40000000
+{ 5898761 }[ XBL ] [get_factory_mode]
+{ 5898791 }[ ABL ] ChgGetFactoryMode: 0
+{ 5899218 }[ ABL ] ReadNfcGpio: [1]
+{ 5899279 }[ ABL ] ReadNfcGpio: [1]
+{ 5899310 }[ ABL ] SEC CMDLINE : console=null androidboot.hardware=qcom androidboot.memcg=1 lpm_levels.sleep_disabled=1 video=vfb:640x400,bpp=32,memsize=3072000 msm_rtb.filter=0x237 service_locator.enable=1 androidboot.usbcontroller=4e00000.dwc3 swiotlb=2{ 5899401 }[ ABL ] Cmdline: console=null androidboot.hardware=qcom androidboot.memcg=1 lpm_levels.sleep_disabled=1 video=vfb:640x400,bpp=32,memsize=3072000 msm_rtb.filter=0x237 service_locator.enable=1 androidboot.usbcontroller=4e00000.dwc3 swiotlb=2048 l{ 5899493 }[ ABL ] 
+{ 5900377 }[ ABL ] RAM Partitions
+{ 5900408 }[ ABL ] Add Base: 0x0000000040000000 Available Length: 0x000000003DD00000 
+{ 5900865 }[ ABL ] Add Base: 0x00000000C0000000 Available Length: 0x0000000080000000 
+{ 5901201 }[ ABL ] Add Base: 0x0000000080000000 Available Length: 0x0000000040000000 
+{ 5924991 }[ ABL ] ERROR: Could not get splash memory region node
+{ 5964000 }[ ABL ] Update Device Tree total time: 64 ms 
+{ 5986906 }[ ABL ] [ConvertWBReasonToChar]: 0xE03 -> 'F'
+{ 5986936 }[ ABL ] [ICCC] UsedIcccToIccc
+{ 5986967 }[ ABL ] IcccBlDataToIccc:
+{ 5989285 }[ ABL ] IcccRotDataToIccc
+{ 5990932 }[ ABL ] IcccSysToIccc
+{ 5992426 }[ ABL ] IcccKernToIccc
+{ 5993890 }[ ABL ] [ICCC]: 1:0:2C000:14A:94A:94A:1 
+{ 5993921 }[ ABL ] HDM apply policy : 0 0
+{ 5993951 }[ ABL ] image1_time: 2613
+{ 5993951 }[ ABL ] ==== GlibDrawBootImage Start(5989) ==== 
+{ 5994683 }[ ABL ] GlibDrawBootImage : IMAGE_BLACK|IMAGE_NETWORK_DEFAULT 
+{ 5997703 }[ ABL ] GlibDrawJpegImage : HorizontalResolution : 1080, VerticalResolution : 2408
+{ 5997764 }[ ABL ] GlibDrawJpegImage : PosX : 264, PoxY : 1000, ImgW : 552, ImgH : 88
+{ 6000692 }[ ABL ] GlibDrawJpegImage : HorizontalResolution : 1080, VerticalResolution : 2408
+{ 6000722 }[ ABL ] GlibDrawJpegImage : PosX : 264, PoxY : 1120, ImgW : 400, ImgH : 112
+{ 6001759 }[ ABL ] GlibDrawJpegImage : HorizontalResolution : 1080, VerticalResolution : 2408
+{ 6001820 }[ ABL ] GlibDrawJpegImage : PosX : 536, PoxY : 1264, ImgW : 280, ImgH : 33
+{ 6002003 }[ ABL ] GlibDrawJpegImage : HorizontalResolution : 1080, VerticalResolution : 2408
+{ 6002034 }[ ABL ] GlibDrawJpegImage : PosX : 706, PoxY : 1298, ImgW : 8, ImgH : 3
+{ 6002552 }[ ABL ] GlibDrawJpegImage : HorizontalResolution : 1080, VerticalResolution : 2408
+{ 6002583 }[ ABL ] GlibDrawJpegImage : PosX : 384, PoxY : 2144, ImgW : 160, ImgH : 31
+{ 6003894 }[ ABL ] GlibDrawJpegImage : HorizontalResolution : 1080, VerticalResolution : 2408
+{ 6003925 }[ ABL ] GlibDrawJpegImage : PosX : 384, PoxY : 2176, ImgW : 312, ImgH : 56
+{ 6004047 }[ ABL ] ==== GlibDrawBootImage Finish(5999) ====
+{ 6004077 }[ ABL ] [WP] Value : 0x8000033F,0x0,0x0
+{ 6004138 }[ ABL ] [USWWP]a partition in LUN4 
+{ 6004169 }[ ABL ] [USWWP]x partition in LUN1 
+{ 6004199 }[ ABL ] [USWWP]x partition in LUN2 
+{ 6004291 }[ ABL ] [USWWP]f partition in LUN5 
+{ 6016460 }[ ABL ] [USWWP] Success, #1 is locked(Success) 1
+{ 6016796 }[ ABL ] [USWWP] Success, #2 is locked(Success) 1
+{ 6017131 }[ ABL ] [USWWP] Success, #4 is locked(Success) 1
+{ 6021035 }[ ABL ] [USWWP] Success, #5 is locked(Success) 1
+{ 6060838 }[ XBL ] Read: NumHalfSectors 0x1, ReliableWriteCount 0x1 
+{ 6065199 }[ ABL ] [USEWP] Value : 0x0(1:0)
+{ 6065260 }[ ABL ] [USEWP] Already clear SecureWP
+{ 6065809 }[ XBL ] Read: NumHalfSectors 0x1, ReliableWriteCount 0x1 
+{ 6069957 }[ ABL ] [USEWP] Result : 0x0(1:0)
+{ 6072489 }[ ABL ] [ShutDownbkSecApp] shutdown success status=0, BKSecAppId=0
+{ 6072855 }[ ABL ] [SPU] Don't find SPU BLOCK MAGIC 
+{ 6072946 }[ XBL ] Called SS_EFI_GuidedFvIsMounted
+{ 6077125 }[ XBL ] Called SS_EFI_LoadFileFromGuidedFv
+{ 6077125 }[ XBL ] FileName : custom_logo.jpg
+{ 6077155 }[ ABL ] LoadImageFromImagefv custom_logo.jpg is end 
+{ 6100366 }[ ABL ] GlibDrawJpegImage : HorizontalResolution : 1080, VerticalResolution : 2408
+{ 6100427 }[ ABL ] GlibDrawJpegImage : PosX : 72, PoxY : 144, ImgW : 936, ImgH : 438
+{ 6102470 }[ ABL ] 
+Shutting Down UEFI Boot Services: 6098 ms
+{ 6104361 }[ ABL ] LogFlush:SecDebugLog Flushing
+{ 6125437 }[ XBL ] Start EBS        [ 6121] 
+{ 6125528 }[ XBL ] default_debug_exit_display [5E94008] : 00000008 
+{ 6125528 }[ XBL ] default_debug_exit_display [5E9400C] : 00001210 
+{ 6125559 }[ XBL ] default_debug_exit_display [5E94110] : 00010000 
+{ 6125559 }[ XBL ] MDPLibProfile: splash enabled
+{ 6126748 }[ XBL ] BDS: LogFs sync skipped, Unsupported
+{ 6130866 }[ XBL ] Write: NumHalfSectors 0x2, ReliableWriteCount 0x2 
+{ 6135990 }[ XBL ] Write: NumHalfSectors 0x2, ReliableWriteCount 0x2 
+{ 6141175 }[ XBL ] Write: NumHalfSectors 0x2, ReliableWriteCount 0x2 
+{ 6146268 }[ XBL ] Write: NumHalfSectors 0x2, ReliableWriteCount 0x2 
+{ 6151636 }[ XBL ] Write: NumHalfSectors 0x2, ReliableWriteCount 0x2 
+{ 6156730 }[ XBL ] Write: NumHalfSectors 0x2, ReliableWriteCount 0x2 
+{ 6162982 }[ XBL ] ufs_configure_device_mode(POWERDOWN) succeeded.
+{ 6165544 }[ XBL ] App Log Flush : 0 ms
+{ 6165575 }[ XBL ] Exit EBS        [ 6161] UEFI End
+<6>[    0.000000]  [0:        swapper:    0] Booting Linux on physical CPU 0x0000000000 [0x51af8014]
+<5>[    0.000000]  [0:        swapper:    0] Linux version 4.19.157-perf (runner@ip-10-0-131-119) (gcc version 13.3.0 (Ubuntu 13.3.0-6ubuntu2~24.04.1), GNU ld (GNU Binutils for Ubuntu) 2.42) #1 SMP PREEMPT Thu Nov 26 22:33:49 UTC 2026
+<6>[    0.000000]  [0:        swapper:    0] Machine model: Samsung Galaxy A23 4G (SM-A235M, rev09)
+<6>[    0.000000]  [0:        swapper:    0] sec_hw_param:sec_hw_rev_setup() androidboot.revision 9
+<6>[    0.000000]  [0:        swapper:    0] androidboot.revision 9
+<6>[    0.000000]  [0:        swapper:    0] androidboot.revision 9
+<6>[    0.000000]  [0:        swapper:    0] [pn547] nfc_lpcharge_func: nfc_sec.nfc_param_lpcharge 0
+<6>[    0.000000]  [0:        swapper:    0] nfc_sec.nfc_param_lpcharge 0
+<4>[    0.000000]  [0:        swapper:    0] Malformed early option 'androidboot.reserve_mem_region'
+<6>[    0.000000]  [0:        swapper:    0] efi: Getting EFI parameters from FDT:
+<6>[    0.000000]  [0:        swapper:    0] efi: UEFI not found.
+<6>[    0.000000]  [0:        swapper:    0] Reserved memory: created CMA memory pool at 0x00000000fdc00000, size 32 MiB
+<6>[    0.000000]  [0:        swapper:    0] OF: reserved mem: initialized node linux,cma, compatible id shared-dma-pool
+<6>[    0.000000]  [0:        swapper:    0] Reserved memory: created CMA memory pool at 0x00000000fcc00000, size 16 MiB
+<6>[    0.000000]  [0:        swapper:    0] OF: reserved mem: initialized node user_contig_region, compatible id shared-dma-pool
+<6>[    0.000000]  [0:        swapper:    0] Reserved memory: created CMA memory pool at 0x00000000fbc00000, size 16 MiB
+<6>[    0.000000]  [0:        swapper:    0] OF: reserved mem: initialized node qseecom_ta_region, compatible id shared-dma-pool
+<6>[    0.000000]  [0:        swapper:    0] Reserved memory: created CMA memory pool at 0x00000000fa800000, size 20 MiB
+<6>[    0.000000]  [0:        swapper:    0] OF: reserved mem: initialized node qseecom_region, compatible id shared-dma-pool
+<6>[    0.000000]  [0:        swapper:    0] Reserved memory: created CMA memory pool at 0x00000000fa000000, size 8 MiB
+<6>[    0.000000]  [0:        swapper:    0] OF: reserved mem: initialized node mem_dump_region, compatible id shared-dma-pool
+<6>[    0.000000]  [0:        swapper:    0] Reserved memory: created CMA memory pool at 0x00000000f9800000, size 8 MiB
+<6>[    0.000000]  [0:        swapper:    0] OF: reserved mem: initialized node adsp_region, compatible id shared-dma-pool
+<6>[    0.000000]  [0:        swapper:    0] Reserved memory: created CMA memory pool at 0x00000000f3c00000, size 92 MiB
+<6>[    0.000000]  [0:        swapper:    0] OF: reserved mem: initialized node secure_display_region, compatible id shared-dma-pool
+<6>[    0.000000]  [0:        swapper:    0] Removed memory: created DMA memory pool at 0x0000000045700000, size 6 MiB
+<6>[    0.000000]  [0:        swapper:    0] OF: reserved mem: initialized node hyp_region@45700000, compatible id removed-dma-pool
+<6>[    0.000000]  [0:        swapper:    0] Removed memory: created DMA memory pool at 0x0000000045e00000, size 1 MiB
+<6>[    0.000000]  [0:        swapper:    0] OF: reserved mem: initialized node xbl_aop_region@45e00000, compatible id removed-dma-pool
+<6>[    0.000000]  [0:        swapper:    0] Removed memory: created DMA memory pool at 0x0000000045fff000, size 0 MiB
+<6>[    0.000000]  [0:        swapper:    0] OF: reserved mem: initialized node sec_apps_region@45fff000, compatible id removed-dma-pool
+<6>[    0.000000]  [0:        swapper:    0] Removed memory: created DMA memory pool at 0x0000000046000000, size 2 MiB
+<6>[    0.000000]  [0:        swapper:    0] OF: reserved mem: initialized node smem_region@46000000, compatible id removed-dma-pool
+<6>[    0.000000]  [0:        swapper:    0] Removed memory: created DMA memory pool at 0x0000000049f00000, size 117 MiB
+<6>[    0.000000]  [0:        swapper:    0] OF: reserved mem: initialized node modem_region@4ab00000, compatible id removed-dma-pool
+<6>[    0.000000]  [0:        swapper:    0] Removed memory: created DMA memory pool at 0x0000000051400000, size 5 MiB
+<6>[    0.000000]  [0:        swapper:    0] OF: reserved mem: initialized node pil_video_region@51400000, compatible id removed-dma-pool
+<6>[    0.000000]  [0:        swapper:    0] Removed memory: created DMA memory pool at 0x0000000051900000, size 1 MiB
+<6>[    0.000000]  [0:        swapper:    0] OF: reserved mem: initialized node wlan_msa_region@51900000, compatible id removed-dma-pool
+<6>[    0.000000]  [0:        swapper:    0] Removed memory: created DMA memory pool at 0x0000000051a00000, size 30 MiB
+<6>[    0.000000]  [0:        swapper:    0] OF: reserved mem: initialized node cdsp_regions@51a00000, compatible id removed-dma-pool
+<6>[    0.000000]  [0:        swapper:    0] Removed memory: created DMA memory pool at 0x0000000053800000, size 59 MiB
+<6>[    0.000000]  [0:        swapper:    0] OF: reserved mem: initialized node pil_adsp_region@53800000, compatible id removed-dma-pool
+<6>[    0.000000]  [0:        swapper:    0] Removed memory: created DMA memory pool at 0x0000000057300000, size 0 MiB
+<6>[    0.000000]  [0:        swapper:    0] OF: reserved mem: initialized node ipa_fw_region@55600000, compatible id removed-dma-pool
+<6>[    0.000000]  [0:        swapper:    0] Removed memory: created DMA memory pool at 0x0000000057310000, size 0 MiB
+<6>[    0.000000]  [0:        swapper:    0] OF: reserved mem: initialized node ipa_gsi_region@55610000, compatible id removed-dma-pool
