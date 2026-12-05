@@ -1,0 +1,117 @@
+name: A235M first-boot diagnostic Linux 6.6.163 build (Mission 7.4)
+
+on:
+  push:
+    branches: [ci/a235m-first-boot-diag-7.4]
+  workflow_dispatch:
+
+env:
+  CCACHE_DIR: ${{ github.workspace }}/.ccache
+  CCACHE_MAXSIZE: 4G
+  CCACHE_COMPRESS: '1'
+  CCACHE_BASEDIR: /tmp/linux-6.6
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: ${{ env.CCACHE_DIR }}
+          key: a235m-gcc-6.6.163-diag74-${{ github.run_id }}
+          restore-keys: a235m-gcc-6.6.163-
+      - name: Install validated GCC toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu ccache bc bison flex libssl-dev libelf-dev dwarves device-tree-compiler cpio kmod rsync xz-utils git
+      - name: Reconstruct exact integrated + experimental 7.4 source
+        run: |
+          set -euo pipefail
+          git clone --depth 1 --branch v6.6.163 https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git /tmp/linux-6.6
+          test "$(git -C /tmp/linux-6.6 rev-parse HEAD)" = e2bb30811e063ce0db964484357973b855b06572
+          git -C /tmp/linux-6.6 config user.name 'Khaje Core CI'
+          git -C /tmp/linux-6.6 config user.email 'khaje-core-ci@localhost'
+          git -C /tmp/linux-6.6 am "$GITHUB_WORKSPACE"/patches/*.patch
+          git -C /tmp/linux-6.6 am "$GITHUB_WORKSPACE"/integration-patches/*.patch
+          test "$(git -C /tmp/linux-6.6 rev-parse HEAD^{tree})" = bbe4eae7d2e6ded28d298a4ce0d4ede63c142c24
+          git -C /tmp/linux-6.6 am "$GITHUB_WORKSPACE"/experimental-patches/*.patch
+          git -C /tmp/linux-6.6 diff --check v6.6.163..HEAD
+          git -C /tmp/linux-6.6 log --format='%H %s' v6.6.163..HEAD > "$GITHUB_WORKSPACE/kernel-commits.txt"
+          git -C /tmp/linux-6.6 rev-parse HEAD | tee "$GITHUB_WORKSPACE/kernel-commit.txt"
+          git -C /tmp/linux-6.6 rev-parse HEAD^{tree} | tee "$GITHUB_WORKSPACE/kernel-tree.txt"
+      - name: Resolve and verify diagnostic Kconfig
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/build
+          cd /tmp/linux-6.6
+          ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- scripts/kconfig/merge_config.sh -m -O /tmp/build \
+            arch/arm64/configs/defconfig \
+            arch/arm64/configs/khaje-core-a235m.config \
+            arch/arm64/configs/openmodem-a235m.config \
+            arch/arm64/configs/openbluetooth-a235m.config \
+            arch/arm64/configs/openusb-a235m.config \
+            arch/arm64/configs/a235m-integration.config \
+            arch/arm64/configs/a235m-first-boot-diag.config 2>&1 | tee /tmp/build/merge.log
+          make O=/tmp/build ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- olddefconfig 2>&1 | tee /tmp/build/olddefconfig.log
+          python3 "$GITHUB_WORKSPACE/scripts/check-a235m-config.py" /tmp/build/.config | tee /tmp/build/config-check.log
+          grep -q '^CONFIG_PSTORE_RAM=y$' /tmp/build/.config
+          grep -q '^CONFIG_PSTORE_CONSOLE=y$' /tmp/build/.config
+          grep -q '^CONFIG_PSTORE_PMSG=y$' /tmp/build/.config
+          grep -q '^CONFIG_BLK_DEV_INITRD=y$' /tmp/build/.config
+          grep -q '^CONFIG_RD_GZIP=y$' /tmp/build/.config
+          grep -q '^CONFIG_USB_DWC3_GADGET=y$' /tmp/build/.config
+          grep -q '^CONFIG_PHY_QCOM_USB_SNPS_FEMTO_V2=y$' /tmp/build/.config
+          grep -q '^CONFIG_USB_CONFIGFS_ACM=y$' /tmp/build/.config
+      - name: Build instrumental Image, Image.gz, modules, DTB and native DTBOs (W=1)
+        run: |
+          set -euo pipefail
+          cd /tmp/linux-6.6
+          make O=/tmp/build ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- CC='ccache aarch64-linux-gnu-gcc' W=1 -j"$(nproc)" \
+            Image Image.gz modules \
+            qcom/sm6225-samsung-a235m.dtb \
+            qcom/sm6225-samsung-a235m-placeholder.dtbo \
+            qcom/sm6225-samsung-a235m-rev09.dtbo 2>&1 | tee /tmp/build/build.log
+          ccache -s | tee /tmp/build/ccache.log
+      - name: Validate and collect experimental diagnostic artifacts
+        run: |
+          set -euo pipefail
+          mkdir -p "$GITHUB_WORKSPACE/artifacts/logs"
+          out=/tmp/build
+          art="$GITHUB_WORKSPACE/artifacts"
+          for f in arch/arm64/boot/Image arch/arm64/boot/Image.gz vmlinux System.map \
+                   arch/arm64/boot/dts/qcom/sm6225-samsung-a235m.dtb \
+                   arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-placeholder.dtbo \
+                   arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-rev09.dtbo \
+                   Module.symvers modules.order modules.builtin .config; do
+            test -s "$out/$f"
+          done
+          cp "$out/arch/arm64/boot/Image" "$out/arch/arm64/boot/Image.gz" "$out/System.map" \
+             "$out/Module.symvers" "$out/modules.order" "$out/modules.builtin" "$out/.config" "$art/"
+          cp "$out/arch/arm64/boot/dts/qcom/sm6225-samsung-a235m.dtb" \
+             "$out/arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-placeholder.dtbo" \
+             "$out/arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-rev09.dtbo" "$art/"
+          cp /tmp/build/*.log "$art/logs/"
+          cp "$GITHUB_WORKSPACE/kernel-commits.txt" "$art/"
+          kernel_release="$(make -s -C /tmp/linux-6.6 O=/tmp/build ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- kernelrelease)"
+          {
+            echo "ci_commit=$GITHUB_SHA"
+            echo "kernel_commit=$(cat "$GITHUB_WORKSPACE/kernel-commit.txt")"
+            echo "kernel_tree=$(cat "$GITHUB_WORKSPACE/kernel-tree.txt")"
+            echo "kernel_release=$kernel_release"
+            echo "modules_count=$(find "$out" -name '*.ko' | wc -l)"
+            aarch64-linux-gnu-gcc --version | head -1
+            dtc --version
+          } > "$art/BUILD-MANIFEST.txt"
+          cd "$art"
+          find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
+          sha256sum -c SHA256SUMS
+          cat BUILD-MANIFEST.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: a235m-first-boot-diag-7.4-${{ github.sha }}
+          path: artifacts/
+          if-no-files-found: error
+          retention-days: 14
