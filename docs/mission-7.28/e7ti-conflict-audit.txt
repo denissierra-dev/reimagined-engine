@@ -1,0 +1,17 @@
+Active /soc@0 nodes: 55, MMIO regions audited: 18, overlaps: 0
+  MMIO interconnect@1880000             : 0x01880000 .. 0x018e01ff
+  MMIO interconnect@1900000             : 0x01900000 .. 0x019081ff
+  MMIO thermal-sensor@4411000           : 0x04410000 .. 0x04410007
+  MMIO thermal-sensor@4411000           : 0x04411000 .. 0x044111fe
+  MMIO interconnect@4480000             : 0x04480000 .. 0x044fffff
+GIC SPI 275 (0x113) owners: ['thermal-sensor@4411000']
+GIC SPI 190 (0xbe)  owners: ['thermal-sensor@4411000']
+Active /soc@0 interconnect consumers: []
+  NODE thermal-sensor@4411000: clocks=none icc=none
+  NODE usb@4ef8800: clocks="cfg_noc", "core", "iface", "sleep", "mock_utmi", "xo" icc=none
+  NODE interconnect@1880000: clocks="cpu_axi", "ufs_axi", "usb_axi", "ipa" icc=none
+  NODE interconnect@1900000: clocks="usb_axi" icc=none
+  NODE interconnect@4480000: clocks=none icc=none
+BOOT E7-TI size: 14,725,120 B (14.04 MiB / 96 MiB)
+Merged DTB size: 76,455 B (<< 2 MiB window), Ramdisk: 14,597 B (55.5x smaller than Stock)
+E7TI_CONFLICT_AND_MEMORY_AUDIT=ZERO_CONFLICTS_PASS

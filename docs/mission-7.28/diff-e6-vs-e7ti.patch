@@ -1,0 +1,51 @@
+--- /home/denissierra/KhajeCore-A23/first-boot/mission-7.27/offline-validation/libufdt/base.dts	2026-12-05 22:59:07.413011536 -0600
++++ /home/denissierra/KhajeCore-A23/first-boot/mission-7.28/offline-sim/e7ti/base.dts	2026-12-05 23:42:34.879603728 -0600
+@@ -4,7 +4,7 @@
+ 	interrupt-parent = <0x01>;
+ 	#address-cells = <0x02>;
+ 	#size-cells = <0x02>;
+-	model = "Samsung Galaxy A23 4G (SM-A235M, rev09, E5-minimal)";
++	model = "Samsung Galaxy A23 4G (SM-A235M, rev09, E7-TI-integrated)";
+ 	compatible = "samsung,a235m", "qcom,sm6225";
+ 	chassis-type = "handset";
+ 	qcom,msm-id = <0x206 0x10000>;
+@@ -1269,10 +1269,10 @@
+ 			compatible = "qcom,sm6115-tsens", "qcom,tsens-v2";
+ 			reg = <0x00 0x4411000 0x00 0x1ff 0x00 0x4410000 0x00 0x08>;
+ 			#qcom,sensors = <0x10>;
++			interrupts = <0x00 0x113 0x04 0x00 0xbe 0x04>;
+ 			interrupt-names = "uplow", "critical";
+ 			#thermal-sensor-cells = <0x01>;
+-			interrupts-extended = <0x31 0x02 0x04 0x01 0x00 0xbe 0x04>;
+-			status = "disabled";
++			status = "okay";
+ 			phandle = <0x8c>;
+ 		};
+ 
+@@ -2854,7 +2854,7 @@
+ 			clocks = <0x2a 0x72 0x2a 0x73 0x2a 0x74 0x28 0x44>;
+ 			clock-names = "cpu_axi", "ufs_axi", "usb_axi", "ipa";
+ 			#interconnect-cells = <0x02>;
+-			status = "disabled";
++			status = "okay";
+ 			phandle = <0xee>;
+ 
+ 			clk_virt: interconnect-clk {
+@@ -2882,7 +2882,7 @@
+ 			clocks = <0x2a 0x38>;
+ 			clock-names = "usb_axi";
+ 			#interconnect-cells = <0x02>;
+-			status = "disabled";
++			status = "okay";
+ 			phandle = <0xf2>;
+ 		};
+ 
+@@ -2890,7 +2890,7 @@
+ 			compatible = "qcom,sm6115-bimc";
+ 			reg = <0x00 0x4480000 0x00 0x80000>;
+ 			#interconnect-cells = <0x02>;
+-			status = "disabled";
++			status = "okay";
+ 			phandle = <0x54>;
+ 		};
+ 

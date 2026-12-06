@@ -2,8 +2,9 @@
 
 **Misión:** 7.28 — E6 Stability & SM6225 Core Hardware  
 **Dispositivo objetivo:** Samsung Galaxy A23 4G (`SM-A235M`, Qualcomm SM6225 / Khaje, `rev09`)  
-**Candidato de referencia bajo prueba:** E6 Interactive Diagnostic (`boot-e6-diag-linux-6.6.img`, SHA256 `b3fc0deb1ba151d17b80beef98a394fc434821bc785e66bc5528869b4f3bb9fe` + `dtbo-control-e3-g.img` `2758b258...`)  
-**Estado:** **HARNESS AUTOMATIZADO PREPARADO Y AUTOPROBADO (`SELF_TEST=PASS`) — PENDIENTE DE EJECUCIÓN FÍSICA DE 60 MINUTOS (PRÓXIMA SESIÓN)**
+**Candidato integrado primario (estrategia actualizada):** **`E7-TI`** (`boot-e7ti-integrated-linux-6.6.img`, SHA256 `60ebdb890c3c5bd5c86e019ec3adf33339f4c04184657e83648067e01cbb667c` + `dtbo-control-e3-g.img` `2758b258...`, combinando E6 + `E7-T` TSENS + `E7-I` BIMC/CNOC/SNOC)  
+**Candidato base de aislamiento preservado:** E6 (`boot-e6-diag-linux-6.6.img`, SHA256 `b3fc0deb1ba151d17b80beef98a394fc434821bc785e66bc5528869b4f3bb9fe`)  
+**Estado:** **HARNESS INTEGRADO DE 60 MINUTOS AMPLIADO Y AUTOPROBADO (`E7TI_60MIN_HARNESS_SELF_TEST=PASS`) — PENDIENTE DE EJECUCIÓN FÍSICA AUTORIZADA**
 
 > [!IMPORTANT]
 > Este informe documenta la línea base ya observada en M7.27, el protocolo exacto de supervisión de 60 minutos y la herramienta automatizada lista para ejecutarse en cuanto se autorice el arranque físico de E6. **Ningún dato de los minutos 10–60 se ha simulado ni fabricado.**
@@ -28,14 +29,14 @@ Script reproducible: [`e6_60min_stability_harness.py`](file:///home/denissierra/
    - Ante **cualquier desconexión o cambio de enumeración**, captura automáticamente las últimas `80` líneas de `journalctl -k` en `events/disconnect-XX.log` y emite recordatorio operativo de comprobar **cable físico, conector USB-C y temperatura superficial del dispositivo** antes de asumir un kernel panic.
 2. **Snapshots interactivos automáticos de solo lectura (`/dev/ttyACM1`) en minutos exactos:**
    - Minutos objetivo: **`0 (línea base), 5, 10, 15, 18, 19, 20, 21, 25, 30, 45 y 60`**.
-   - En cada hito ejecuta y guarda por separado en `snapshots/min-XX/`: `telemetry`, `uptime`, `meminfo`, `interrupts` (extrayendo contadores `dwc3` y `arm-smmu global/context fault`), `udc`, `dmesg errors`, `dmesg tail 40`, `clks`, `regulators` y `host-journal-tail.log`.
+   - En cada hito ejecuta y guarda por separado en `snapshots/min-XX/`: `telemetry`, `uptime`, `meminfo`, **`thermal`** (todos los sensores TSENS con extracción `min/max/CPU max °C`), **`platform devices`** (conteo de proveedores Interconnect enlazados), **`deferred`** (`devices_deferred`), `interrupts` (`dwc3`, `glink-rpm`, `tsens`, `arm-smmu global/context fault`), `udc`, `dmesg errors`, `dmesg tail 40`, `clks`, `regulators` y `host-journal-tail.log`. En los hitos `0` y `60` captura además `static`, `dmesg grep interconnect/rpm/tsens` y `dmesg` completo.
    - Consolida una tabla cronológica en `stability-summary.csv` para comparación minuto a minuto (especialmente la ventana crítica `min 18 → 19 → 20 → 21`).
-3. **Política de seguridad térmica:** **Cero pruebas de estrés** durante la corrida de 60 minutos sobre E6, dado que E6 mantiene `tsens0` deshabilitado y carece todavía de monitorización térmica en vivo.
+3. **Política de seguridad:** **Cero pruebas de estrés**, y sin habilitar UFS, GPU, pantalla ni módem.
 
-### Comando de ejecución para la próxima sesión (tras arranque autorizado de E6 y `sudo chmod 666 /dev/ttyACM0 /dev/ttyACM1`)
+### Comando de ejecución para la próxima sesión (tras arranque autorizado de `E7-TI` y `sudo chmod 666 /dev/ttyACM0 /dev/ttyACM1`)
 ```bash
 python3 /home/denissierra/KhajeCore-A23/first-boot/mission-7.28/harness/e6_60min_stability_harness.py \
-  --outdir /home/denissierra/KhajeCore-A23/first-boot/mission-7.28/e6-60min-run \
+  --outdir /home/denissierra/KhajeCore-A23/first-boot/mission-7.28/e7ti-60min-run \
   --duration-min 60
 ```
 

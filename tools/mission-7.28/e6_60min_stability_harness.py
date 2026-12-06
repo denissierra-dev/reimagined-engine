@@ -1,20 +1,26 @@
 #!/usr/bin/env python3
 """
-Khaje Core Linux 6.6 — Mission 7.28 Fase A
-Automated 60-Minute E6 Stability & Multi-Snapshot Harness (Read-Only)
+Khaje Core Linux 6.6 — Mission 7.28 Fase A / E7-TI Integrated Harness
+Automated 60-Minute Stability, Thermal (TSENS), Interconnect (RPM/NoC) & USB Monitor
 
-Monitors E6 Dual-ACM (/dev/ttyACM0 live telemetry + /dev/ttyACM1 interactive
-restricted diagnostic shell) and Fedora host USB state for >= 60 minutes.
+Works seamlessly on BOTH E6 (baseline) and E7-TI (E6 + TSENS + BIMC/CNOC/SNOC).
+Monitors Dual-ACM (/dev/ttyACM0 live telemetry + /dev/ttyACM1 interactive
+read-only diagnostic shell) and Fedora host USB state for >= 60 minutes.
 
 Automatically captures full read-only snapshots at target minutes:
   0 (baseline), 5, 10, 15, 18, 19, 20, 21, 25, 30, 45, 60
 
+Metrics collected per snapshot:
+  1. USB continuity, host xhci/cdc_acm events, UDC state, UPTIME_LIVE
+  2. All TSENS thermal zones (min/max/CPU max degC + full thermal dump)
+  3. Interconnect & RPM status (platform devices, dmesg grep icc/interconnect/tsens, bus clks)
+  4. Interrupts (dwc3, arm-smmu global/context faults, glink-rpm, tsens), clks, regulators
+  5. dmesg errors, dmesg tail 40, devices_deferred
+  6. Disconnect / EPROTO (-71) host kernel journal capture
+
 Safety policy:
-  - Strictly read-only queries on E6 (/dev/ttyACM1)
-  - Zero stress testing (no thermal monitoring yet on E6)
-  - On USB disconnect/EPROTO, logs host xhci/cdc_acm kernel messages and reminds
-    operator to inspect cable, USB-C port, and chassis temperature before assuming
-    a kernel panic.
+  - Strictly read-only queries on /dev/ttyACM1
+  - Zero stress testing; never enables UFS, GPU, display, or modem
 """
 import argparse
 import csv
@@ -24,7 +30,6 @@ import re
 import select
 import subprocess
 import sys
-import termios
 import time
 import tty
 
@@ -115,9 +120,17 @@ def parse_snapshot_metrics(snaps):
         "cpus_online": "",
         "mem_avail_kb": "",
         "dwc3_irqs": "",
+        "rpm_irqs": "",
+        "tsens_irqs": "",
         "smmu_faults": "",
         "udc_state": "",
         "kmsg_errs": "",
+        "deferred_cnt": "",
+        "thermal_zones": "0",
+        "temp_min_c": "",
+        "temp_max_c": "",
+        "temp_cpu_max_c": "",
+        "icc_bound_devs": "0",
     }
     t = snaps.get("telemetry", "")
     g = re.search(r"UPTIME_LIVE=([^\n]+)", t)
@@ -135,14 +148,45 @@ def parse_snapshot_metrics(snaps):
     g = re.search(r"err_warn_lines:(\d+)", t)
     if g:
         m["kmsg_errs"] = g.group(1)
+    g = re.search(r"deferred:(\d+)", t)
+    if g:
+        m["deferred_cnt"] = g.group(1)
 
     irqs = snaps.get("interrupts", "")
     g = re.search(r"^\s*\d+:\s+(\d+).*\bdwc3\s*$", irqs, re.M)
     if g:
         m["dwc3_irqs"] = g.group(1)
+    g = re.search(r"^\s*\d+:\s+(\d+).*glink-rpm", irqs, re.M)
+    if g:
+        m["rpm_irqs"] = g.group(1)
+    tsens_hits = re.findall(r"^\s*\d+:\s+(\d+).*tsens", irqs, re.M | re.I)
+    if tsens_hits:
+        m["tsens_irqs"] = "+".join(tsens_hits)
     smmu_g = re.findall(r"^\s*\d+:\s+(\d+).*arm-smmu.*fault", irqs, re.M)
     if smmu_g:
         m["smmu_faults"] = "+".join(smmu_g)
+
+    # Parse all thermal zones from `thermal` command output:
+    #   thermal_zone6 [cpu4-thermal]: 38400 mC
+    th = snaps.get("thermal", "")
+    temps_all = []
+    temps_cpu = []
+    for zname, ztype, ztemp in re.findall(r"(thermal_zone\d+)\s+\[([^\]]+)\]:\s+(-?\d+)\s+mC", th):
+        val_c = int(ztemp) / 1000.0
+        temps_all.append(val_c)
+        if "cpu" in ztype.lower():
+            temps_cpu.append(val_c)
+    m["thermal_zones"] = str(len(temps_all))
+    if temps_all:
+        m["temp_min_c"] = f"{min(temps_all):.1f}"
+        m["temp_max_c"] = f"{max(temps_all):.1f}"
+    if temps_cpu:
+        m["temp_cpu_max_c"] = f"{max(temps_cpu):.1f}"
+
+    # Count bound interconnect providers from `platform devices`
+    pdevs = snaps.get("platform-devices", "")
+    icc_bound = re.findall(r"interconnect[^\n]*->\s*\S+", pdevs)
+    m["icc_bound_devs"] = str(len(icc_bound))
     return m
 
 
@@ -166,13 +210,26 @@ def take_snapshot(outdir, minute_label, elapsed_s, usb_info, disconnects, shell_
         ("telemetry", "telemetry", 8.0),
         ("uptime", "uptime", 5.0),
         ("meminfo", "meminfo", 8.0),
+        ("thermal", "thermal", 8.0),
         ("interrupts", "interrupts", 8.0),
         ("udc", "udc", 5.0),
+        ("deferred", "deferred", 5.0),
+        ("platform-devices", "platform devices", 8.0),
         ("dmesg-errors", "dmesg errors", 10.0),
         ("dmesg-tail40", "dmesg tail 40", 10.0),
         ("clks", "clks", 12.0),
         ("regulators", "regulators", 10.0),
     ]
+    # On baseline min 0 (and min 60), also capture full dmesg + subsystem greps
+    if minute_label in (0, 60):
+        cmds.extend([
+            ("static", "static", 6.0),
+            ("dmesg-icc", "dmesg grep interconnect", 10.0),
+            ("dmesg-rpm", "dmesg grep rpm", 10.0),
+            ("dmesg-tsens", "dmesg grep tsens", 10.0),
+            ("dmesg-full", "dmesg", 20.0),
+        ])
+
     err_msg = ""
     try:
         fd = open_raw_tty(shell_dev)
@@ -203,7 +260,15 @@ def take_snapshot(outdir, minute_label, elapsed_s, usb_info, disconnects, shell_
         "uptime_live": m["uptime_live"],
         "cpus_online": m["cpus_online"],
         "mem_avail_kb": m["mem_avail_kb"],
+        "thermal_zones": m["thermal_zones"],
+        "temp_min_c": m["temp_min_c"],
+        "temp_max_c": m["temp_max_c"],
+        "temp_cpu_max_c": m["temp_cpu_max_c"],
+        "icc_bound_devs": m["icc_bound_devs"],
+        "deferred_cnt": m["deferred_cnt"],
         "dwc3_irqs": m["dwc3_irqs"],
+        "rpm_irqs": m["rpm_irqs"],
+        "tsens_irqs": m["tsens_irqs"],
         "smmu_faults": m["smmu_faults"],
         "udc_state": m["udc_state"],
         "kmsg_errs": m["kmsg_errs"],
@@ -219,12 +284,28 @@ def self_test():
             "CPU_ONLINE=0-7 (count=8)\n"
             "MEM_LIVE=MemTotal: 3536748 kB | MemFree: 3500000 kB | MemAvailable: 3437000 kB\n"
             "USB_STATE=udc:4e00000.usb state:configured speed:high-speed\n"
-            "KMSG_STATS=bytes:137929 lines:1926 err_warn_lines:9\n"
+            "KMSG_STATS=bytes:142000 lines:1980 err_warn_lines:9\n"
+            "PLATFORM_STATE=devices:36 drivers:975 deferred:0 pstore_files:0\n"
         ),
         "interrupts": (
+            " 16:         82  0  0  0  0  0  0  0  GICv3 226 Edge   glink-rpm\n"
             " 17:          0  0  0  0  0  0  0  0  GICv3 113 Level  arm-smmu global fault\n"
             " 18:          0  0  0  0  0  0  0  0  GICv3 120 Level  arm-smmu-context-fault\n"
             " 85:      14200  0  0  0  0  0  0  0  GICv3 287 Level  dwc3\n"
+            " 86:          0  0  0  0  0  0  0  0  GICv3 307 Level  tsens-uplow\n"
+        ),
+        "thermal": (
+            "  thermal_zone0 [mapss-thermal]: 32100 mC\n"
+            "  thermal_zone6 [cpu4-thermal]: 39800 mC\n"
+            "  thermal_zone15 [gpu-thermal]: 35200 mC\n"
+        ),
+        "platform-devices": (
+            "1880000.interconnect -> qnoc-sm6115\n"
+            "1900000.interconnect -> qnoc-sm6115\n"
+            "4480000.interconnect -> qnoc-sm6115\n"
+            "1880000.interconnect:interconnect-clk -> qnoc-sm6115\n"
+            "1880000.interconnect:interconnect-mmrt -> qnoc-sm6115\n"
+            "1880000.interconnect:interconnect-mmnrt -> qnoc-sm6115\n"
         ),
     }
     m = parse_snapshot_metrics(sample)
@@ -232,16 +313,24 @@ def self_test():
     assert m["cpus_online"] == "0-7 (count=8)", m
     assert m["mem_avail_kb"] == "3437000", m
     assert m["dwc3_irqs"] == "14200", m
+    assert m["rpm_irqs"] == "82", m
+    assert m["tsens_irqs"] == "0", m
     assert m["smmu_faults"] == "0+0", m
     assert m["kmsg_errs"] == "9", m
+    assert m["deferred_cnt"] == "0", m
+    assert m["thermal_zones"] == "3", m
+    assert m["temp_min_c"] == "32.1", m
+    assert m["temp_max_c"] == "39.8", m
+    assert m["temp_cpu_max_c"] == "39.8", m
+    assert m["icc_bound_devs"] == "6", m
     assert SNAPSHOT_MINUTES == [0, 5, 10, 15, 18, 19, 20, 21, 25, 30, 45, 60]
-    print("E6_60MIN_HARNESS_SELF_TEST=PASS")
+    print("E7TI_60MIN_HARNESS_SELF_TEST=PASS")
     return 0
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Mission 7.28 Fase A — 60-min E6 stability harness")
-    ap.add_argument("--outdir", default="/home/denissierra/KhajeCore-A23/first-boot/e6-60min-stability-run")
+    ap = argparse.ArgumentParser(description="Mission 7.28 — 60-min E6/E7-TI integrated stability harness")
+    ap.add_argument("--outdir", default="/home/denissierra/KhajeCore-A23/first-boot/e7ti-60min-stability-run")
     ap.add_argument("--duration-min", type=int, default=60)
     ap.add_argument("--telem-dev", default="/dev/ttyACM0")
     ap.add_argument("--shell-dev", default="/dev/ttyACM1")
@@ -259,8 +348,11 @@ def main():
     csv_path = os.path.join(args.outdir, "stability-summary.csv")
     fields = [
         "target_min", "utc", "host_elapsed_s", "devnum", "disconnects",
-        "uptime_live", "cpus_online", "mem_avail_kb", "dwc3_irqs",
-        "smmu_faults", "udc_state", "kmsg_errs", "error",
+        "uptime_live", "cpus_online", "mem_avail_kb",
+        "thermal_zones", "temp_min_c", "temp_max_c", "temp_cpu_max_c",
+        "icc_bound_devs", "deferred_cnt",
+        "dwc3_irqs", "rpm_irqs", "tsens_irqs", "smmu_faults",
+        "udc_state", "kmsg_errs", "error",
     ]
     csv_f = open(csv_path, "w", newline="")
     writer = csv.DictWriter(csv_f, fieldnames=fields)
@@ -305,7 +397,6 @@ def main():
                 ev_log.write(f"{ts_utc()} INITIAL_STATE devs={devs} ttys={ttys}\n")
             prev_state = state_key
 
-        # Maintain non-blocking telemetry listener on /dev/ttyACM0
         if devs and args.telem_dev in ttys and fd0 is None:
             try:
                 fd0 = open_raw_tty(args.telem_dev)
@@ -342,7 +433,6 @@ def main():
         else:
             time.sleep(0.25)
 
-        # Trigger scheduled snapshots
         if pending and elapsed >= pending[0] * 60:
             target_m = pending.pop(0)
             ev_log.write(f"{ts_utc()} SNAPSHOT_START min={target_m} elapsed_s={int(elapsed)}\n")
@@ -351,7 +441,8 @@ def main():
             csv_f.flush()
             ev_log.write(
                 f"{ts_utc()} SNAPSHOT_DONE min={target_m} uptime={row['uptime_live']} "
-                f"dwc3_irqs={row['dwc3_irqs']} smmu_faults={row['smmu_faults']} "
+                f"tz={row['thermal_zones']} t_max={row['temp_max_c']}C icc={row['icc_bound_devs']} "
+                f"def={row['deferred_cnt']} dwc3={row['dwc3_irqs']} smmu={row['smmu_faults']} "
                 f"kmsg_errs={row['kmsg_errs']} err={row['error']}\n"
             )
 
