@@ -24,3 +24,8 @@
 
 ## 3. Declaración de estado
 Khaje Core permanece estrictamente en **estado experimental offline**. Ningún componente se declara funcional en hardware real hasta completar las pruebas físicas autorizadas sobre el Samsung Galaxy A23 4G SM-A235M.
+
+## Pendientes actualizados tras Misión 7.30 (2026-12-06)
+- **Misión 7.31 (`E8-U`):** Prueba física autorizada de solo lectura de OpenUFS U0–U4 + Interconnect SM6225 Stage I2 (`qcom,sm6225-*`, `boot-e8-u-linux-6.6.img`, `66981a0e...`).
+- **OpenDisplay (`E8-D`/`E8-DU` — `NO-GO`):** Cerrar power-domain externo MDSS/RPMPD, máscaras DPU 6.10, transición continuous-splash→DRM, bus I²C 35 vs `i2c2` y temporización 60 Hz.
+- **OpenPower / OpenUSB / OpenModem / OpenBluetooth:** Port funcional de registros S2MU106/HL7132/S2MPB03, USB-C attach/ADB FunctionFS, `ipa_data` SM6225 (IPA v4.2), validación PAS MPSS, ID ROM/firmware Bluetooth y `28` diagnósticos de schema `dtbs_check`.

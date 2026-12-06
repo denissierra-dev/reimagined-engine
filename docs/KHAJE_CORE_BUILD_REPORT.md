@@ -49,3 +49,8 @@ Repositorio CI remoto: [`https://github.com/denissierra-dev/reimagined-engine`](
 
 ## 3. Advertencia de alcance
 La compilación exitosa de `Image`, módulos y `sm6225-samsung-a235m.dtb` confirma corrección sintáctica, resolución de símbolos, coherencia de recursos y compatibilidad de APIs con Linux 6.6.163, **pero no equivale a funcionamiento físico en el Samsung Galaxy A23 4G SM-A235M**, que queda pendiente de pruebas autorizadas futuras.
+
+## Compilación Integrada E8 — Misión 7.29 (Run `47694863284`, 2026-12-06)
+- **Rama CI:** `ci/a235m-e8-mission-7.29` (`aa903cb`), **Release:** `6.6.163-00036-g6583ebc0fce8`, **Tree:** `1c2a8fcf39058c68fe6432825e68bf7f2a59b7f0`.
+- **Resultado:** `build` PASS (`38m46s`, `W=1`, `1 141` `.ko` verificados, `19 398` símbolos en `Module.symvers`, `0` warnings/errores MODPOST propios, `5/5` DTBs), `dt_binding_check` `8/8` PASS (`0` diagnósticos), `dtbs_check` `28` diagnósticos `from schema` documentados.
+- **Validación física `E8-BASE` (M7.30):** PASS (`c9308021...`, `120 s`, `0` regresiones vs `E7-TI`).

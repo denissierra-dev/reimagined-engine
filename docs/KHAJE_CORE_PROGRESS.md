@@ -36,3 +36,7 @@ Estado global: **Experimental offline completado y compilado (pendiente de prueb
 - `/home/denissierra/linux-6.6` (`linux-6.6.y`): **limpio e intacto** (`e2bb30811`).
 - `/home/denissierra/OpenBluetooth-A23` y `/home/denissierra/OpenModem`: **intactos**, sin duplicación de nodos ni interferencia.
 - Teléfono, bootloader, firmware, EFS, persist, seguridad y protecciones térmicas: **sin modificaciones**.
+
+## Actualización Misiones 7.29 y 7.30 (2026-12-06) — Generación E8
+- **Misión 7.29 (Integración + Compilación E8):** Integrados los 7 subsistemas (Khaje Core/E7-TI, OpenUSB, OpenDisplay D3–D5.1, OpenUFS U0–U4, OpenPower P3, OpenModem, OpenBluetooth) + Interconnect nativo SM6225 Stage I2 (`sm6225.c`) en `khaje-core/sm6225-6.6-e8` (`8de0bead6`, árbol `1c2a8fcf...`). GitHub Actions run `47694863284` (`build` `38m46s` PASS, `1 141` módulos, `8/8` `dt_binding_check` PASS).
+- **Misión 7.30 (Validación física `E8-BASE`):** **PASS físico completo** (`+22 s` a Dual-ACM `Bus 003 Device 071`, `120 s` continuos, `UPTIME_LIVE = 194.67 s`, `8/8` CPUs, `16/16` TSENS `33.6–35.1 °C`, `6/6` Interconnect, `glink-rpm = 215`, `0+0` SMMU faults, `0` deferred, `0` desconexiones/EPROTO, `0` regresiones vs `E7-TI`). Restauración Stock `4.19.157-perf` verificada (`sys.boot_completed=1`, hashes `BOOT`/`DTBO` 100 % exactos). Veredicto para Misión 7.31 (`E8-U`): **`GO` (condicionado a autorización expresa y solo lectura)**.
