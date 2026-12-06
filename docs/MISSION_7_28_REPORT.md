@@ -1,8 +1,8 @@
 # MISIÓN 7.28 — E6 Stability & SM6225 Core Hardware — Informe Maestro de Preparación
 
 **Fecha de ejecución física:** 2026-12-06 UTC (`15:53Z` – `16:56Z`)  
-**Dispositivo objetivo:** Samsung Galaxy A23 4G (`SM-A235M`, Qualcomm SM6225 / Khaje, `rev09`, **actualmente ACTIVO en `E7-TI` Linux `6.6.163`**)  
-**Estado de la misión:** **VALIDACIÓN INTEGRADA INICIAL DE 60 MINUTOS SUPERADA (`PASS`) — `E7-TI` (E6 + TSENS + INTERCONNECT BIMC/CNOC/SNOC) ACTIVO SIN DESCONEXIONES NI ERRORES**
+**Dispositivo objetivo:** Samsung Galaxy A23 4G (`SM-A235M`, Qualcomm SM6225 / Khaje, `rev09`, **restaurado posteriormente a Stock `4.19.157-perf` a las `17:07Z` por solicitud del propietario**)  
+**Estado de la misión:** **VALIDACIÓN INTEGRADA INICIAL DE 60 MINUTOS SUPERADA (`PASS`) — `E7-TI` (E6 + TSENS + INTERCONNECT BIMC/CNOC/SNOC) COMPLETADO SIN DESCONEXIONES NI ERRORES; STOCK `4.19.157-perf` RESTAURADO PARA MAPEO**
 
 > [!IMPORTANT]
 > Las referencias inmutables **E4 (`14/14`)**, **E5 (`20/20`)**, **E6 (`27/27`)**, los candidatos independientes **`E7-T`** y **`E7-I`**, y los respaldos originales **`4.19.157`** permanecen intactos. No se habilitaron UFS, pantalla, GPU ni módem, ni se realizaron pruebas de estrés. Conforme al protocolo, este resultado se registra como **validación integrada inicial de los tres subsistemas**, sin atribuir causalidad individual a los cambios ni declarar Interconnect completamente validado bajo carga.
@@ -71,6 +71,6 @@ Tras el preflight vivo (`HASH_PREFLIGHT=PASS`, batería **`83 %`**, `4.174 V`, `
   - Registrado como **validación integrada inicial de E6 + TSENS + BIMC/CNOC/SNOC**, **sin atribuir causalidad individual** a ninguna modificación.
   - **No se declara Interconnect completamente funcional bajo carga:** el driver específico **Stage I2 (`sm6225.c` + `qcom,sm6225.h` con `MASTER_UFS_MEM=167`, `SLAVE_QHS_UFS_MEM_CFG=262`, `fab_gpu_vert 165/266` y `slv_bimc_snoc bw=8`)** sigue siendo obligatorio antes de habilitar UFS o GPU.
   - **No se crea `E7-U`** al no reproducirse `EPROTO (-71)`.
-- **Estado del dispositivo:** **`E7-TI` se conserva activo** en `Bus 003 Device 015` a la espera de instrucciones del propietario.
+- **Estado posterior del dispositivo (`2026-12-06T17:07Z`):** Tras conservar `E7-TI` activo hasta la entrega de resultados (`16:59Z`, >64 min continuos en `Bus 003 Device 015`), y por instrucción explícita del propietario para realizar mapeo adicional en stock, se restauraron exclusivamente los respaldos originales **`4.19.157`** (`BOOT` `fdf5835166de0260fe6d7b4ee54fdb82544dda6202a6de43b9444ba52f88274f` + `DTBO` `9d490f7e2d69d87ed84a59f6d53437a8bc685bfde4f6a822d057af6bfcf98a8b`, `heimdall flash` `rc=0`, `17:07:21Z`–`17:07:33Z`). Arranque verificado por ADB (`R58T43LK9LJ`, `4.19.157-perf #1 SMP PREEMPT aarch64`, batería `83 %`, `4.127 V`, `32.6 °C`).
 
 Manifiestos verificados: [`MISSION_7_28_SHA256SUMS.txt`](file:///home/denissierra/KhajeCore-A23/first-boot/mission-7.28/MISSION_7_28_SHA256SUMS.txt) y [`E7TI_60MIN_EVIDENCE_SHA256SUMS.txt`](file:///home/denissierra/KhajeCore-A23/first-boot/e7ti-linux-6.6-test-2026-12-06/E7TI_60MIN_EVIDENCE_SHA256SUMS.txt).
