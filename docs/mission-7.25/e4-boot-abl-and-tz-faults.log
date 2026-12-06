@@ -1,0 +1,567 @@
+=== EXCERPT 1: E4 BOOT #1 (boot_cnt=1757 -> 1758, RWC=141, TZBSP_ERR_FATAL_NOC_ERROR) ===
+--- ABL -> Exit EBS (last_kmsg.log L11780..11905) ---
+{ 5309958 }[ ABL ] ==== GlibDrawBootImage Finish(5305) ====
+{ 5312002 }[ ABL ] Memory Base Address: 0x40000000
+{ 5751751 }[ ABL ] Decompressing kernel image total time: 438 ms
+{ 5753337 }[ ABL ] Override DTB: GetBlkIOHandles failed loading user_dtbo!
+{ 5753581 }[ ABL ] EDTBO check fail
+{ 5776517 }[ ABL ] Apply Overlay total time: 23 ms 
+{ 5776578 }[ ABL ] Error finding  dtbo-version property at Dtb
+{ 5818454 }[ ABL ] [LoadIcccApp] call success status=0, IcccAppId=7
+{ 5818515 }[ ABL ] [ConvertWBReasonToChar]: 0xE03 -> 'F'
+{ 5818546 }[ ABL ] [ICCC] UsedIcccToIccc
+{ 5818576 }[ ABL ] IcccBlDataToIccc:
+{ 5820437 }[ ABL ] IcccRotDataToIccc
+{ 5821931 }[ ABL ] IcccSysToIccc
+{ 5823456 }[ ABL ] IcccKernToIccc
+{ 5824920 }[ ABL ] [ICCC]: 1:0:2C000:14A:94A:94A:1 
+{ 5824951 }[ ABL ] HdmLoadPolicy:
+{ 5886347 }[ ABL ] [LoadHdmApp] call success status=0, AppId=8
+{ 5890587 }[ XBL ] Read: NumHalfSectors 0x8, ReliableWriteCount 0x0 
+{ 5898456 }[ ABL ] [HdmAppSendCmd] call Fail AppId=8, cmd_id=4 status=37
+{ 5899493 }[ ABL ] UFS Vendor : SAMSUNG
+{ 5899523 }[ ABL ] FW rev     : 0002
+{ 5899554 }[ ABL ] Product    : KM5P9001DM-B424
+{ 5899554 }[ ABL ] UFS MD     : 0222
+{ 5902177 }[ XBL ] VB: RWDeviceState: read_req err ! status: 0 read status: -15 
+{ 5902207 }[ ABL ] VBRwDevice failed with: 00000050
+{ 5902238 }[ ABL ] Unable to read display cmdline: 00000050
+{ 5902451 }[ ABL ] sec_update_cmdline start
+ Orig : console=ttyMSM0,115200n8 printk.devkmsg=on ignore_loglevel androidboot.hardware=qcom androidboot.usbcontroller=4e00000.dwc3 swiotlb=2048 androidboot.verifiedbootstate=orange androidboot.keymaster=1  and{ 5904342 }[ ABL ] GetPcbResistance ADC value:1346
+{ 5904342 }[ ABL ] SUB PCB Voltage : 1346
+{ 5904373 }[ ABL ] SUB PCB ID : 5
+{ 5904403 }[ XBL ] ccic_check_active
+{ 5904434 }[ ABL ]  CheckActive: 1
+{ 5904464 }[ XBL ] [fuel_gauge_check_reset]
+{ 5904495 }[ ABL ]  FgGetFgReset: 0
+{ 5905776 }[ ABL ] Unknown DumpSink(0x0)
+{ 5906538 }[ ABL ] [serialno] change to barcode serialnum
+{ 5907148 }[ ABL ] [UCS] ucs flag is Unknown
+{ 5907148 }[ ABL ] [UCS] ucs flag : 00 00 00 00
+{ 5907179 }[ ABL ] [UCS] ucs_value  : 0
+{ 5907209 }[ ABL ] [WP] Value : 0x8000033F,0x0,0x0
+{ 5907301 }[ ABL ] !!!!!!! Dtbo_Version = -1 
+{ 5908216 }[ ABL ] GetHdmStatus:
+{ 5912364 }[ XBL ] Read: NumHalfSectors 0x8, ReliableWriteCount 0x0 
+{ 5917976 }[ ABL ] [HdmAppSendCmd] call Fail AppId=8, cmd_id=8 status=37
+{ 5918006 }[ ABL ] hdm_status len : 4
+{ 5918037 }[ ABL ] Memory Base Address: 0x40000000
+{ 5918098 }[ XBL ] [get_factory_mode]
+{ 5918128 }[ ABL ] ChgGetFactoryMode: 0
+{ 5918555 }[ ABL ] ReadNfcGpio: [1]
+{ 5918616 }[ ABL ] ReadNfcGpio: [1]
+{ 5918647 }[ ABL ] SEC CMDLINE : console=null printk.devkmsg=on ignore_loglevel androidboot.hardware=qcom androidboot.usbcontroller=4e00000.dwc3 swiotlb=2048 androidboot.verifiedbootstate=orange androidboot.keymaster=1  androidboot.ulcnt=2  androidboot.bo{ 5918738 }[ ABL ] Cmdline: console=null printk.devkmsg=on ignore_loglevel androidboot.hardware=qcom androidboot.usbcontroller=4e00000.dwc3 swiotlb=2048 androidboot.verifiedbootstate=orange androidboot.keymaster=1  androidboot.ulcnt=2  androidboot.bootdev{ 5918830 }[ ABL ] 
+{ 5921453 }[ ABL ] RAM Partitions
+{ 5921483 }[ ABL ] Add Base: 0x0000000040000000 Available Length: 0x000000003DD00000 
+{ 5921544 }[ ABL ] Add Base: 0x00000000C0000000 Available Length: 0x0000000080000000 
+{ 5921605 }[ ABL ] Add Base: 0x0000000080000000 Available Length: 0x0000000040000000 
+{ 5935849 }[ ABL ] Update Device Tree total time: 17 ms 
+{ 5958693 }[ ABL ] [ConvertWBReasonToChar]: 0xE03 -> 'F'
+{ 5958724 }[ ABL ] [ICCC] UsedIcccToIccc
+{ 5958754 }[ ABL ] IcccBlDataToIccc:
+{ 5960981 }[ ABL ] IcccRotDataToIccc
+{ 5962536 }[ ABL ] IcccSysToIccc
+{ 5964031 }[ ABL ] IcccKernToIccc
+{ 5965617 }[ ABL ] [ICCC]: 1:0:2C000:14A:94A:94A:1 
+{ 5965647 }[ ABL ] HDM apply policy : 0 0
+{ 5965647 }[ ABL ] image1_time: 2618
+{ 5965678 }[ ABL ] ==== GlibDrawBootImage Start(5961) ==== 
+{ 5966379 }[ ABL ] GlibDrawBootImage : IMAGE_BLACK|IMAGE_NETWORK_DEFAULT 
+{ 5969429 }[ ABL ] GlibDrawJpegImage : HorizontalResolution : 1080, VerticalResolution : 2408
+{ 5969460 }[ ABL ] GlibDrawJpegImage : PosX : 264, PoxY : 1000, ImgW : 552, ImgH : 88
+{ 5972388 }[ ABL ] GlibDrawJpegImage : HorizontalResolution : 1080, VerticalResolution : 2408
+{ 5972418 }[ ABL ] GlibDrawJpegImage : PosX : 264, PoxY : 1120, ImgW : 400, ImgH : 112
+{ 5973455 }[ ABL ] GlibDrawJpegImage : HorizontalResolution : 1080, VerticalResolution : 2408
+{ 5973516 }[ ABL ] GlibDrawJpegImage : PosX : 536, PoxY : 1264, ImgW : 280, ImgH : 33
+{ 5973699 }[ ABL ] GlibDrawJpegImage : HorizontalResolution : 1080, VerticalResolution : 2408
+{ 5973730 }[ ABL ] GlibDrawJpegImage : PosX : 706, PoxY : 1298, ImgW : 8, ImgH : 3
+{ 5974279 }[ ABL ] GlibDrawJpegImage : HorizontalResolution : 1080, VerticalResolution : 2408
+{ 5974309 }[ ABL ] GlibDrawJpegImage : PosX : 384, PoxY : 2144, ImgW : 160, ImgH : 31
+{ 5975621 }[ ABL ] GlibDrawJpegImage : HorizontalResolution : 1080, VerticalResolution : 2408
+{ 5975682 }[ ABL ] GlibDrawJpegImage : PosX : 384, PoxY : 2176, ImgW : 312, ImgH : 56
+{ 5975773 }[ ABL ] ==== GlibDrawBootImage Finish(5971) ====
+{ 5975804 }[ ABL ] [WP] Value : 0x8000033F,0x0,0x0
+{ 5975865 }[ ABL ] [USWWP]a partition in LUN4 
+{ 5975895 }[ ABL ] [USWWP]x partition in LUN1 
+{ 5975926 }[ ABL ] [USWWP]x partition in LUN2 
+{ 5976017 }[ ABL ] [USWWP]f partition in LUN5 
+{ 5988217 }[ ABL ] [USWWP] Success, #1 is locked(Success) 1
+{ 5988583 }[ ABL ] [USWWP] Success, #2 is locked(Success) 1
+{ 5988919 }[ ABL ] [USWWP] Success, #4 is locked(Success) 1
+{ 5992823 }[ ABL ] [USWWP] Success, #5 is locked(Success) 1
+{ 6032625 }[ XBL ] Read: NumHalfSectors 0x1, ReliableWriteCount 0x1 
+{ 6037261 }[ ABL ] [USEWP] Value : 0x0(1:0)
+{ 6037322 }[ ABL ] [USEWP] Already clear SecureWP
+{ 6037902 }[ XBL ] Read: NumHalfSectors 0x1, ReliableWriteCount 0x1 
+{ 6042019 }[ ABL ] [USEWP] Result : 0x0(1:0)
+{ 6044368 }[ ABL ] [ShutDownbkSecApp] shutdown success status=0, BKSecAppId=0
+{ 6044734 }[ ABL ] [SPU] Don't find SPU BLOCK MAGIC 
+{ 6044825 }[ XBL ] Called SS_EFI_GuidedFvIsMounted
+{ 6049065 }[ XBL ] Called SS_EFI_LoadFileFromGuidedFv
+{ 6049065 }[ XBL ] FileName : custom_logo.jpg
+{ 6049065 }[ ABL ] LoadImageFromImagefv custom_logo.jpg is end 
+{ 6072245 }[ ABL ] GlibDrawJpegImage : HorizontalResolution : 1080, VerticalResolution : 2408
+{ 6072275 }[ ABL ] GlibDrawJpegImage : PosX : 72, PoxY : 144, ImgW : 936, ImgH : 438
+{ 6074288 }[ ABL ] 
+Shutting Down UEFI Boot Services: 6070 ms
+{ 6076240 }[ ABL ] LogFlush:SecDebugLog Flushing
+{ 6098231 }[ XBL ] Start EBS        [ 6094] 
+{ 6098353 }[ XBL ] default_debug_exit_display [5E94008] : 00000008 
+{ 6098353 }[ XBL ] default_debug_exit_display [5E9400C] : 00001210 
+{ 6098383 }[ XBL ] default_debug_exit_display [5E94110] : 00010000 
+{ 6098383 }[ XBL ] MDPLibProfile: splash enabled
+{ 6099603 }[ XBL ] BDS: LogFs sync skipped, Unsupported
+{ 6103599 }[ XBL ] Write: NumHalfSectors 0x2, ReliableWriteCount 0x2 
+{ 6108906 }[ XBL ] Write: NumHalfSectors 0x2, ReliableWriteCount 0x2 
+{ 6114030 }[ XBL ] Write: NumHalfSectors 0x2, ReliableWriteCount 0x2 
+{ 6119367 }[ XBL ] Write: NumHalfSectors 0x2, ReliableWriteCount 0x2 
+{ 6124461 }[ XBL ] Write: NumHalfSectors 0x2, ReliableWriteCount 0x2 
+{ 6129829 }[ XBL ] Write: NumHalfSectors 0x2, ReliableWriteCount 0x2 
+{ 6136051 }[ XBL ] ufs_configure_device_mode(POWERDOWN) succeeded.
+{ 6138613 }[ XBL ] App Log Flush : 0 ms
+{ 6138643 }[ XBL ] Exit EBS        [ 6134] UEFI End
+
+
+{239694} ** XBL(1758, warm reset, valid magic) **
+
+
+Format: Log Type - Time(microsec) - Message - Optional Info
+
+--- Post-Crash XBL/TZ Summary (last_kmsg.log L12175..12295) ---
+{415445} entry_fn=789040e4
+
+{415699} Hypervisor : src=45700000 dst=45a00000, size=283000
+
+{415768} [get_pimem_esr_val_sdi]
+{415777} [get_pimem_ear0_val_sdi]
+{415792} __print_tz_error_info: START
+
+{415991} __print_tz_error_info: END
+
+{416090} add_auto_comment_tz_info: START
+
+{416111} [get_pimem_esr_val_sdi]
+{416120} [get_pimem_ear0_val_sdi]
+{416136} add_auto_comment_tz_info: TZ Boot / Error Infos
+
+{416199} add_auto_comment_tz_info: END
+
+{416218} log_addr:c1171c0 log_size:1e40 offset:41 wrap:1,  encrypted
+
+{416578} add_auto_comment_tz_log: START
+
+{416588} add_auto_comment_tz_log: END
+
+{416596} buf_offset:21
+
+{416609} print_noc_info: START
+
+{416617} tz log is encrypted or not parsed yet!
+
+{416625} print_xpu_info: START
+
+{416634} tz log is encrypted or not parsed yet!
+
+{416642} print_smmu_info: START
+
+{416650} tz log is encrypted or not parsed yet!
+
+{416661} entry_fn=789042b8
+
+{416713} log_addr:45901200 log_size:1e00 offset:74f wrap:0
+
+{416732} add_auto_comment_hyp_log: START
+
+{416783} add_auto_comment_hyp_log: END[7]
+
+{416798} entry_fn=7890bfe8
+
+{416807} summary_html_print_dcc_status: START
+
+{416825} dcc_read_config: START at 0x1bee000
+
+{416835} dcc_read_config: END
+
+{416844} [summary_html_print_dcc_status]: Number of registers in list:0
+{416854} [summary_html_print_dcc_status] Next list not available
+{416863} dcc_sort: START
+
+{416872} dcc_sort: End
+
+{416882} dcc_check_ap_dcc_status START
+
+{416909} [CLOCK]
+{416933} [DCVSH-CORNER]
+{416953} [PLL-SEQ]
+{416974} [CX-PWR]
+{416993} dcc_check_ap_dcc_status: END
+
+{417024} [lpm]
+{417049} [timestamp]
+{417076} get_summary_data : sec_debug_summary: 0 
+{417121} dcc_check_cpu_dcc_status: END
+
+{417130} summary_html_print_dcc_status: END
+
+{417138} add_auto_comment_dcc_status: START
+
+{417160} add_auto_comment_dcc_status: CPU Infos
+
+{417191} add_auto_comment_dcc_status: END
+
+{417201} entry_fn=78903384
+
+{417211} summary_update_upload_cause: Start
+
+{417220} array of upload_str_infos[4]
+{417229} [get_pimem_esr_val_sdi]
+{417239} pimem_esr : [0x0]
+{417248} pimem_esr_sdi : [0x0]
+{417276} get_summary_data : sec_debug_summary: 0 
+{417306} UploadCause[TZBSP_ERR_FATAL_NOC_ERROR], Don't check hangcnt
+{417327} gen_dump_summary DONE
+
+{417335} entry_fn=7890f608
+
+{417346} collect_rr_data : restart_reason = 0xcdf2eddf
+
+{417355} collect_rr_data : upload_cause = TZBSP_ERR_FATAL_NOC_ERROR
+
+{417378} StoreAPHealthInfo : AP_Health info is null
+
+{417388} collect_rr_data : exinfo 0x782ff000, 0x1000, 0x1000
+
+{417401} collect_rr_data : TZ OEM_RESET_REASON :: TZBSP_ERR_FATAL_NOC_ERROR
+
+{417410} [get_pimem_esr_val_sdi]
+{417418} [get_pimem_ear0_val_sdi]
+{417614} sec_log_copy: simple case
+
+{417944} entry_fn=7890fb5c
+
+{417971} smem_get_modem_addr: fail to get SMEM_ID_VENDOR2
+
+{418098} tzbsp_diag : find and store. If you see tz_log, Please do decryption
+
+{418436} RESET Header : #wr(141), #rd(140) #fac_w(0) 24803
+
+{463847} @ Continue boot by Debug level LOW
+{465008} boot_hw_reset - boot_sec_log_store done
+
+
+
+=== EXCERPT 2: E4 BOOT #2 (boot_cnt=1759 -> 1760, RWC=142, TZBSP_ERR_FATAL_XPU_VIOLATION) ===
+--- ABL -> Exit EBS (last_kmsg.log L13664..13788) ---
+{ 13045917 }[ ABL ] Device is unlocked, Skipping boot verification
+{ 18044532 }[ ABL ] Memory Base Address: 0x40000000
+{ 18484525 }[ ABL ] Decompressing kernel image total time: 437 ms
+{ 18485989 }[ ABL ] Override DTB: GetBlkIOHandles failed loading user_dtbo!
+{ 18486233 }[ ABL ] EDTBO check fail
+{ 18509199 }[ ABL ] Apply Overlay total time: 23 ms 
+{ 18509260 }[ ABL ] Error finding  dtbo-version property at Dtb
+{ 18550771 }[ ABL ] [LoadIcccApp] call success status=0, IcccAppId=7
+{ 18550832 }[ ABL ] [ConvertWBReasonToChar]: 0xE03 -> 'F'
+{ 18550832 }[ ABL ] [ICCC] UsedIcccToIccc
+{ 18550893 }[ ABL ] IcccBlDataToIccc:
+{ 18552753 }[ ABL ] IcccRotDataToIccc
+{ 18554248 }[ ABL ] IcccSysToIccc
+{ 18555742 }[ ABL ] IcccKernToIccc
+{ 18557206 }[ ABL ] [ICCC]: 1:0:2C000:14A:94A:94A:1 
+{ 18557237 }[ ABL ] HdmLoadPolicy:
+{ 18619670 }[ ABL ] [LoadHdmApp] call success status=0, AppId=8
+{ 18623910 }[ XBL ] Read: NumHalfSectors 0x8, ReliableWriteCount 0x0 
+{ 18631352 }[ ABL ] [HdmAppSendCmd] call Fail AppId=8, cmd_id=4 status=37
+{ 18632328 }[ ABL ] UFS Vendor : SAMSUNG
+{ 18632358 }[ ABL ] FW rev     : 0002
+{ 18632389 }[ ABL ] Product    : KM5P9001DM-B424
+{ 18632389 }[ ABL ] UFS MD     : 0222
+{ 18635012 }[ XBL ] VB: RWDeviceState: read_req err ! status: 0 read status: -15 
+{ 18635012 }[ ABL ] VBRwDevice failed with: 00000050
+{ 18635042 }[ ABL ] Unable to read display cmdline: 00000050
+{ 18635256 }[ ABL ] sec_update_cmdline start
+ Orig : console=ttyMSM0,115200n8 printk.devkmsg=on ignore_loglevel androidboot.hardware=qcom androidboot.usbcontroller=4e00000.dwc3 swiotlb=2048 androidboot.verifiedbootstate=orange androidboot.keymaster=1  an{ 18637055 }[ ABL ] GetPcbResistance ADC value:1347
+{ 18637086 }[ ABL ] SUB PCB Voltage : 1347
+{ 18637116 }[ ABL ] SUB PCB ID : 5
+{ 18637147 }[ XBL ] ccic_check_active
+{ 18637177 }[ ABL ]  CheckActive: 1
+{ 18637208 }[ XBL ] [fuel_gauge_check_reset]
+{ 18637238 }[ ABL ]  FgGetFgReset: 0
+{ 18638519 }[ ABL ] Unknown DumpSink(0x0)
+{ 18639251 }[ ABL ] [serialno] change to barcode serialnum
+{ 18639861 }[ ABL ] [UCS] ucs flag is Unknown
+{ 18639892 }[ ABL ] [UCS] ucs flag : 00 00 00 00
+{ 18639922 }[ ABL ] [UCS] ucs_value  : 0
+{ 18639953 }[ ABL ] [WP] Value : 0x8000033F,0x0,0x0
+{ 18640044 }[ ABL ] !!!!!!! Dtbo_Version = -1 
+{ 18640959 }[ ABL ] GetHdmStatus:
+{ 18645046 }[ XBL ] Read: NumHalfSectors 0x8, ReliableWriteCount 0x0 
+{ 18650384 }[ ABL ] [HdmAppSendCmd] call Fail AppId=8, cmd_id=8 status=37
+{ 18650414 }[ ABL ] hdm_status len : 4
+{ 18650445 }[ ABL ] Memory Base Address: 0x40000000
+{ 18650506 }[ XBL ] [get_factory_mode]
+{ 18650536 }[ ABL ] ChgGetFactoryMode: 0
+{ 18650963 }[ ABL ] ReadNfcGpio: [1]
+{ 18651024 }[ ABL ] ReadNfcGpio: [1]
+{ 18651055 }[ ABL ] SEC CMDLINE : console=null printk.devkmsg=on ignore_loglevel androidboot.hardware=qcom androidboot.usbcontroller=4e00000.dwc3 swiotlb=2048 androidboot.verifiedbootstate=orange androidboot.keymaster=1  androidboot.ulcnt=2  androidboot.b{ 18651146 }[ ABL ] Cmdline: console=null printk.devkmsg=on ignore_loglevel androidboot.hardware=qcom androidboot.usbcontroller=4e00000.dwc3 swiotlb=2048 androidboot.verifiedbootstate=orange androidboot.keymaster=1  androidboot.ulcnt=2  androidboot.bootde{ 18651238 }[ ABL ] 
+{ 18653861 }[ ABL ] RAM Partitions
+{ 18653891 }[ ABL ] Add Base: 0x0000000040000000 Available Length: 0x000000003DD00000 
+{ 18653952 }[ ABL ] Add Base: 0x00000000C0000000 Available Length: 0x0000000080000000 
+{ 18654013 }[ ABL ] Add Base: 0x0000000080000000 Available Length: 0x0000000040000000 
+{ 18668257 }[ ABL ] Update Device Tree total time: 17 ms 
+{ 18691101 }[ ABL ] [ConvertWBReasonToChar]: 0xE03 -> 'F'
+{ 18691132 }[ ABL ] [ICCC] UsedIcccToIccc
+{ 18691162 }[ ABL ] IcccBlDataToIccc:
+{ 18693389 }[ ABL ] IcccRotDataToIccc
+{ 18694914 }[ ABL ] IcccSysToIccc
+{ 18696408 }[ ABL ] IcccKernToIccc
+{ 18697872 }[ ABL ] [ICCC]: 1:0:2C000:14A:94A:94A:1 
+{ 18697903 }[ ABL ] HDM apply policy : 0 0
+{ 18697933 }[ ABL ] image1_time: 2678
+{ 18697964 }[ ABL ] ==== GlibDrawBootImage Start(18702) ==== 
+{ 18698665 }[ ABL ] GlibDrawBootImage : IMAGE_BLACK|IMAGE_NETWORK_DEFAULT 
+{ 18701746 }[ ABL ] GlibDrawJpegImage : HorizontalResolution : 1080, VerticalResolution : 2408
+{ 18701776 }[ ABL ] GlibDrawJpegImage : PosX : 264, PoxY : 1000, ImgW : 552, ImgH : 88
+{ 18704704 }[ ABL ] GlibDrawJpegImage : HorizontalResolution : 1080, VerticalResolution : 2408
+{ 18704765 }[ ABL ] GlibDrawJpegImage : PosX : 264, PoxY : 1120, ImgW : 400, ImgH : 112
+{ 18705772 }[ ABL ] GlibDrawJpegImage : HorizontalResolution : 1080, VerticalResolution : 2408
+{ 18705802 }[ ABL ] GlibDrawJpegImage : PosX : 536, PoxY : 1264, ImgW : 280, ImgH : 33
+{ 18706016 }[ ABL ] GlibDrawJpegImage : HorizontalResolution : 1080, VerticalResolution : 2408
+{ 18706046 }[ ABL ] GlibDrawJpegImage : PosX : 706, PoxY : 1298, ImgW : 8, ImgH : 3
+{ 18706565 }[ ABL ] GlibDrawJpegImage : HorizontalResolution : 1080, VerticalResolution : 2408
+{ 18706595 }[ ABL ] GlibDrawJpegImage : PosX : 384, PoxY : 2144, ImgW : 160, ImgH : 31
+{ 18707907 }[ ABL ] GlibDrawJpegImage : HorizontalResolution : 1080, VerticalResolution : 2408
+{ 18707937 }[ ABL ] GlibDrawJpegImage : PosX : 384, PoxY : 2176, ImgW : 312, ImgH : 56
+{ 18708029 }[ ABL ] ==== GlibDrawBootImage Finish(18712) ====
+{ 18708059 }[ ABL ] [WP] Value : 0x8000033F,0x0,0x0
+{ 18708120 }[ ABL ] [USWWP]a partition in LUN4 
+{ 18708181 }[ ABL ] [USWWP]x partition in LUN1 
+{ 18708212 }[ ABL ] [USWWP]x partition in LUN2 
+{ 18708273 }[ ABL ] [USWWP]f partition in LUN5 
+{ 18720503 }[ ABL ] [USWWP] Success, #1 is locked(Success) 1
+{ 18720839 }[ ABL ] [USWWP] Success, #2 is locked(Success) 1
+{ 18721174 }[ ABL ] [USWWP] Success, #4 is locked(Success) 1
+{ 18725078 }[ ABL ] [USWWP] Success, #5 is locked(Success) 1
+{ 18764728 }[ XBL ] Read: NumHalfSectors 0x1, ReliableWriteCount 0x1 
+{ 18769273 }[ ABL ] [USEWP] Value : 0x0(1:0)
+{ 18769334 }[ ABL ] [USEWP] Already clear SecureWP
+{ 18769913 }[ XBL ] Read: NumHalfSectors 0x1, ReliableWriteCount 0x1 
+{ 18774061 }[ ABL ] [USEWP] Result : 0x0(1:0)
+{ 18776471 }[ ABL ] [ShutDownbkSecApp] shutdown success status=0, BKSecAppId=0
+{ 18776837 }[ ABL ] [SPU] Don't find SPU BLOCK MAGIC 
+{ 18776928 }[ XBL ] Called SS_EFI_GuidedFvIsMounted
+{ 18781137 }[ XBL ] Called SS_EFI_LoadFileFromGuidedFv
+{ 18781137 }[ XBL ] FileName : custom_logo.jpg
+{ 18781137 }[ ABL ] LoadImageFromImagefv custom_logo.jpg is end 
+{ 18804256 }[ ABL ] GlibDrawJpegImage : HorizontalResolution : 1080, VerticalResolution : 2408
+{ 18804317 }[ ABL ] GlibDrawJpegImage : PosX : 72, PoxY : 144, ImgW : 936, ImgH : 438
+{ 18806391 }[ ABL ] 
+Shutting Down UEFI Boot Services: 18810 ms
+{ 18808191 }[ ABL ] LogFlush:SecDebugLog Flushing
+{ 18830395 }[ XBL ] Start EBS        [18834] 
+{ 18830486 }[ XBL ] default_debug_exit_display [5E94008] : 00000008 
+{ 18830517 }[ XBL ] default_debug_exit_display [5E9400C] : 00001210 
+{ 18830517 }[ XBL ] default_debug_exit_display [5E94110] : 00010000 
+{ 18830547 }[ XBL ] MDPLibProfile: splash enabled
+{ 18831706 }[ XBL ] BDS: LogFs sync skipped, Unsupported
+{ 18835702 }[ XBL ] Write: NumHalfSectors 0x2, ReliableWriteCount 0x2 
+{ 18840887 }[ XBL ] Write: NumHalfSectors 0x2, ReliableWriteCount 0x2 
+{ 18846011 }[ XBL ] Write: NumHalfSectors 0x2, ReliableWriteCount 0x2 
+{ 18851135 }[ XBL ] Write: NumHalfSectors 0x2, ReliableWriteCount 0x2 
+{ 18856259 }[ XBL ] Write: NumHalfSectors 0x2, ReliableWriteCount 0x2 
+{ 18861627 }[ XBL ] Write: NumHalfSectors 0x2, ReliableWriteCount 0x2 
+{ 18867849 }[ XBL ] ufs_configure_device_mode(POWERDOWN) succeeded.
+{ 18870411 }[ XBL ] App Log Flush : 0 ms
+{ 18870441 }[ XBL ] Exit EBS        [18874] UEFI End
+
+
+{240000} ** XBL(1760, warm reset, valid magic) **
+
+
+
+--- Post-Crash XBL/TZ Summary (last_kmsg.log L14140..14178) ---
+{417396} entry_fn=78903384
+
+{417406} summary_update_upload_cause: Start
+
+{417414} array of upload_str_infos[4]
+{417423} [get_pimem_esr_val_sdi]
+{417432} pimem_esr : [0x0]
+{417440} pimem_esr_sdi : [0x0]
+{417468} get_summary_data : sec_debug_summary: 0 
+{417497} UploadCause[TZBSP_ERR_FATAL_XPU_VIOLATION], Don't check hangcnt
+{417517} gen_dump_summary DONE
+
+{417527} entry_fn=7890f608
+
+{417538} collect_rr_data : restart_reason = 0xcdf3fded
+
+{417547} collect_rr_data : upload_cause = TZBSP_ERR_FATAL_XPU_VIOLATION
+
+{417570} StoreAPHealthInfo : AP_Health info is null
+
+{417580} collect_rr_data : exinfo 0x782ff000, 0x1000, 0x1000
+
+{417592} collect_rr_data : TZ OEM_RESET_REASON :: TZBSP_ERR_FATAL_XPU_VIOLATION
+
+{417601} [get_pimem_esr_val_sdi]
+{417610} [get_pimem_ear0_val_sdi]
+{417828} sec_log_copy: simple case
+
+{418128} entry_fn=7890fb5c
+
+{418155} smem_get_modem_addr: fail to get SMEM_ID_VENDOR2
+
+{418251} tzbsp_diag : find and store. If you see tz_log, Please do decryption
+
+{418588} RESET Header : #wr(142), #rd(140) #fac_w(0) 24808
+
+{465037} @ Continue boot by Debug level LOW
+{466198} boot_hw_reset - boot_sec_log_store done
+
+
+=== EXCERPT 3: COMPLETE RTC BOOT HISTORY (boot_cnt=1757..1770, last_kmsg.log L23032..23053) ===
+{389013} RR : WP
+{389449} 2026-12-06 03:03:06 RTC[9769415] boot_cnt[1757] Power ON by Reboot CMD 0x0
+{389462} 2026-12-06 03:03:25 RTC[9769434] boot_cnt[1758] Warm Reset by Watchdog Bite
+{389476} 2026-12-06 03:03:25 RTC[9769434] boot_cnt[1758] Hard Reset at XBL
+{389488} 2026-12-06 03:03:25 RTC[9769434] boot_cnt[1759] Power ON by Reboot CMD 0x1f
+{389500} 2026-12-06 03:04:12 RTC[9769481] boot_cnt[1760] Warm Reset by Watchdog Bite
+{389512} 2026-12-06 03:04:12 RTC[9769481] boot_cnt[1760] Hard Reset at XBL
+{389524} 2026-12-06 03:04:12 RTC[9769481] boot_cnt[1761] Power ON by Reboot CMD 0x1f
+{389536} 2026-12-06 03:04:49 RTC[9769518] boot_cnt[1762] Warm Reset by Watchdog Bite
+{389548} 2026-12-06 03:04:49 RTC[9769518] boot_cnt[1762] Hard Reset at XBL
+{389560} 2026-12-06 03:04:50 RTC[9769519] boot_cnt[1763] Power ON by HARD_RESET[O] CABLE KEYPAD 
+{389573} 2026-12-06 03:05:06 RTC[9769535] boot_cnt[1764] Warm Reset by Key Crash[Detect S2 PM Log]
+{389585} 2026-12-06 03:05:06 RTC[9769535] boot_cnt[1764] Hard Reset at XBL
+{389597} 2026-12-06 03:05:06 RTC[9769535] boot_cnt[1765] Power ON by Reboot CMD 0x13
+{389609} 2026-12-06 03:05:17 RTC[9769546] boot_cnt[1766] Warm Reset by Key Crash[Detect S2 PM Log]
+{389621} 2026-12-06 03:05:17 RTC[9769546] boot_cnt[1766] Hard Reset at XBL
+{389633} 2026-12-06 03:05:18 RTC[9769547] boot_cnt[1767] Power ON by HARD_RESET[O] CABLE KEYPAD 
+{389645} 2026-12-06 03:06:04 RTC[9769593] boot_cnt[1768] Warm Reset by Watchdog Bite
+{389658} 2026-12-06 03:06:04 RTC[9769593] boot_cnt[1768] Hard Reset at XBL
+{389670} 2026-12-06 03:06:05 RTC[9769594] boot_cnt[1769] Power ON by Reboot CMD 0x1f
+{389681} 2026-12-06 03:06:41 RTC[9769630] boot_cnt[1770] Warm Reset by Watchdog Bite
+{389861} ========================================
+
+=== EXCERPT 4: STOCK 4.19.157 RECOVERY BOOT (boot_cnt=1772, last_kmsg.log L26284..26404) ===
+{ 6631981 }[ ABL ] ==== GlibDrawBootImage Finish(6628) ====
+{ 6633963 }[ ABL ] Memory Base Address: 0x40000000
+{ 7092195 }[ ABL ] Decompressing kernel image total time: 456 ms
+{ 7093873 }[ ABL ] Override DTB: GetBlkIOHandles failed loading user_dtbo!
+{ 7094208 }[ ABL ] EDTBO check fail
+{ 7407809 }[ ABL ] Apply Overlay total time: 314 ms 
+{ 7407901 }[ ABL ] Final Dtb version = 0
+{ 7448527 }[ ABL ] [LoadIcccApp] call success status=0, IcccAppId=7
+{ 7448618 }[ ABL ] [ConvertWBReasonToChar]: 0xE03 -> 'F'
+{ 7448679 }[ ABL ] [ICCC] UsedIcccToIccc
+{ 7448710 }[ ABL ] IcccBlDataToIccc:
+{ 7450723 }[ ABL ] IcccRotDataToIccc
+{ 7452248 }[ ABL ] IcccSysToIccc
+{ 7453773 }[ ABL ] IcccKernToIccc
+{ 7455237 }[ ABL ] [ICCC]: 1:0:2C000:14A:94A:94A:1 
+{ 7455298 }[ ABL ] HdmLoadPolicy:
+{ 7517152 }[ ABL ] [LoadHdmApp] call success status=0, AppId=8
+{ 7521574 }[ XBL ] Read: NumHalfSectors 0x8, ReliableWriteCount 0x0 
+{ 7528864 }[ ABL ] [HdmAppSendCmd] call Fail AppId=8, cmd_id=4 status=37
+{ 7529870 }[ ABL ] UFS Vendor : SAMSUNG
+{ 7529931 }[ ABL ] FW rev     : 0002
+{ 7529962 }[ ABL ] Product    : KM5P9001DM-B424
+{ 7529992 }[ ABL ] UFS MD     : 0222
+{ 7532859 }[ XBL ] VB: RWDeviceState: read_req err ! status: 0 read status: -15 
+{ 7532890 }[ ABL ] VBRwDevice failed with: 00000050
+{ 7532951 }[ ABL ] Unable to read display cmdline: 00000050
+{ 7533164 }[ ABL ] sec_update_cmdline start
+ Orig : console=null androidboot.hardware=qcom androidboot.memcg=1 lpm_levels.sleep_disabled=1 video=vfb:640x400,bpp=32,memsize=3072000 msm_rtb.filter=0x237 service_locator.enable=1 androidboot.usbcontroller=4e{ 7535025 }[ ABL ] GetPcbResistance ADC value:1346
+{ 7535055 }[ ABL ] SUB PCB Voltage : 1346
+{ 7535055 }[ ABL ] SUB PCB ID : 5
+{ 7535116 }[ XBL ] ccic_check_active
+{ 7535116 }[ ABL ]  CheckActive: 1
+{ 7535177 }[ XBL ] [fuel_gauge_check_reset]
+{ 7535177 }[ ABL ]  FgGetFgReset: 0
+{ 7536733 }[ ABL ] Unknown DumpSink(0x0)
+{ 7537648 }[ ABL ] [serialno] change to barcode serialnum
+{ 7538258 }[ ABL ] [UCS] ucs flag is Unknown
+{ 7538288 }[ ABL ] [UCS] ucs flag : 00 00 00 00
+{ 7538319 }[ ABL ] [UCS] ucs_value  : 0
+{ 7538349 }[ ABL ] [WP] Value : 0x8000030F,0x0,0x0
+{ 7538441 }[ ABL ] !!!!!!! Dtbo_Version = 0 
+{ 7539600 }[ ABL ] GetHdmStatus:
+{ 7543748 }[ XBL ] Read: NumHalfSectors 0x8, ReliableWriteCount 0x0 
+{ 7549238 }[ ABL ] [HdmAppSendCmd] call Fail AppId=8, cmd_id=8 status=37
+{ 7549268 }[ ABL ] hdm_status len : 4
+{ 7549299 }[ ABL ] Memory Base Address: 0x40000000
+{ 7549360 }[ XBL ] [get_factory_mode]
+{ 7549390 }[ ABL ] ChgGetFactoryMode: 0
+{ 7549878 }[ ABL ] ReadNfcGpio: [1]
+{ 7549909 }[ ABL ] ReadNfcGpio: [1]
+{ 7549939 }[ ABL ] SEC CMDLINE : console=null androidboot.hardware=qcom androidboot.memcg=1 lpm_levels.sleep_disabled=1 video=vfb:640x400,bpp=32,memsize=3072000 msm_rtb.filter=0x237 service_locator.enable=1 androidboot.usbcontroller=4e00000.dwc3 swiotlb=2{ 7550061 }[ ABL ] Cmdline: console=null androidboot.hardware=qcom androidboot.memcg=1 lpm_levels.sleep_disabled=1 video=vfb:640x400,bpp=32,memsize=3072000 msm_rtb.filter=0x237 service_locator.enable=1 androidboot.usbcontroller=4e00000.dwc3 swiotlb=2048 l{ 7550153 }[ ABL ] 
+{ 7550336 }[ ABL ] RAM Partitions
+{ 7550366 }[ ABL ] Add Base: 0x0000000040000000 Available Length: 0x000000003DD00000 
+{ 7551007 }[ ABL ] Add Base: 0x00000000C0000000 Available Length: 0x0000000080000000 
+{ 7551586 }[ ABL ] Add Base: 0x0000000080000000 Available Length: 0x0000000040000000 
+{ 7574827 }[ ABL ] ERROR: Could not get splash memory region node
+{ 7620242 }[ ABL ] Update Device Tree total time: 71 ms 
+{ 7643513 }[ ABL ] [ConvertWBReasonToChar]: 0xE03 -> 'F'
+{ 7643544 }[ ABL ] [ICCC] UsedIcccToIccc
+{ 7643605 }[ ABL ] IcccBlDataToIccc:
+{ 7645892 }[ ABL ] IcccRotDataToIccc
+{ 7647417 }[ ABL ] IcccSysToIccc
+{ 7648912 }[ ABL ] IcccKernToIccc
+{ 7650376 }[ ABL ] [ICCC]: 1:0:2C000:14A:94A:94A:1 
+{ 7650406 }[ ABL ] HDM apply policy : 0 0
+{ 7650437 }[ ABL ] image1_time: 2615
+{ 7650467 }[ ABL ] ==== GlibDrawBootImage Start(7647) ==== 
+{ 7651291 }[ ABL ] GlibDrawBootImage : IMAGE_BLACK|IMAGE_NETWORK_DEFAULT 
+{ 7654341 }[ ABL ] GlibDrawJpegImage : HorizontalResolution : 1080, VerticalResolution : 2408
+{ 7654402 }[ ABL ] GlibDrawJpegImage : PosX : 264, PoxY : 1000, ImgW : 552, ImgH : 88
+{ 7657330 }[ ABL ] GlibDrawJpegImage : HorizontalResolution : 1080, VerticalResolution : 2408
+{ 7657360 }[ ABL ] GlibDrawJpegImage : PosX : 264, PoxY : 1120, ImgW : 400, ImgH : 112
+{ 7658428 }[ ABL ] GlibDrawJpegImage : HorizontalResolution : 1080, VerticalResolution : 2408
+{ 7658458 }[ ABL ] GlibDrawJpegImage : PosX : 536, PoxY : 1264, ImgW : 280, ImgH : 33
+{ 7658672 }[ ABL ] GlibDrawJpegImage : HorizontalResolution : 1080, VerticalResolution : 2408
+{ 7658702 }[ ABL ] GlibDrawJpegImage : PosX : 706, PoxY : 1298, ImgW : 8, ImgH : 3
+{ 7659221 }[ ABL ] GlibDrawJpegImage : HorizontalResolution : 1080, VerticalResolution : 2408
+{ 7659251 }[ ABL ] GlibDrawJpegImage : PosX : 384, PoxY : 2144, ImgW : 160, ImgH : 31
+{ 7660624 }[ ABL ] GlibDrawJpegImage : HorizontalResolution : 1080, VerticalResolution : 2408
+{ 7660654 }[ ABL ] GlibDrawJpegImage : PosX : 384, PoxY : 2176, ImgW : 312, ImgH : 56
+{ 7660746 }[ ABL ] ==== GlibDrawBootImage Finish(7657) ====
+{ 7660776 }[ ABL ] [WP] Value : 0x8000030F,0x0,0x0
+{ 7660837 }[ ABL ] [USWWP]a partition in LUN4 
+{ 7660898 }[ ABL ] [USWWP]x partition in LUN1 
+{ 7660898 }[ ABL ] [USWWP]x partition in LUN2 
+{ 7660990 }[ ABL ] [USWWP]f partition in LUN5 
+{ 7673220 }[ ABL ] [USWWP] Success, #1 is locked(Success) 1
+{ 7673556 }[ ABL ] [USWWP] Success, #2 is locked(Success) 1
+{ 7673891 }[ ABL ] [USWWP] Success, #4 is locked(Success) 1
+{ 7677795 }[ ABL ] [USWWP] Success, #5 is locked(Success) 1
+{ 7717567 }[ XBL ] Read: NumHalfSectors 0x1, ReliableWriteCount 0x1 
+{ 7721929 }[ ABL ] [USEWP] Value : 0x0(1:0)
+{ 7721990 }[ ABL ] [USEWP] Already clear SecureWP
+{ 7722569 }[ XBL ] Read: NumHalfSectors 0x1, ReliableWriteCount 0x1 
+{ 7726717 }[ ABL ] [USEWP] Result : 0x0(1:0)
+{ 7729127 }[ ABL ] [ShutDownbkSecApp] shutdown success status=0, BKSecAppId=0
+{ 7729493 }[ ABL ] [SPU] Don't find SPU BLOCK MAGIC 
+{ 7729584 }[ XBL ] Called SS_EFI_GuidedFvIsMounted
+{ 7733854 }[ XBL ] Called SS_EFI_LoadFileFromGuidedFv
+{ 7733854 }[ XBL ] FileName : custom_logo.jpg
+{ 7733885 }[ ABL ] LoadImageFromImagefv custom_logo.jpg is end 
+{ 7757004 }[ ABL ] GlibDrawJpegImage : HorizontalResolution : 1080, VerticalResolution : 2408
+{ 7757095 }[ ABL ] GlibDrawJpegImage : PosX : 72, PoxY : 144, ImgW : 936, ImgH : 438
+{ 7759139 }[ ABL ] 
+Shutting Down UEFI Boot Services: 7756 ms
+{ 7760969 }[ ABL ] LogFlush:SecDebugLog Flushing
+{ 7777103 }[ XBL ] Start EBS        [ 7774] 
+{ 7777225 }[ XBL ] default_debug_exit_display [5E94008] : 00000008 
+{ 7777225 }[ XBL ] default_debug_exit_display [5E9400C] : 00001210 
+{ 7777256 }[ XBL ] default_debug_exit_display [5E94110] : 00010000 
+{ 7777256 }[ XBL ] MDPLibProfile: splash enabled
+{ 7778445 }[ XBL ] BDS: LogFs sync skipped, Unsupported
+{ 7782166 }[ XBL ] Write: NumHalfSectors 0x2, ReliableWriteCount 0x2 
+{ 7787351 }[ XBL ] Write: NumHalfSectors 0x2, ReliableWriteCount 0x2 
+{ 7792567 }[ XBL ] Write: NumHalfSectors 0x2, ReliableWriteCount 0x2 
+{ 7797660 }[ XBL ] Write: NumHalfSectors 0x2, ReliableWriteCount 0x2 
+{ 7802845 }[ XBL ] Write: NumHalfSectors 0x2, ReliableWriteCount 0x2 
+{ 7808000 }[ XBL ] Write: NumHalfSectors 0x2, ReliableWriteCount 0x2 
+{ 7814222 }[ XBL ] ufs_configure_device_mode(POWERDOWN) succeeded.
+{ 7817028 }[ XBL ] App Log Flush : 0 ms
+{ 7817058 }[ XBL ] Exit EBS        [ 7814] UEFI End

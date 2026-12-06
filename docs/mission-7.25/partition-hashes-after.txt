@@ -1,0 +1,2 @@
+fdf5835166de0260fe6d7b4ee54fdb82544dda6202a6de43b9444ba52f88274f  /dev/block/by-name/boot
+9d490f7e2d69d87ed84a59f6d53437a8bc685bfde4f6a822d057af6bfcf98a8b  /dev/block/by-name/dtbo

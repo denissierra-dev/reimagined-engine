@@ -1,0 +1,5 @@
+[    0.214411] console [pstore-1] enabled
+[    0.214558] pstore: Registered ramoops as persistent store backend
+[    0.214595] ramoops: attached 0x100000@0x78c00000, ecc: 0/0
+[    1.956734] pstore: Using compression: deflate
+[    9.278023] logd: Ignored bug_map definition in /system/etc/selinux/bug_map: 'init pstorefs dir b/77873135', (scontext, tcontext, tclass) denial combination is already tagged with bug metadata 'b/77873135'

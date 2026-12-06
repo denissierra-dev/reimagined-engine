@@ -1,0 +1,440 @@
+@ Ramdump Auto Summary
+@ General Info (RWC=147)
+PRODUCT NAME = A23_LTN_OPEN
+SOC_HW_REVISION = v1.0
+SYSTEM_REV = 0x9
+QB link = https://android.qb.sec.samsung.net/build/106341860
+
+@ Upload Cause = 0xff76858c / TZBSP_ERR_FATAL_XPU_VIOLATION
+   
+POWER ON REASON = 0x8000024000020041
+ Off Reason        : POFF_SEQ 
+ POff Reason       : PS_HOLD 
+ On Reason         : WARM_SEQ 
+ Warm Reset Reason : PS_HOLD 
+ POn reason        : HARD_RESET[X] CABLE 
+ GCC_RESET_STATUS [1st pass(SDI:0x0c125764)] ::0x00000003 = SECURE_WATCHDOG | PMIC_RESIN | 
+@ DDR STATUS
+Vendor:Samsung / Revision ID:8 / DSF:15.0.15
+
+@ DDR Freq
+
+
+@ TZ Reset Info
+OEM_RESET_REASON: [TZBSP_ERR_FATAL_XPU_VIOLATION]
+PIMEM_STATUS_TZ : 0x00000000(ESR) / 0x00000000(EAR0) / 0x00000000(ctl) / 0x00000000(adv_ctl)
+PIMEM_STATUS_SDI : 0x00000000(ESR) / 0x00000000(EAR0) / 0x00000000(ctl) / 0x00000000(adv_ctl)
+
+@ TZ Boot / Error Info
+         Warmboot        /     Reason    /         ESR        / FAR
+CPU0: [Running]          / 0x0, 0x0 / 0x0, 0x0 / 0x0, 0x0
+CPU1: [Running]          / 0x0, 0x0 / 0x0, 0x0 / 0x0, 0x0
+CPU2: [Running]          / 0x0, 0x0 / 0x0, 0x0 / 0x0, 0x0
+CPU3: [Running]          / 0x0, 0x0 / 0x0, 0x0 / 0x0, 0x0
+CPU4: [Running]          / 0x0, 0x0 / 0x0, 0x0 / 0x0, 0x0
+CPU5: [Running]          / 0x0, 0x0 / 0x0, 0x0 / 0x0, 0x0
+CPU6: [Running]          / 0x0, 0x0 / 0x0, 0x0 / 0x0, 0x0
+CPU7: [Running]          / 0x0, 0x0 / 0x0, 0x0 / 0x0, 0x0
+
+@ AP DCC Status
+L3: [Freq: N/A] / [DVCS: N/A]
+Silver: [Freq: N/A] / [DVCS: N/A]
+Gold: [Freq: N/A] / [DVCS: N/A]
+GoldPrime: [Freq: N/A] / [DVCS: N/A]
+
+CPU0: [N/A] / [Stuck: 223696 msecs]
+CPU1: [N/A] / [Stuck: 223696 msecs]
+CPU2: [N/A] / [Stuck: 223696 msecs]
+CPU3: [N/A] / [Stuck: 223696 msecs]
+CPU4: [N/A] / [Stuck: 223696 msecs]
+CPU5: [N/A] / [Stuck: 223696 msecs]
+CPU6: [N/A] / [Stuck: 223696 msecs]
+CPU7: [N/A] / [Stuck: 223696 msecs]
+
+
+
+@ Ramdump Auto Summary
+@ General Info (RWC=146)
+PRODUCT NAME = A23_LTN_OPEN
+SOC_HW_REVISION = v1.0
+SYSTEM_REV = 0x9
+QB link = https://android.qb.sec.samsung.net/build/106341860
+
+@ Upload Cause = 0xff7686cf / TZBSP_ERR_FATAL_XPU_VIOLATION
+   
+POWER ON REASON = 0x80000240000200c1
+ Off Reason        : POFF_SEQ 
+ POff Reason       : PS_HOLD 
+ On Reason         : WARM_SEQ 
+ Warm Reset Reason : PS_HOLD 
+ POn reason        : HARD_RESET[X] CABLE KEYPAD 
+ GCC_RESET_STATUS [1st pass(SDI:0x0c125764)] ::0x00000003 = SECURE_WATCHDOG | PMIC_R
+@ DDR STATUS
+Vendor:Samsung / Revision ID:8 / DSF:15.0.15
+
+@ DDR Freq
+
+
+@ TZ Reset Info
+OEM_RESET_REASON: [TZBSP_ERR_FATAL_XPU_VIOLATION]
+PIMEM_STATUS_TZ : 0x00000000(ESR) / 0x00000000(EAR0) / 0x00000000(ctl) / 0x00000000(adv_ctl)
+PIMEM_STATUS_SDI : 0x00000000(ESR) / 0x00000000(EAR0) / 0x00000000(ctl) / 0x00000000(adv_ctl)
+
+@ TZ Boot / Error Info
+         Warmboot        /     Reason    /         ESR        / FAR
+CPU0: [Running]          / 0x0, 0x0 / 0x0, 0x0 / 0x0, 0x0
+CPU1: [Running]          / 0x0, 0x0 / 0x0, 0x0 / 0x0, 0x0
+CPU2: [Running]          / 0x0, 0x0 / 0x0, 0x0 / 0x0, 0x0
+CPU3: [Running]          / 0x0, 0x0 / 0x0, 0x0 / 0x0, 0x0
+CPU4: [Running]          / 0x0, 0x0 / 0x0, 0x0 / 0x0, 0x0
+CPU5: [Running]          / 0x0, 0x0 / 0x0, 0x0 / 0x0, 0x0
+CPU6: [Running]          / 0x0, 0x0 / 0x0, 0x0 / 0x0, 0x0
+CPU7: [Running]          / 0x0, 0x0 / 0x0, 0x0 / 0x0, 0x0
+
+@ AP DCC Status
+L3: [Freq: N/A] / [DVCS: N/A]
+Silver: [Freq: N/A] / [DVCS: N/A]
+Gold: [Freq: N/A] / [DVCS: N/A]
+GoldPrime: [Freq: N/A] / [DVCS: N/A]
+
+CPU0: [N/A] / [Stuck: 223696 msecs]
+CPU1: [N/A] / [Stuck: 223696 msecs]
+CPU2: [N/A] / [Stuck: 223696 msecs]
+CPU3: [N/A] / [Stuck: 223696 msecs]
+CPU4: [N/A] / [Stuck: 223696 msecs]
+CPU5: [N/A] / [Stuck: 223696 msecs]
+CPU6: [N/A] / [Stuck: 223696 msecs]
+CPU7: [N/A] / [Stuck: 223696 msecs]
+
+
+
+@ Ramdump Auto Summary
+@ General Info (RWC=145)
+PRODUCT NAME = A23_LTN_OPEN
+SOC_HW_REVISION = v1.0
+SYSTEM_REV = 0x9
+QB link = https://android.qb.sec.samsung.net/build/106341860
+
+@ Upload Cause = 0xbf66879c / User press reset keys for 7 sec
+ 
+POWER ON REASON = 0x8000024000020041
+ Off Reason        : POFF_SEQ 
+ POff Reason       : PS_HOLD 
+ On Reason         : WARM_SEQ 
+ Warm Reset Reason : PS_HOLD 
+ POn reason        : HARD_RESET[X] CABLE 
+ GCC_RESET_STATUS [1st pass(SDI:0x0c125764)] ::0x00000042 = PMIC_RESIN | PMIC_ABNORMAL_RESI
+@ DDR STATUS
+Vendor:Samsung / Revision ID:8 / DSF:15.0.15
+
+@ DDR Freq
+
+
+@ TZ Reset Info
+OEM_RESET_REASON: check rpm or kernel (magic_val:0x5200d01c)
+PIMEM_STATUS_TZ : 0xdeaddead(ESR) / 0xeeaddead(EAR0) / 0xdeaddead(ctl) / 0xdeaddead(adv_ctl)
+PIMEM_STATUS_SDI : 0x00000000(ESR) / 0x00000000(EAR0) / 0x00000000(ctl) / 0x00000000(adv_ctl)
+
+@ TZ Boot / Error Info
+         Warmboot        /     Reason    /         ESR        / FAR
+CPU0: [Running]          / 0x0, 0x0 / 0x0, 0x0 / 0x0, 0x0
+CPU1: [Power Collapsed]  / 0x0, 0x0 / 0x0, 0x0 / 0x0, 0x0
+CPU2: [Power Collapsed]  / 0x0, 0x0 / 0x0, 0x0 / 0x0, 0x0
+CPU3: [Power Collapsed]  / 0x0, 0x0 / 0x0, 0x0 / 0x0, 0x0
+CPU4: [Power Collapsed]  / 0x0, 0x0 / 0x0, 0x0 / 0x0, 0x0
+CPU5: [Power Collapsed]  / 0x0, 0x0 / 0x0, 0x0 / 0x0, 0x0
+CPU6: [Power Collapsed]  / 0x0, 0x0 / 0x0, 0x0 / 0x0, 0x0
+CPU7: [Power Collapsed]  / 0x0, 0x0 / 0x0, 0x0 / 0x0, 0x0
+
+@ AP DCC Status
+L3: [Freq: N/A] / [DVCS: N/A]
+Silver: [Freq: N/A] / [DVCS: N/A]
+Gold: [Freq: N/A] / [DVCS: N/A]
+GoldPrime: [Freq: N/A] / [DVCS: N/A]
+
+CPU0: [N/A] / [Stuck: 223696 msecs]
+CPU1: [N/A] / [Stuck: 223696 msecs]
+CPU2: [N/A] / [Stuck: 223696 msecs]
+CPU3: [N/A] / [Stuck: 223696 msecs]
+CPU4: [N/A] / [Stuck: 223696 msecs]
+CPU5: [N/A] / [Stuck: 223696 msecs]
+CPU6: [N/A] / [Stuck: 223696 msecs]
+CPU7: [N/A] / [Stuck: 223696 msecs]
+
+
+
+@ Ramdump Auto Summary
+@ General Info (RWC=144)
+PRODUCT NAME = A23_LTN_OPEN
+SOC_HW_REVISION = v1.0
+SYSTEM_REV = 0x9
+QB link = https://android.qb.sec.samsung.net/build/106341860
+
+@ Upload Cause = 0xff7687cc / User press reset keys for 7 sec
+ 
+POWER ON REASON = 0x80000240000200c1
+ Off Reason        : POFF_SEQ 
+ POff Reason       : PS_HOLD 
+ On Reason         : WARM_SEQ 
+ Warm Reset Reason : PS_HOLD 
+ POn reason        : HARD_RESET[X] CABLE KEYPAD 
+ GCC_RESET_STATUS [1st pass(SDI:0x0c125764)] ::0x00000042 = PMIC_RESIN | PMIC_ABNORM
+@ DDR STATUS
+Vendor:Samsung / Revision ID:8 / DSF:15.0.15
+
+@ DDR Freq
+
+
+@ TZ Reset Info
+OEM_RESET_REASON: check rpm or kernel (magic_val:0x5200801c)
+PIMEM_STATUS_TZ : 0xdeaddead(ESR) / 0xeeaddead(EAR0) / 0xdeaddead(ctl) / 0xdeaddead(adv_ctl)
+PIMEM_STATUS_SDI : 0x00000000(ESR) / 0x00000000(EAR0) / 0x00000000(ctl) / 0x00000000(adv_ctl)
+
+@ TZ Boot / Error Info
+         Warmboot        /     Reason    /         ESR        / FAR
+CPU0: [Running]          / 0x0, 0x0 / 0x0, 0x0 / 0x0, 0x0
+CPU1: [Power Collapsed]  / 0x0, 0x0 / 0x0, 0x0 / 0x0, 0x0
+CPU2: [Power Collapsed]  / 0x0, 0x0 / 0x0, 0x0 / 0x0, 0x0
+CPU3: [Power Collapsed]  / 0x0, 0x0 / 0x0, 0x0 / 0x0, 0x0
+CPU4: [Power Collapsed]  / 0x0, 0x0 / 0x0, 0x0 / 0x0, 0x0
+CPU5: [Power Collapsed]  / 0x0, 0x0 / 0x0, 0x0 / 0x0, 0x0
+CPU6: [Power Collapsed]  / 0x0, 0x0 / 0x0, 0x0 / 0x0, 0x0
+CPU7: [Power Collapsed]  / 0x0, 0x0 / 0x0, 0x0 / 0x0, 0x0
+
+@ AP DCC Status
+L3: [Freq: N/A] / [DVCS: N/A]
+Silver: [Freq: N/A] / [DVCS: N/A]
+Gold: [Freq: N/A] / [DVCS: N/A]
+GoldPrime: [Freq: N/A] / [DVCS: N/A]
+
+CPU0: [N/A] / [Stuck: 223696 msecs]
+CPU1: [N/A] / [Stuck: 223696 msecs]
+CPU2: [N/A] / [Stuck: 223696 msecs]
+CPU3: [N/A] / [Stuck: 223696 msecs]
+CPU4: [N/A] / [Stuck: 223696 msecs]
+CPU5: [N/A] / [Stuck: 223696 msecs]
+CPU6: [N/A] / [Stuck: 223696 msecs]
+CPU7: [N/A] / [Stuck: 223696 msecs]
+
+
+
+@ Ramdump Auto Summary
+@ General Info (RWC=143)
+PRODUCT NAME = A23_LTN_OPEN
+SOC_HW_REVISION = v1.0
+SYSTEM_REV = 0x9
+QB link = https://android.qb.sec.samsung.net/build/106341860
+
+@ Upload Cause = 0xff76e6dc / TZBSP_ERR_FATAL_NOC_ERROR
+       
+POWER ON REASON = 0x8000024000020041
+ Off Reason        : POFF_SEQ 
+ POff Reason       : PS_HOLD 
+ On Reason         : WARM_SEQ 
+ Warm Reset Reason : PS_HOLD 
+ POn reason        : HARD_RESET[X] CABLE 
+ GCC_RESET_STATUS [1st pass(SDI:0x0c125764)] ::0x00000003 = SECURE_WATCHDOG | PMIC_RESIN | 
+@ DDR STATUS
+Vendor:Samsung / Revision ID:8 / DSF:15.0.15
+
+@ DDR Freq
+
+
+@ TZ Reset Info
+OEM_RESET_REASON: [TZBSP_ERR_FATAL_NOC_ERROR]
+PIMEM_STATUS_TZ : 0x00000000(ESR) / 0x00000000(EAR0) / 0x00000000(ctl) / 0x00000000(adv_ctl)
+PIMEM_STATUS_SDI : 0x00000000(ESR) / 0x00000000(EAR0) / 0x00000000(ctl) / 0x00000000(adv_ctl)
+
+@ TZ Boot / Error Info
+         Warmboot        /     Reason    /         ESR        / FAR
+CPU0: [Running]          / 0x0, 0x0 / 0x0, 0x0 / 0x0, 0x0
+CPU1: [Running]          / 0x0, 0x0 / 0x0, 0x0 / 0x0, 0x0
+CPU2: [Running]          / 0x0, 0x0 / 0x0, 0x0 / 0x0, 0x0
+CPU3: [Running]          / 0x0, 0x0 / 0x0, 0x0 / 0x0, 0x0
+CPU4: [Running]          / 0x0, 0x0 / 0x0, 0x0 / 0x0, 0x0
+CPU5: [Running]          / 0x0, 0x0 / 0x0, 0x0 / 0x0, 0x0
+CPU6: [Running]          / 0x0, 0x0 / 0x0, 0x0 / 0x0, 0x0
+CPU7: [Running]          / 0x0, 0x0 / 0x0, 0x0 / 0x0, 0x0
+
+@ AP DCC Status
+L3: [Freq: N/A] / [DVCS: N/A]
+Silver: [Freq: N/A] / [DVCS: N/A]
+Gold: [Freq: N/A] / [DVCS: N/A]
+GoldPrime: [Freq: N/A] / [DVCS: N/A]
+
+CPU0: [N/A] / [Stuck: 223696 msecs]
+CPU1: [N/A] / [Stuck: 223696 msecs]
+CPU2: [N/A] / [Stuck: 223696 msecs]
+CPU3: [N/A] / [Stuck: 223696 msecs]
+CPU4: [N/A] / [Stuck: 223696 msecs]
+CPU5: [N/A] / [Stuck: 223696 msecs]
+CPU6: [N/A] / [Stuck: 223696 msecs]
+CPU7: [N/A] / [Stuck: 223696 msecs]
+
+
+
+@ Ramdump Auto Summary
+@ General Info (RWC=142)
+PRODUCT NAME = A23_LTN_OPEN
+SOC_HW_REVISION = v1.0
+SYSTEM_REV = 0x9
+QB link = https://android.qb.sec.samsung.net/build/106341860
+
+@ Upload Cause = 0xff7e86dd / TZBSP_ERR_FATAL_XPU_VIOLATION
+   
+POWER ON REASON = 0x8000024000020041
+ Off Reason        : POFF_SEQ 
+ POff Reason       : PS_HOLD 
+ On Reason         : WARM_SEQ 
+ Warm Reset Reason : PS_HOLD 
+ POn reason        : HARD_RESET[X] CABLE 
+ GCC_RESET_STATUS [1st pass(SDI:0x0c125764)] ::0x00000003 = SECURE_WATCHDOG | PMIC_RESIN | 
+@ DDR STATUS
+Vendor:Samsung / Revision ID:8 / DSF:15.0.15
+
+@ DDR Freq
+
+
+@ TZ Reset Info
+OEM_RESET_REASON: [TZBSP_ERR_FATAL_XPU_VIOLATION]
+PIMEM_STATUS_TZ : 0x00000000(ESR) / 0x00000000(EAR0) / 0x00000000(ctl) / 0x00000000(adv_ctl)
+PIMEM_STATUS_SDI : 0x00000000(ESR) / 0x00000000(EAR0) / 0x00000000(ctl) / 0x00000000(adv_ctl)
+
+@ TZ Boot / Error Info
+         Warmboot        /     Reason    /         ESR        / FAR
+CPU0: [Running]          / 0x0, 0x0 / 0x0, 0x0 / 0x0, 0x0
+CPU1: [Running]          / 0x0, 0x0 / 0x0, 0x0 / 0x0, 0x0
+CPU2: [Running]          / 0x0, 0x0 / 0x0, 0x0 / 0x0, 0x0
+CPU3: [Running]          / 0x0, 0x0 / 0x0, 0x0 / 0x0, 0x0
+CPU4: [Running]          / 0x0, 0x0 / 0x0, 0x0 / 0x0, 0x0
+CPU5: [Running]          / 0x0, 0x0 / 0x0, 0x0 / 0x0, 0x0
+CPU6: [Running]          / 0x0, 0x0 / 0x0, 0x0 / 0x0, 0x0
+CPU7: [Running]          / 0x0, 0x0 / 0x0, 0x0 / 0x0, 0x0
+
+@ AP DCC Status
+L3: [Freq: N/A] / [DVCS: N/A]
+Silver: [Freq: N/A] / [DVCS: N/A]
+Gold: [Freq: N/A] / [DVCS: N/A]
+GoldPrime: [Freq: N/A] / [DVCS: N/A]
+
+CPU0: [N/A] / [Stuck: 223696 msecs]
+CPU1: [N/A] / [Stuck: 223696 msecs]
+CPU2: [N/A] / [Stuck: 223696 msecs]
+CPU3: [N/A] / [Stuck: 223696 msecs]
+CPU4: [N/A] / [Stuck: 223696 msecs]
+CPU5: [N/A] / [Stuck: 223696 msecs]
+CPU6: [N/A] / [Stuck: 223696 msecs]
+CPU7: [N/A] / [Stuck: 223696 msecs]
+
+
+
+@ Ramdump Auto Summary
+@ General Info (RWC=141)
+PRODUCT NAME = A23_LTN_OPEN
+SOC_HW_REVISION = v1.0
+SYSTEM_REV = 0x9
+QB link = https://android.qb.sec.samsung.net/build/106341860
+
+@ Upload Cause = 0xff5e87fc / TZBSP_ERR_FATAL_NOC_ERROR
+       
+POWER ON REASON = 0x8000024000020041
+ Off Reason        : POFF_SEQ 
+ POff Reason       : PS_HOLD 
+ On Reason         : WARM_SEQ 
+ Warm Reset Reason : PS_HOLD 
+ POn reason        : HARD_RESET[X] CABLE 
+ GCC_RESET_STATUS [1st pass(SDI:0x0c125764)] ::0x00000003 = SECURE_WATCHDOG | PMIC_RESIN | 
+@ DDR STATUS
+Vendor:Samsung / Revision ID:8 / DSF:15.0.15
+
+@ DDR Freq
+
+
+@ TZ Reset Info
+OEM_RESET_REASON: [TZBSP_ERR_FATAL_NOC_ERROR]
+PIMEM_STATUS_TZ : 0x00000000(ESR) / 0x00000000(EAR0) / 0x00000000(ctl) / 0x00000000(adv_ctl)
+PIMEM_STATUS_SDI : 0x00000000(ESR) / 0x00000000(EAR0) / 0x00000000(ctl) / 0x00000000(adv_ctl)
+
+@ TZ Boot / Error Info
+         Warmboot        /     Reason    /         ESR        / FAR
+CPU0: [Running]          / 0x0, 0x0 / 0x0, 0x0 / 0x0, 0x0
+CPU1: [Running]          / 0x0, 0x0 / 0x0, 0x0 / 0x0, 0x0
+CPU2: [Running]          / 0x0, 0x0 / 0x0, 0x0 / 0x0, 0x0
+CPU3: [Running]          / 0x0, 0x0 / 0x0, 0x0 / 0x0, 0x0
+CPU4: [Running]          / 0x0, 0x0 / 0x0, 0x0 / 0x0, 0x0
+CPU5: [Running]          / 0x0, 0x0 / 0x0, 0x0 / 0x0, 0x0
+CPU6: [Running]          / 0x0, 0x0 / 0x0, 0x0 / 0x0, 0x0
+CPU7: [Running]          / 0x0, 0x0 / 0x0, 0x0 / 0x0, 0x0
+
+@ AP DCC Status
+L3: [Freq: N/A] / [DVCS: N/A]
+Silver: [Freq: N/A] / [DVCS: N/A]
+Gold: [Freq: N/A] / [DVCS: N/A]
+GoldPrime: [Freq: N/A] / [DVCS: N/A]
+
+CPU0: [N/A] / [Stuck: 223696 msecs]
+CPU1: [N/A] / [Stuck: 223696 msecs]
+CPU2: [N/A] / [Stuck: 223696 msecs]
+CPU3: [N/A] / [Stuck: 223696 msecs]
+CPU4: [N/A] / [Stuck: 223696 msecs]
+CPU5: [N/A] / [Stuck: 223696 msecs]
+CPU6: [N/A] / [Stuck: 223696 msecs]
+CPU7: [N/A] / [Stuck: 223696 msecs]
+
+
+
+@ Ramdump Auto Summary
+@ General Info (RWC=140)
+PRODUCT NAME = A23_LTN_OPEN
+SOC_HW_REVISION = v1.0
+SYSTEM_REV = 0x9
+QB link = https://android.qb.sec.samsung.net/build/106341860
+
+@ Upload Cause = 0xc8000000 / KERNEL PANIC ( panic_msg = Fatal exception PC = s2mu106_update_reg+0x2c/0x120 )
+
+POWER ON REASON = 0x8000024000020041
+ Off Reason        : POFF_SEQ 
+ POff Reason       : PS_HOLD 
+ On Reason         : WARM_SEQ 
+ Warm Reset Reason : PS_HOLD 
+ POn reason        : HARD_RESET[X] CABLE 
+ GCC_RESET_STATUS [1st pass(SDI:0x0c125764)] ::0x00000003 = SECURE_WATCHDOG | PMIC_RESIN | 
+@ DDR STATUS
+Vendor:Samsung / Revision ID:8 / DSF:15.0.15
+
+@ DDR Freq
+20.104005: 1017600 MHz
+20.171748:  200000 MHz
+
+
+@ TZ Reset Info
+OEM_RESET_REASON: [TZBSP_ERR_FATAL_NON_SECURE_WDT]
+PIMEM_STATUS_TZ : 0x00000000(ESR) / 0x00000000(EAR0) / 0x00000000(ctl) / 0x00000000(adv_ctl)
+PIMEM_STATUS_SDI : 0x00000000(ESR) / 0x00000000(EAR0) / 0x00000000(ctl) / 0x00000000(adv_ctl)
+
+@ TZ Boot / Error Info
+         Warmboot        /     Reason    /         ESR        / FAR
+CPU0: [Running]          / 0x0, 0x0 / 0x0, 0x0 / 0x0, 0x0
+CPU1: [Running]          / 0x0, 0x0 / 0x0, 0x0 / 0x0, 0x0
+CPU2: [Running]          / 0x0, 0x0 / 0x0, 0x0 / 0x0, 0x0
+CPU3: [Running]          / 0x0, 0x0 / 0x0, 0x0 / 0x0, 0x0
+CPU4: [Running]          / 0x0, 0x0 / 0x0, 0x0 / 0x0, 0x0
+CPU5: [Running]          / 0x0, 0x0 / 0x0, 0x0 / 0x0, 0x0
+CPU6: [Running]          / 0x0, 0x0 / 0x0, 0x0 / 0x0, 0x0
+CPU7: [Running]          / 0x0, 0x0 / 0x0, 0x0 / 0x0, 0x0
+
+@ AP DCC Status
+L3: [Freq: N/A] / [DVCS: N/A]
+Silver: [Freq: N/A] / [DVCS: N/A]
+Gold: [Freq: N/A] / [DVCS: N/A]
+GoldPrime: [Freq: N/A] / [DVCS: N/A]
+
+CPU0: [C1] / [Stuck: 0 msecs]
+CPU1: [C1] / [Stuck: 0 msecs]
+CPU2: [C1] / [Stuck: 0 msecs]
+CPU3: [C1] / [Stuck: 0 msecs]
+CPU4: [C1] / [Stuck: 0 msecs]
+CPU5: [C1] / [Stuck: 0 msecs]
+CPU6: [C1] / [Stuck: 0 msecs]
+CPU7: [C1] / [Stuck: 0 msecs]
+
