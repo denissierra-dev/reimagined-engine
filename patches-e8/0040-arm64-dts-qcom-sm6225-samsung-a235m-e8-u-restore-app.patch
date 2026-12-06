@@ -1,0 +1,35 @@
+From b7b02c68a480a0208b16de3b5a5f978556a09d71 Mon Sep 17 00:00:00 2001
+From: Codex Integration <codex-integration@localhost>
+Date: Sun, 6 Dec 2026 16:42:57 -0600
+Subject: [PATCH] arm64: dts: qcom: sm6225-samsung-a235m-e8-u: restore
+ apps_smmu SID 0x100 for UFS
+
+In Linux 6.6.163 with CONFIG_ARM_SMMU_DISABLE_BYPASS_BY_DEFAULT=y,
+arm-smmu (c600000.iommu) rejects DMA from unidentified streams. Deleting
+the inherited iommus = <&apps_smmu 0x100 0> property from &ufs_mem_hc
+allowed MMIO/UIC bring-up (4807000.phy, HCE, DME_LINKSTARTUP, scsi host0)
+to succeed while blocking the first UTRL DMA descriptor fetch (NOP OUT
+UPIU), causing 10/10 timeouts (-EAGAIN = -11) in ufshcd_verify_dev_init().
+
+Remove /delete-property/ iommus; so 4804000.ufs inherits the verified
+SM6115/SM6225 apps_smmu stream ID 0x100 (matching working mainline SM6225
+UFS and keeping SMMU strictly enabled).
+---
+ arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-e8-u.dts | 1 -
+ 1 file changed, 1 deletion(-)
+
+diff --git a/arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-e8-u.dts b/arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-e8-u.dts
+index 08e9b6c5d..064289164 100644
+--- a/arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-e8-u.dts
++++ b/arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-e8-u.dts
+@@ -60,7 +60,6 @@ &ufs_mem_phy {
+ };
+ 
+ &ufs_mem_hc {
+-	/delete-property/ iommus;
+ 	interconnects = <&system_noc SM6225_ICC_MASTER_UFS_MEM RPM_ALWAYS_TAG
+ 			 &bimc SLAVE_EBI_CH0 RPM_ALWAYS_TAG>,
+ 			<&bimc MASTER_AMPSS_M0 RPM_ALWAYS_TAG
+-- 
+2.56.1
+
