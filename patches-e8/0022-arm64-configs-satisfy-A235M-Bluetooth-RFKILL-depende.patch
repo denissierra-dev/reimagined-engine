@@ -1,0 +1,23 @@
+From 38f7406bb1f9b9c55b6e84cb8ed08b40d87bc4cc Mon Sep 17 00:00:00 2001
+From: Khaje Core Build Agent <khaje-build@localhost>
+Date: Fri, 4 Dec 2026 11:47:01 -0600
+Subject: [PATCH 22/36] arm64: configs: satisfy A235M Bluetooth RFKILL
+ dependency
+
+---
+ arch/arm64/configs/a235m-integration.config | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/arch/arm64/configs/a235m-integration.config b/arch/arm64/configs/a235m-integration.config
+index ee3a2df95..52f0cbabd 100644
+--- a/arch/arm64/configs/a235m-integration.config
++++ b/arch/arm64/configs/a235m-integration.config
+@@ -1,4 +1,5 @@
+ # A235M Android networking and IPC common fragment, Linux 6.6.163.
++CONFIG_RFKILL=y
+ # Merge after defconfig, khaje-core-a235m.config, openmodem-a235m.config
+ # openbluetooth-a235m.config and openusb-a235m.config. Verify resolved
+ # values in CI; the USB fragment keeps DWC3, PHY and FunctionFS built in.
+-- 
+2.56.1
+

@@ -1,0 +1,173 @@
+From 8de0bead646af7250716d3c17cee1d88b8fcb740 Mon Sep 17 00:00:00 2001
+From: Codex Integration <codex-integration@localhost>
+Date: Sun, 6 Dec 2026 13:59:00 -0600
+Subject: [PATCH 36/36] fix(e8): resolve Linux 6.6.163 W=1 compile issues in
+ panel, backlight, and SM6225 ICC
+
+- panel-novatek-nt36672c-pm6585jb3.c: replace unexported mipi_dsi_device_transfer()
+  with nt36672c_dsi_transfer() calling dsi->host->ops->transfer() directly,
+  preserving exact MIPI_DSI_DCS_SHORT_WRITE / MIPI_DSI_GENERIC_LONG_WRITE + LPM.
+- s2dps01a01.c: add prototype for exported s2dps01a01_configure() (-Wmissing-prototypes).
+- interconnect/qcom/sm6225.c & qcom,sm6225.h: rename DT-only aliases to
+  SM6225_ICC_* to avoid enum collision and use static u16 arrays for .links.
+---
+ .../dts/qcom/sm6225-samsung-a235m-e8-u.dts    |  4 +--
+ .../panel/panel-novatek-nt36672c-pm6585jb3.c  | 14 +++++++++--
+ drivers/interconnect/qcom/sm6225.c            | 25 ++++++++++++++-----
+ drivers/video/backlight/s2dps01a01.c          |  2 ++
+ .../dt-bindings/interconnect/qcom,sm6225.h    |  6 ++---
+ 5 files changed, 38 insertions(+), 13 deletions(-)
+
+diff --git a/arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-e8-u.dts b/arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-e8-u.dts
+index 4d46100a8..08e9b6c5d 100644
+--- a/arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-e8-u.dts
++++ b/arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-e8-u.dts
+@@ -61,10 +61,10 @@ &ufs_mem_phy {
+ 
+ &ufs_mem_hc {
+ 	/delete-property/ iommus;
+-	interconnects = <&system_noc SM6225_MASTER_UFS_MEM RPM_ALWAYS_TAG
++	interconnects = <&system_noc SM6225_ICC_MASTER_UFS_MEM RPM_ALWAYS_TAG
+ 			 &bimc SLAVE_EBI_CH0 RPM_ALWAYS_TAG>,
+ 			<&bimc MASTER_AMPSS_M0 RPM_ALWAYS_TAG
+-			 &config_noc SM6225_SLAVE_UFS_MEM_CFG RPM_ALWAYS_TAG>;
++			 &config_noc SM6225_ICC_SLAVE_UFS_MEM_CFG RPM_ALWAYS_TAG>;
+ 	interconnect-names = "ufs-ddr", "cpu-ufs";
+ 	status = "okay";
+ };
+diff --git a/drivers/gpu/drm/panel/panel-novatek-nt36672c-pm6585jb3.c b/drivers/gpu/drm/panel/panel-novatek-nt36672c-pm6585jb3.c
+index 57f8aecfa..1bd845676 100644
+--- a/drivers/gpu/drm/panel/panel-novatek-nt36672c-pm6585jb3.c
++++ b/drivers/gpu/drm/panel/panel-novatek-nt36672c-pm6585jb3.c
+@@ -37,6 +37,16 @@ static inline struct nt36672c_pm6585jb3 *to_nt36672c(struct drm_panel *panel)
+  * qcom,mdss-dsi-on-command blob), while the terminal DCS 0x11/0x29 records
+  * are DCS short writes. Preserve the source order and delays byte-for-byte.
+  */
++static ssize_t nt36672c_dsi_transfer(struct mipi_dsi_device *dsi,
++				     struct mipi_dsi_msg *msg)
++{
++	const struct mipi_dsi_host_ops *ops = dsi->host ? dsi->host->ops : NULL;
++
++	if (!ops || !ops->transfer)
++		return -ENOSYS;
++	return ops->transfer(dsi->host, msg);
++}
++
+ static int nt36672c_send_vendor_on(struct nt36672c_pm6585jb3 *ctx)
+ {
+ 	char *copy, *cursor, *line;
+@@ -104,7 +114,7 @@ static int nt36672c_send_vendor_on(struct nt36672c_pm6585jb3 *ctx)
+ 				.tx_len = len,
+ 			};
+ 
+-			ret = mipi_dsi_device_transfer(ctx->dsi, &msg);
++			ret = nt36672c_dsi_transfer(ctx->dsi, &msg);
+ 		} else {
+ 			struct mipi_dsi_msg msg = {
+ 				.channel = ctx->dsi->channel,
+@@ -114,7 +124,7 @@ static int nt36672c_send_vendor_on(struct nt36672c_pm6585jb3 *ctx)
+ 				.tx_len = len,
+ 			};
+ 
+-			ret = mipi_dsi_device_transfer(ctx->dsi, &msg);
++			ret = nt36672c_dsi_transfer(ctx->dsi, &msg);
+ 		}
+ 		if (ret < 0)
+ 			break;
+diff --git a/drivers/interconnect/qcom/sm6225.c b/drivers/interconnect/qcom/sm6225.c
+index 17a1b4f31..ec3f577e5 100644
+--- a/drivers/interconnect/qcom/sm6225.c
++++ b/drivers/interconnect/qcom/sm6225.c
+@@ -1199,6 +1199,10 @@ static struct qcom_icc_node slv_anoc_snoc = {
+ 	.links = slv_anoc_snoc_links,
+ };
+ 
++static const u16 xm_ufs_mem_links[] = {
++	SM6225_SLAVE_ANOC_SNOC,
++};
++
+ static struct qcom_icc_node xm_ufs_mem = {
+ 	.name = "xm_ufs_mem",
+ 	.id = SM6225_MASTER_UFS_MEM,
+@@ -1206,8 +1210,8 @@ static struct qcom_icc_node xm_ufs_mem = {
+ 	.buswidth = 8,
+ 	.mas_rpm_id = 167,
+ 	.slv_rpm_id = -1,
+-	.num_links = 1,
+-	.links = { SM6225_SLAVE_ANOC_SNOC },
++	.num_links = ARRAY_SIZE(xm_ufs_mem_links),
++	.links = xm_ufs_mem_links,
+ };
+ 
+ static struct qcom_icc_node qhs_ufs_mem_cfg = {
+@@ -1220,6 +1224,11 @@ static struct qcom_icc_node qhs_ufs_mem_cfg = {
+ 	.num_links = 0,
+ };
+ 
++static const u16 mas_gpu_cdsp_bimc_links[] = {
++	SM6225_SLAVE_EBI_CH0,
++	SM6225_SLAVE_BIMC_SNOC,
++};
++
+ static struct qcom_icc_node mas_gpu_cdsp_bimc = {
+ 	.name = "mas_gpu_cdsp_bimc",
+ 	.id = SM6225_MASTER_GPU_CDSP_BIMC,
+@@ -1227,8 +1236,12 @@ static struct qcom_icc_node mas_gpu_cdsp_bimc = {
+ 	.buswidth = 32,
+ 	.mas_rpm_id = 165,
+ 	.slv_rpm_id = -1,
+-	.num_links = 2,
+-	.links = { SM6225_SLAVE_EBI_CH0, SM6225_SLAVE_BIMC_SNOC },
++	.num_links = ARRAY_SIZE(mas_gpu_cdsp_bimc_links),
++	.links = mas_gpu_cdsp_bimc_links,
++};
++
++static const u16 slv_gpu_cdsp_bimc_links[] = {
++	SM6225_MASTER_GPU_CDSP_BIMC,
+ };
+ 
+ static struct qcom_icc_node slv_gpu_cdsp_bimc = {
+@@ -1238,8 +1251,8 @@ static struct qcom_icc_node slv_gpu_cdsp_bimc = {
+ 	.buswidth = 32,
+ 	.mas_rpm_id = -1,
+ 	.slv_rpm_id = 266,
+-	.num_links = 1,
+-	.links = { SM6225_MASTER_GPU_CDSP_BIMC },
++	.num_links = ARRAY_SIZE(slv_gpu_cdsp_bimc_links),
++	.links = slv_gpu_cdsp_bimc_links,
+ };
+ 
+ static struct qcom_icc_node * const bimc_nodes[] = {
+diff --git a/drivers/video/backlight/s2dps01a01.c b/drivers/video/backlight/s2dps01a01.c
+index 8b05b68b3..3a3914d4b 100644
+--- a/drivers/video/backlight/s2dps01a01.c
++++ b/drivers/video/backlight/s2dps01a01.c
+@@ -36,6 +36,8 @@ static int s2dps01a01_write_seq(struct s2dps01a01 *bl,
+ 	return 0;
+ }
+ 
++int s2dps01a01_configure(bool enable);
++
+ int s2dps01a01_configure(bool enable)
+ {
+ 	struct s2dps01a01 *bl = READ_ONCE(s2dps01a01_global);
+diff --git a/include/dt-bindings/interconnect/qcom,sm6225.h b/include/dt-bindings/interconnect/qcom,sm6225.h
+index 89ac9c9ff..8b2193c25 100644
+--- a/include/dt-bindings/interconnect/qcom,sm6225.h
++++ b/include/dt-bindings/interconnect/qcom,sm6225.h
+@@ -115,9 +115,9 @@
+ #endif /* !__DT_BINDINGS_INTERCONNECT_QCOM_SM6115_H */
+ 
+ /* SM6225-only IDs (safe alongside qcom,sm6115.h) */
+-#define SM6225_MASTER_GPU_CDSP_BIMC		8
+-#define SM6225_SLAVE_UFS_MEM_CFG		49
+-#define SM6225_MASTER_UFS_MEM			23
++#define SM6225_ICC_MASTER_GPU_CDSP_BIMC		8
++#define SM6225_ICC_SLAVE_UFS_MEM_CFG		49
++#define SM6225_ICC_MASTER_UFS_MEM			23
+ 
+ /* GPU Vert */
+ #define MASTER_GPU_VERT				0
+-- 
+2.56.1
+

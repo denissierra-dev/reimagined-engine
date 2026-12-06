@@ -1,0 +1,154 @@
+From 5f739e9a0aa26f0a3acbf0e903cb947061015fac Mon Sep 17 00:00:00 2001
+From: Codex Integration <codex-integration@localhost>
+Date: Sun, 6 Dec 2026 13:55:46 -0600
+Subject: [PATCH 35/36] arm64: dts: qcom: sm6225: add E8-BASE and E8-U (OpenUFS
+ + Stage I2 ICC) DTS candidates
+
+Adds Mission 7.29 E8 experimental DTS candidates and registers openufs-a23-experimental.dtb:
+  - sm6225-samsung-a235m-e8-base.dts: exact E7-TI functional profile
+    (Dual-ACM + 16 TSENS + Interconnect) on the fully integrated E8 kernel.
+  - sm6225-samsung-a235m-e8-u.dts: E8-BASE + SM6225 Stage I2 native
+    interconnect (qnoc-sm6225) + OpenUFS U0-U4 read-only probe path
+    (XO qref, /delete-property/ iommus, verified ufs-ddr/cpu-ufs ICC, ICE off).
+  - E8-D and E8-DU are intentionally not generated as physically enabled
+    candidates while OpenDisplay binding blockers remain open (DISPLAY-ENABLE-GO: NO-GO).
+---
+ arch/arm64/boot/dts/qcom/Makefile             |  3 +
+ .../dts/qcom/sm6225-samsung-a235m-e8-base.dts | 20 ++++++
+ .../dts/qcom/sm6225-samsung-a235m-e8-u.dts    | 70 +++++++++++++++++++
+ arch/arm64/boot/dts/qcom/sm6225.dtsi          |  1 +
+ 4 files changed, 94 insertions(+)
+ create mode 100644 arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-e8-base.dts
+ create mode 100644 arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-e8-u.dts
+
+diff --git a/arch/arm64/boot/dts/qcom/Makefile b/arch/arm64/boot/dts/qcom/Makefile
+index 5bae12738..bf38cda37 100644
+--- a/arch/arm64/boot/dts/qcom/Makefile
++++ b/arch/arm64/boot/dts/qcom/Makefile
+@@ -202,6 +202,9 @@ dtb-$(CONFIG_ARCH_QCOM)	+= sm6225-samsung-a235m-e5-minimal.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= sm6225-samsung-a235m-e7t-thermal.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= sm6225-samsung-a235m-e7i-interconnect.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= sm6225-samsung-a235m-e7ti-integrated.dtb
++dtb-$(CONFIG_ARCH_QCOM)	+= sm6225-samsung-a235m-e8-base.dtb
++dtb-$(CONFIG_ARCH_QCOM)	+= sm6225-samsung-a235m-e8-u.dtb
++dtb-$(CONFIG_ARCH_QCOM)	+= openufs-a23-experimental.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= sm6350-sony-xperia-lena-pdx213.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= sm6375-sony-xperia-murray-pdx225.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= sm7225-fairphone-fp4.dtb
+diff --git a/arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-e8-base.dts b/arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-e8-base.dts
+new file mode 100644
+index 000000000..63351d7d3
+--- /dev/null
++++ b/arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-e8-base.dts
+@@ -0,0 +1,20 @@
++// SPDX-License-Identifier: BSD-3-Clause
++/*
++ * Copyright (c) 2026, Khaje Core Project
++ *
++ * Samsung Galaxy A23 4G (SM-A235M, rev09) — Mission 7.29 E8-BASE Candidate
++ *
++ * General integration baseline preserving the exact physically verified E7-TI
++ * functional profile (60-min PASS: 8/8 CPUs, USB Dual-ACM, 16/16 TSENS,
++ * BIMC/CNOC/SNOC RPM interconnect, 0 SMMU faults, 0 deferred devices).
++ *
++ * OpenDisplay, OpenUFS, OpenPower Samsung boundaries, OpenModem MPSS/IPA,
++ * and OpenBluetooth remain integrated in the kernel/modules/DTB but
++ * physically disabled here for safe regression isolation.
++ */
++
++#include "sm6225-samsung-a235m-e7ti-integrated.dts"
++
++/ {
++	model = "Samsung Galaxy A23 4G (SM-A235M, rev09, E8-BASE)";
++};
+diff --git a/arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-e8-u.dts b/arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-e8-u.dts
+new file mode 100644
+index 000000000..4d46100a8
+--- /dev/null
++++ b/arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-e8-u.dts
+@@ -0,0 +1,70 @@
++// SPDX-License-Identifier: BSD-3-Clause
++/*
++ * Copyright (c) 2026, Khaje Core Project
++ *
++ * Samsung Galaxy A23 4G (SM-A235M, rev09) — Mission 7.29 E8-U Candidate
++ * (E8-BASE + SM6225 Stage I2 Native Interconnect + OpenUFS U0-U4 Read-Only Probe)
++ *
++ * Inherits E8-BASE (E7-TI verified Dual-ACM + 16 TSENS + Interconnect) and
++ * activates:
++ *  - Native SM6225 Stage I2 RPM Interconnect (qnoc-sm6225: MASTER_UFS_MEM=167,
++ *    SLAVE_UFS_MEM_CFG=262, corrected slv_bimc_snoc bw=8, ap_owned=false).
++ *  - OpenUFS U0-U4: QMP v4 2-lane UFS PHY (PCS calibration order preserved,
++ *    RPM XO qref clock, L4A/L18A) and UFS HCI 4804000 (L24A/L11A, GPIO 113
++ *    reset, unverified SM6115 SID removed matching stock FDT, ICE disabled).
++ *
++ * Display, Modem MPSS/IPA, Bluetooth, and Samsung power boundaries remain
++ * disabled. Intended strictly for read-only UFS probe/LUN enumeration.
++ */
++
++#include <dt-bindings/interconnect/qcom,rpm-icc.h>
++#include "sm6225-samsung-a235m-e8-base.dts"
++#include <dt-bindings/interconnect/qcom,sm6225.h>
++
++/ {
++	model = "Samsung Galaxy A23 4G (SM-A235M, rev09, E8-U-openufs)";
++};
++
++/* Switch RPM Interconnect providers to native SM6225 Stage I2 (qnoc-sm6225) */
++&system_noc {
++	compatible = "qcom,sm6225-snoc";
++};
++
++&clk_virt {
++	compatible = "qcom,sm6225-clk-virt";
++};
++
++&mmrt_virt {
++	compatible = "qcom,sm6225-mmrt-virt";
++};
++
++&mmnrt_virt {
++	compatible = "qcom,sm6225-mmnrt-virt";
++};
++
++&config_noc {
++	compatible = "qcom,sm6225-cnoc";
++};
++
++&bimc {
++	compatible = "qcom,sm6225-bimc";
++};
++
++/* OpenUFS U0-U4: QMP v4 PHY + UFS HCI (no unverified SID, ICE disabled) */
++&ufs_mem_phy {
++	clocks = <&gcc GCC_UFS_CLKREF_CLK>,
++		 <&gcc GCC_UFS_PHY_PHY_AUX_CLK>,
++		 <&rpmcc RPM_SMD_XO_CLK_SRC>;
++	clock-names = "ref", "ref_aux", "qref";
++	status = "okay";
++};
++
++&ufs_mem_hc {
++	/delete-property/ iommus;
++	interconnects = <&system_noc SM6225_MASTER_UFS_MEM RPM_ALWAYS_TAG
++			 &bimc SLAVE_EBI_CH0 RPM_ALWAYS_TAG>,
++			<&bimc MASTER_AMPSS_M0 RPM_ALWAYS_TAG
++			 &config_noc SM6225_SLAVE_UFS_MEM_CFG RPM_ALWAYS_TAG>;
++	interconnect-names = "ufs-ddr", "cpu-ufs";
++	status = "okay";
++};
+diff --git a/arch/arm64/boot/dts/qcom/sm6225.dtsi b/arch/arm64/boot/dts/qcom/sm6225.dtsi
+index b63146580..1c9fd7986 100644
+--- a/arch/arm64/boot/dts/qcom/sm6225.dtsi
++++ b/arch/arm64/boot/dts/qcom/sm6225.dtsi
+@@ -26,6 +26,7 @@
+ #include <dt-bindings/interconnect/qcom,sm6115.h>
+ #include <dt-bindings/thermal/thermal.h>
+ #include "sm6115.dtsi"
++#include <dt-bindings/clock/qcom,sm6225-dispcc.h>
+ 
+ / {
+ 	/*
+-- 
+2.56.1
+

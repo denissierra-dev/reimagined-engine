@@ -1,7 +1,7 @@
 From 9103a064194b828ee657f937ede42721d7918e27 Mon Sep 17 00:00:00 2001
 From: Khaje Core <khaje-core@localhost>
 Date: Thu, 3 Dec 2026 23:02:36 -0600
-Subject: [PATCH 09/12] arm64: configs: add experimental
+Subject: [PATCH 09/36] arm64: configs: add experimental
  khaje-core-a235m.config fragment
 
 Add a Kconfig fragment targeting SM6225 Khaje Core infrastructure on

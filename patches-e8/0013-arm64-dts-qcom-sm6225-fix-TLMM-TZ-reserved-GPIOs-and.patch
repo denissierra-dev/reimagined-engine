@@ -1,0 +1,160 @@
+From 03e47f31b48ce84c7fea564a8e40d100e87ac0d5 Mon Sep 17 00:00:00 2001
+From: Khaje Core <khaje-core@localhost>
+Date: Sat, 5 Dec 2026 22:02:35 -0600
+Subject: [PATCH 13/36] arm64: dts: qcom: sm6225: fix TLMM TZ-reserved GPIOs
+ and SM-A235M USB/CE0 wiring
+
+Auditing E4 physical boot evidence against live SM-A235M hardware and
+Samsung 4.19 sources identified concrete SM6225/SM-A235M mismatches:
+
+- Add GCC_AHB2PHY_USB_CLK ('cfg_ahb') to &usb_hsphy in sm6225.dtsi to
+  match stock hsphy@1613000 and phy-qcom-snps-femto-v2.c optional clk.
+- Add gpio-reserved-ranges = <14 4> on &tlmm in sm6225-samsung-a235m.dts
+  (live /proc/config.gz has CONFIG_FINGERPRINT_SECURE=y and Samsung 4.19
+  pinctrl-khaje.c reserves GPIOs 14-17 for TZ-owned QUPv3 SE5 SPI).
+  Without this range, Linux 6.6 gpiolib.c reads 0x0050E000 during
+  arch_initcall_sync, triggering TZBSP_ERR_FATAL_XPU_VIOLATION/NOC_ERROR.
+- Raise vreg_l12a (1.704 V) and vreg_l15a (3.050 V) minimum voltages to
+  match live SM-A235M PM6125 USB HS PHY operating rails.
+- Preserve stock-shaped /memory node and SM-A235M USB wake IRQs (302,
+  422, 184, 188) from E4.
+- Disable cryptobam/crypto/rng by default until TZ-shared CE0 access and
+  NoC voting are validated.
+---
+ .../boot/dts/qcom/sm6225-samsung-a235m.dts    | 57 ++++++++++++++++---
+ arch/arm64/boot/dts/qcom/sm6225.dtsi          |  5 +-
+ 2 files changed, 52 insertions(+), 10 deletions(-)
+
+diff --git a/arch/arm64/boot/dts/qcom/sm6225-samsung-a235m.dts b/arch/arm64/boot/dts/qcom/sm6225-samsung-a235m.dts
+index c4bcc8a02..8b8646d2f 100644
+--- a/arch/arm64/boot/dts/qcom/sm6225-samsung-a235m.dts
++++ b/arch/arm64/boot/dts/qcom/sm6225-samsung-a235m.dts
+@@ -39,6 +39,8 @@
+ /delete-node/ &dfps_data_memory;
+ /delete-node/ &removed_mem;
+ /delete-node/ &rmtfs_mem;
++/* Stock Samsung ABL populates /memory with reg = <0 0 0 0>. */
++/delete-node/ &{/memory@80000000};
+ 
+ / {
+ 	model = "Samsung Galaxy A23 4G (SM-A235M, rev09)";
+@@ -49,6 +51,12 @@ / {
+ 	qcom,msm-id = <0x206 0x10000>;
+ 	qcom,board-id = <0x10022 0x09>;
+ 
++	/* Keep the stock ABL /memory node shape; RAM size is filled by firmware. */
++	memory {
++		device_type = "memory";
++		reg = <0 0 0 0>;
++	};
++
+ 	aliases {
+ 		serial0 = &uart4;
+ 	};
+@@ -214,12 +222,14 @@ vreg_l11a: l11 {
+ 		};
+ 
+ 		vreg_l12a: l12 {
+-			regulator-min-microvolt = <1620000>;
++			/* Active SM-A235M USB HS PHY 1.8V rail verified at 1.704 V */
++			regulator-min-microvolt = <1704000>;
+ 			regulator-max-microvolt = <1980000>;
+ 		};
+ 
+ 		vreg_l15a: l15 {
+-			regulator-min-microvolt = <2700000>;
++			/* Active SM-A235M USB HS PHY 3.3V rail verified at 3.050 V */
++			regulator-min-microvolt = <3050000>;
+ 			regulator-max-microvolt = <3544000>;
+ 		};
+ 
+@@ -275,12 +285,19 @@ &pon_resin {
+ };
+ 
+ /*
+- * Note on TLMM gpio-reserved-ranges: unlike CHUWI AuPad, SM-A235M uses QUPv3
+- * SE0 SPI (GPIO 0-3) in HLOS for the Novatek NT36672C touchscreen. QUPv3 SE5
+- * (GPIO 14-17) is disabled in the stock DT and its TZ ownership must be
+- * verified on first boot; no unverified range is forced yet.
++ * TLMM gpio-reserved-ranges verified against live SM-A235M /proc/config.gz
++ * (CONFIG_FINGERPRINT_SECURE=y, CONFIG_SEC_FACTORY=n, CONFIG_MST_LDO=n) and
++ * Samsung 4.19 drivers/pinctrl/qcom/pinctrl-khaje.c (khaje_reserved_gpios):
++ *   - GPIO 14-17 (QUPv3 SE5 SPI fingerprint) are TrustZone/XPU-owned.
++ *     Omitting this range causes gpiolib.c gpiochip_add_data() to read
++ *     0x0050E000 (GPIO 14 CTL) at arch_initcall_sync, triggering
++ *     TZBSP_ERR_FATAL_XPU_VIOLATION / TZBSP_ERR_FATAL_NOC_ERROR.
++ *   - GPIO 0-3 (QUPv3 SE0 SPI touchscreen, 4a80000.spi) are HLOS-owned on
++ *     SM-A235M and intentionally NOT reserved.
+  */
+ &tlmm {
++	gpio-reserved-ranges = <14 4>;
++
+ 	sdc2_cd_default: sdc2-cd-default-state {
+ 		pins = "gpio88";
+ 		function = "gpio";
+@@ -289,6 +306,23 @@ sdc2_cd_default: sdc2-cd-default-state {
+ 	};
+ };
+ 
++/*
++ * Crypto Engine 0 (0x1b04000 / 0x1b3a000) is shared with TrustZone on
++ * SM-A235M (qcom,ce-hw-shared) and requires NoC voting before MMIO access.
++ * Keep cryptobam/crypto/rng disabled until TZ-shared CE0 access is validated.
++ */
++&cryptobam {
++	status = "disabled";
++};
++
++&crypto {
++	status = "disabled";
++};
++
++&rng {
++	status = "disabled";
++};
++
+ /* Level 1/3: QUPv3 wrapper and SE4 diagnostic UART console */
+ &qupv3_id_0 {
+ 	status = "okay";
+@@ -337,7 +371,14 @@ &ufs_mem_phy {
+ 
+ &usb {
+ 	qcom,select-utmi-as-pipe-clk;
+-	status = "disabled";
++	/* SM-A235M has separate HS DP/DM wake IRQs (verified against stock DT). */
++	interrupts = <GIC_SPI 302 IRQ_TYPE_LEVEL_HIGH>,
++		     <GIC_SPI 422 IRQ_TYPE_LEVEL_HIGH>,
++		     <GIC_SPI 184 IRQ_TYPE_EDGE_RISING>,
++		     <GIC_SPI 188 IRQ_TYPE_EDGE_RISING>;
++	interrupt-names = "pwr_event_irq", "ss_phy_irq",
++			  "dp_hs_phy_irq", "dm_hs_phy_irq";
++	status = "okay";
+ };
+ 
+ &usb_dwc3 {
+@@ -351,5 +392,5 @@ &usb_hsphy {
+ 	vdda-pll-supply = <&vreg_l4a>;
+ 	vdda18-supply = <&vreg_l12a>;
+ 	vdda33-supply = <&vreg_l15a>;
+-	status = "disabled";
++	status = "okay";
+ };
+diff --git a/arch/arm64/boot/dts/qcom/sm6225.dtsi b/arch/arm64/boot/dts/qcom/sm6225.dtsi
+index 17dd5b75d..0a4dc9272 100644
+--- a/arch/arm64/boot/dts/qcom/sm6225.dtsi
++++ b/arch/arm64/boot/dts/qcom/sm6225.dtsi
+@@ -242,8 +242,9 @@ uart3: serial@4a8c000 {
+ &usb_hsphy {
+ 	compatible = "qcom,sm6225-usb-hs-phy", "qcom,usb-snps-hs-7nm-phy";
+ 	reg = <0x0 0x01613000 0x0 0x110>;
+-	clocks = <&rpmcc RPM_SMD_XO_CLK_SRC>;
+-	clock-names = "ref";
++	clocks = <&rpmcc RPM_SMD_XO_CLK_SRC>,
++		 <&gcc GCC_AHB2PHY_USB_CLK>;
++	clock-names = "ref", "cfg_ahb";
+ 	resets = <&gcc GCC_QUSB2PHY_PRIM_BCR>;
+ 	/delete-property/ nvmem-cells;
+ };
+-- 
+2.56.1
+

@@ -1,0 +1,53 @@
+From c12c14c3f757437416be760fe8a571ebf3d24a8a Mon Sep 17 00:00:00 2001
+From: Codex Integration <codex-integration@localhost>
+Date: Sat, 5 Dec 2026 22:01:54 -0600
+Subject: [PATCH 27/36] dt-bindings: phy: ufs: document SM6225 UFS blocks
+
+---
+ .../devicetree/bindings/phy/qcom,sc8280xp-qmp-ufs-phy.yaml      | 2 ++
+ Documentation/devicetree/bindings/ufs/qcom,ufs.yaml             | 2 ++
+ 2 files changed, 4 insertions(+)
+
+diff --git a/Documentation/devicetree/bindings/phy/qcom,sc8280xp-qmp-ufs-phy.yaml b/Documentation/devicetree/bindings/phy/qcom,sc8280xp-qmp-ufs-phy.yaml
+index a6244c33f..3bd8eaf8f 100644
+--- a/Documentation/devicetree/bindings/phy/qcom,sc8280xp-qmp-ufs-phy.yaml
++++ b/Documentation/devicetree/bindings/phy/qcom,sc8280xp-qmp-ufs-phy.yaml
+@@ -24,6 +24,7 @@ properties:
+       - qcom,sdm845-qmp-ufs-phy
+       - qcom,sm6115-qmp-ufs-phy
+       - qcom,sm6125-qmp-ufs-phy
++      - qcom,sm6225-qmp-ufs-phy
+       - qcom,sm6350-qmp-ufs-phy
+       - qcom,sm7150-qmp-ufs-phy
+       - qcom,sm8150-qmp-ufs-phy
+@@ -103,6 +104,7 @@ allOf:
+               - qcom,sdm845-qmp-ufs-phy
+               - qcom,sm6115-qmp-ufs-phy
+               - qcom,sm6125-qmp-ufs-phy
++              - qcom,sm6225-qmp-ufs-phy
+               - qcom,sm6350-qmp-ufs-phy
+               - qcom,sm7150-qmp-ufs-phy
+               - qcom,sm8150-qmp-ufs-phy
+diff --git a/Documentation/devicetree/bindings/ufs/qcom,ufs.yaml b/Documentation/devicetree/bindings/ufs/qcom,ufs.yaml
+index 462ead5a1..bc57c1d3f 100644
+--- a/Documentation/devicetree/bindings/ufs/qcom,ufs.yaml
++++ b/Documentation/devicetree/bindings/ufs/qcom,ufs.yaml
+@@ -30,6 +30,7 @@ properties:
+           - qcom,sc8280xp-ufshc
+           - qcom,sdm845-ufshc
+           - qcom,sm6115-ufshc
++          - qcom,sm6225-ufshc
+           - qcom,sm6350-ufshc
+           - qcom,sm8150-ufshc
+           - qcom,sm8250-ufshc
+@@ -150,6 +151,7 @@ allOf:
+             enum:
+               - qcom,sdm845-ufshc
+               - qcom,sm6350-ufshc
++              - qcom,sm6225-ufshc
+               - qcom,sm8150-ufshc
+     then:
+       properties:
+-- 
+2.56.1
+

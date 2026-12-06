@@ -1,7 +1,7 @@
 From 998261a2f01acc02a96f36d44b8285c4a6832fdb Mon Sep 17 00:00:00 2001
 From: Khaje Core <khaje-core@localhost>
 Date: Thu, 3 Dec 2026 22:56:59 -0600
-Subject: [PATCH 05/12] interconnect: qcom: backport SM6115/SM6225 interconnect
+Subject: [PATCH 05/36] interconnect: qcom: backport SM6115/SM6225 interconnect
  provider driver
 
 Backport the upstream SM6115 interconnect driver (commit 2adc731188b6,

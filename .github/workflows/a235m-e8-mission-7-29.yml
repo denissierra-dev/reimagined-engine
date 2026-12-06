@@ -1,0 +1,233 @@
+name: Khaje Core A235M — Mission 7.29 E8 Integrated Build & DT Validation
+
+on:
+  push:
+    branches: [ ci/a235m-e8-mission-7.29 ]
+  workflow_dispatch:
+
+env:
+  CCACHE_DIR: ${{ github.workspace }}/.ccache
+  CCACHE_MAXSIZE: 4G
+  CCACHE_COMPRESS: "1"
+  CCACHE_SLOPPINESS: file_macro,locale,time_macros
+  CCACHE_NOHASHDIR: "1"
+  CCACHE_BASEDIR: /tmp/linux-6.6
+  EXPECTED_TREE: "1c2a8fcf39058c68fe6432825e68bf7f2a59b7f0"
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Restore ccache
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.CCACHE_DIR }}
+          key: a235m-gcc-6.6.163-${{ github.run_id }}
+          restore-keys: |
+            a235m-gcc-6.6.163-
+            ccache-khaje-6.6.163-arm64-
+
+      - name: Install ARM64 cross-toolchain and build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends             gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu ccache             bc bison flex libssl-dev libelf-dev dwarves             device-tree-compiler cpio kmod rsync xz-utils git
+          ccache -z
+
+      - name: Reconstruct exact E8 integrated source on Linux v6.6.163
+        run: |
+          set -euo pipefail
+          git clone --depth 1 --branch v6.6.163             https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git /tmp/linux-6.6
+          test "$(git -C /tmp/linux-6.6 rev-parse HEAD)" = e2bb30811e063ce0db964484357973b855b06572
+          git -C /tmp/linux-6.6 config user.name 'Khaje Core E8 CI'
+          git -C /tmp/linux-6.6 config user.email 'khaje-core-ci@localhost'
+          git -C /tmp/linux-6.6 am "$GITHUB_WORKSPACE"/patches-e8/*.patch
+          git -C /tmp/linux-6.6 diff --check v6.6.163..HEAD
+          actual_tree="$(git -C /tmp/linux-6.6 rev-parse HEAD^{tree})"
+          echo "Actual tree:   $actual_tree"
+          echo "Expected tree: $EXPECTED_TREE"
+          test "$actual_tree" = "$EXPECTED_TREE"
+          git -C /tmp/linux-6.6 log --format='%H %s' v6.6.163..HEAD > "$GITHUB_WORKSPACE/kernel-commits.txt"
+          sha256sum patches-e8/*.patch > "$GITHUB_WORKSPACE/patch-SHA256SUMS.txt"
+          git -C /tmp/linux-6.6 rev-parse HEAD | tee "$GITHUB_WORKSPACE/kernel-commit.txt"
+
+      - name: Resolve and audit Kconfig
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/build
+          cd /tmp/linux-6.6
+          ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- scripts/kconfig/merge_config.sh -m -O /tmp/build             arch/arm64/configs/defconfig             arch/arm64/configs/khaje-core-a235m.config             arch/arm64/configs/openmodem-a235m.config             arch/arm64/configs/openbluetooth-a235m.config             arch/arm64/configs/openusb-a235m.config             arch/arm64/configs/openpower-a235m.config             arch/arm64/configs/openufs-a23-experimental.config             arch/arm64/configs/a235m-first-boot-diag.config             arch/arm64/configs/a235m-integration.config 2>&1 | tee /tmp/build/merge.log
+          make O=/tmp/build ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- olddefconfig 2>&1 | tee /tmp/build/olddefconfig.log
+          python3 - << 'PY' | tee /tmp/build/config-check.log
+          from pathlib import Path
+          cfg = {}
+          for line in Path("/tmp/build/.config").read_text().splitlines():
+              if line.startswith("CONFIG_") and "=" in line:
+                  k, v = line.split("=", 1)
+                  cfg[k] = v
+          req_y = [
+              "CONFIG_SM_GCC_6225", "CONFIG_QCOM_CLK_SMD_RPM", "CONFIG_PINCTRL_SM6115",
+              "CONFIG_INTERCONNECT_QCOM_SM6115", "CONFIG_INTERCONNECT_QCOM_SM6225",
+              "CONFIG_QCOM_TSENS", "CONFIG_PSTORE", "CONFIG_PSTORE_RAM",
+              "CONFIG_PSTORE_CONSOLE", "CONFIG_PSTORE_PMSG",
+              "CONFIG_USB_GADGET", "CONFIG_USB_DWC3", "CONFIG_USB_DWC3_GADGET",
+              "CONFIG_USB_DWC3_QCOM", "CONFIG_PHY_QCOM_USB_SNPS_FEMTO_V2",
+              "CONFIG_CONFIGFS_FS", "CONFIG_USB_CONFIGFS", "CONFIG_USB_CONFIGFS_F_FS",
+              "CONFIG_USB_F_FS", "CONFIG_USB_CONFIGFS_ACM", "CONFIG_USB_F_ACM",
+              "CONFIG_SCSI", "CONFIG_BLK_DEV_SD", "CONFIG_SCSI_UFSHCD",
+              "CONFIG_SCSI_UFSHCD_PLATFORM", "CONFIG_SCSI_UFS_QCOM", "CONFIG_PHY_QCOM_QMP_UFS",
+              "CONFIG_DRM", "CONFIG_DRM_MIPI_DSI", "CONFIG_DRM_MSM_DPU",
+              "CONFIG_DRM_MSM_DSI", "CONFIG_DRM_MSM_DSI_7NM_PHY", "CONFIG_BACKLIGHT_CLASS_DEVICE",
+              "CONFIG_QRTR", "CONFIG_QRTR_SMD", "CONFIG_RMNET", "CONFIG_BT_HCIUART_QCA",
+              "CONFIG_MFD_SPMI_PMIC", "CONFIG_REGULATOR_QCOM_SMD_RPM",
+          ]
+          req_m = [
+              "CONFIG_SM_DISPCC_6225", "CONFIG_SM_GPUCC_6225", "CONFIG_DRM_MSM",
+              "CONFIG_DRM_PANEL_NOVATEK_NT36672C_PM6585JB3", "CONFIG_BACKLIGHT_S2DPS01A01",
+              "CONFIG_MFD_S2MU106", "CONFIG_S2MU106_POWER", "CONFIG_CHARGER_HL7132",
+              "CONFIG_MFD_OPENPOWER_A23_AUX", "CONFIG_QCOM_IPA", "CONFIG_QCOM_Q6V5_PAS",
+          ]
+          req_n = ["CONFIG_SCSI_UFS_CRYPTO", "CONFIG_BLK_INLINE_ENCRYPTION"]
+          errs = []
+          for k in req_y:
+              if cfg.get(k) != "y":
+                  errs.append(f"Expected {k}=y, got {cfg.get(k)}")
+          for k in req_m:
+              if cfg.get(k) != "m":
+                  errs.append(f"Expected {k}=m, got {cfg.get(k)}")
+          for k in req_n:
+              if k in cfg:
+                  errs.append(f"Expected {k} unset, got {cfg.get(k)}")
+          if errs:
+              print("KCONFIG AUDIT FAILED:")
+              for e in errs:
+                  print("  -", e)
+              raise SystemExit(1)
+          print(f"KCONFIG AUDIT PASSED: {len(req_y)} built-in (=y), {len(req_m)} modules (=m), {len(req_n)} disabled (ICE/crypto).")
+          PY
+
+      - name: Build complete in-tree ARM64 Image, Image.gz, modules and all E8 DTBs (W=1)
+        run: |
+          set -euo pipefail
+          cd /tmp/linux-6.6
+          make O=/tmp/build ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu-             CC='ccache aarch64-linux-gnu-gcc' W=1 -j"$(nproc)"             Image Image.gz modules             qcom/sm6225-samsung-a235m.dtb             qcom/sm6225-samsung-a235m-e7ti-integrated.dtb             qcom/sm6225-samsung-a235m-e8-base.dtb             qcom/sm6225-samsung-a235m-e8-u.dtb             qcom/openufs-a23-experimental.dtb 2>&1 | tee /tmp/build/build.log
+          ccache -s | tee /tmp/build/ccache.log
+
+      - name: Validate build products, symbols, modules and collect artifacts
+        run: |
+          set -euo pipefail
+          mkdir -p "$GITHUB_WORKSPACE/artifacts/modules" "$GITHUB_WORKSPACE/artifacts/logs" "$GITHUB_WORKSPACE/artifacts/dtbs"
+          out=/tmp/build
+          art="$GITHUB_WORKSPACE/artifacts"
+          for f in arch/arm64/boot/Image arch/arm64/boot/Image.gz vmlinux System.map                    Module.symvers modules.order modules.builtin .config                    arch/arm64/boot/dts/qcom/sm6225-samsung-a235m.dtb                    arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-e7ti-integrated.dtb                    arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-e8-base.dtb                    arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-e8-u.dtb                    arch/arm64/boot/dts/qcom/openufs-a23-experimental.dtb; do
+            test -s "$out/$f"
+          done
+          cp "$out/arch/arm64/boot/Image" "$out/arch/arm64/boot/Image.gz"              "$out/vmlinux" "$out/System.map" "$out/Module.symvers"              "$out/modules.order" "$out/modules.builtin" "$out/.config" "$art/"
+          cp "$out/arch/arm64/boot/dts/qcom/sm6225-samsung-a235m"*.dtb              "$out/arch/arm64/boot/dts/qcom/openufs-a23-experimental.dtb" "$art/dtbs/"
+          find "$out" -name '*.ko' -type f -print0 | while IFS= read -r -d '' f; do
+            mkdir -p "$art/modules/$(dirname "${f#"$out"/}")"
+            cp "$f" "$art/modules/${f#"$out"/}"
+          done
+          kernel_release="$(make -s -C /tmp/linux-6.6 O=/tmp/build ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- kernelrelease)"
+          : > "$art/logs/modules.log"
+          while IFS= read -r -d '' f; do
+            readelf -h "$f" | grep -q 'Machine:.*AArch64'
+            vermagic="$(modinfo -F vermagic "$f" | cut -d' ' -f1)"
+            test "$vermagic" = "$kernel_release"
+            printf '%s | %s | depends=%s\n' "${f#"$art"/}" "$vermagic" "$(modinfo -F depends "$f")" >> "$art/logs/modules.log"
+          done < <(find "$art/modules" -name '*.ko' -type f -print0 | sort -z)
+          cp /tmp/build/*.log "$art/logs/"
+          cp "$GITHUB_WORKSPACE/kernel-commits.txt" "$GITHUB_WORKSPACE/patch-SHA256SUMS.txt" "$art/"
+          {
+            echo "ci_commit=$GITHUB_SHA"
+            echo "kernel_commit=$(cat "$GITHUB_WORKSPACE/kernel-commit.txt")"
+            echo "kernel_tree=$(git -C /tmp/linux-6.6 rev-parse HEAD^{tree})"
+            echo "base_commit=e2bb30811e063ce0db964484357973b855b06572"
+            echo "kernel_release=$kernel_release"
+            echo "modules_count=$(find "$art/modules" -name '*.ko' | wc -l)"
+            echo "exported_symbols=$(wc -l < "$art/Module.symvers")"
+            aarch64-linux-gnu-gcc --version | head -1
+            ld.bfd --version | head -1
+            dtc --version
+          } > "$art/BUILD-MANIFEST.txt"
+          cd "$art"
+          find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
+          sha256sum -c SHA256SUMS > /tmp/hash-verify.log
+          cat BUILD-MANIFEST.txt
+          grep -E '  \./(Image|Image\.gz|vmlinux|System\.map|Module\.symvers|modules\.order|modules\.builtin|\.config|dtbs/.*\.dtb)$' SHA256SUMS
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: a235m-e8-mission-7-29-${{ github.sha }}
+          path: artifacts/
+          if-no-files-found: error
+          include-hidden-files: true
+          retention-days: 14
+
+  devicetree:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Restore dt-schema venv cache
+        uses: actions/cache@v4
+        with:
+          path: /tmp/dtschema-venv
+          key: dtschema-venv-2023.11-ubuntu2404
+
+      - name: Install DT schema tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends             gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu bc bison flex             libssl-dev libelf-dev device-tree-compiler python3-dev python3-venv swig git
+          if [ ! -x /tmp/dtschema-venv/bin/dt-validate ]; then
+            python3 -m venv /tmp/dtschema-venv
+            /tmp/dtschema-venv/bin/pip install --no-cache-dir 'dtschema==2023.11' 'jsonschema==4.17.3'
+          fi
+
+      - name: Run dt_binding_check and dtbs_check strictly without hiding errors
+        run: |
+          set -uo pipefail
+          git clone --depth 1 --branch v6.6.163             https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git /tmp/linux-6.6
+          git -C /tmp/linux-6.6 config user.name 'Khaje Core E8 CI'
+          git -C /tmp/linux-6.6 config user.email 'khaje-core-ci@localhost'
+          git -C /tmp/linux-6.6 am "$GITHUB_WORKSPACE"/patches-e8/*.patch
+          mkdir -p /tmp/dt-build "$GITHUB_WORKSPACE/schema-logs"
+          cd /tmp/linux-6.6
+          ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- scripts/kconfig/merge_config.sh -m -O /tmp/dt-build             arch/arm64/configs/defconfig arch/arm64/configs/khaje-core-a235m.config > /dev/null 2>&1
+          make O=/tmp/dt-build ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- olddefconfig > /dev/null 2>&1
+          export PATH="/tmp/dtschema-venv/bin:$PATH"
+
+          overall_rc=0
+          : > "$GITHUB_WORKSPACE/schema-logs/RESULT.txt"
+          for schema in             Documentation/devicetree/bindings/usb/qcom,dwc3.yaml             Documentation/devicetree/bindings/phy/qcom,usb-snps-femto-v2.yaml             Documentation/devicetree/bindings/phy/qcom,sc8280xp-qmp-ufs-phy.yaml             Documentation/devicetree/bindings/ufs/qcom,ufs.yaml             Documentation/devicetree/bindings/mfd/samsung,s2mu106.yaml             Documentation/devicetree/bindings/mfd/samsung,s2dps01a01.yaml             Documentation/devicetree/bindings/power/supply/halo,hl7132.yaml             Documentation/devicetree/bindings/regulator/samsung,s2mpb03.yaml; do
+            name="$(basename "$schema" .yaml)"
+            make O=/tmp/dt-build ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu-               DT_SCHEMA_FILES="$schema" dt_binding_check 2>&1 | tee "$GITHUB_WORKSPACE/schema-logs/binding-$name.log"
+            rc=${PIPESTATUS[0]}
+            echo "binding_$name=$rc" >> "$GITHUB_WORKSPACE/schema-logs/RESULT.txt"
+            if [ "$rc" -ne 0 ]; then overall_rc=1; fi
+          done
+
+          for dtb in             qcom/sm6225-samsung-a235m.dtb             qcom/sm6225-samsung-a235m-e8-base.dtb             qcom/sm6225-samsung-a235m-e8-u.dtb             qcom/openufs-a23-experimental.dtb; do
+            name="$(basename "$dtb" .dtb)"
+            make O=/tmp/dt-build ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- -j"$(nproc)"               CHECK_DTBS=y "$dtb" 2>&1 | tee "$GITHUB_WORKSPACE/schema-logs/dtbs-$name.log"
+            rc=${PIPESTATUS[0]}
+            diag_cnt="$(grep -cE ':[0-9]+:[0-9]+:|^  ' "$GITHUB_WORKSPACE/schema-logs/dtbs-$name.log" || true)"
+            echo "dtbs_$name=rc:$rc,diag:$diag_cnt" >> "$GITHUB_WORKSPACE/schema-logs/RESULT.txt"
+            if [ "$rc" -ne 0 ]; then overall_rc=1; fi
+          done
+
+          cat "$GITHUB_WORKSPACE/schema-logs/RESULT.txt"
+          exit "$overall_rc"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: a235m-e8-schema-${{ github.sha }}
+          path: schema-logs/
+          if-no-files-found: warn
+          retention-days: 14

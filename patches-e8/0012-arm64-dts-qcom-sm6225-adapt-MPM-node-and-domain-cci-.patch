@@ -1,7 +1,7 @@
 From f2b0b8d3143163e2521c7ef60af51638bdade5bd Mon Sep 17 00:00:00 2001
 From: Khaje Core <khaje-core@localhost>
 Date: Fri, 4 Dec 2026 00:45:38 -0600
-Subject: [PATCH 12/12] arm64: dts: qcom: sm6225: adapt MPM node and
+Subject: [PATCH 12/36] arm64: dts: qcom: sm6225: adapt MPM node and
  domain-cci-pc to Linux 6.6 bindings
 
 Caught by dt-schema (CHECK_DTBS=y) on GitHub Actions run 47280286294:

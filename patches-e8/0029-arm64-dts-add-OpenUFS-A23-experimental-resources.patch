@@ -1,0 +1,46 @@
+From a4b0b8ba8f025162f08bcd4dbc76307607ba64e5 Mon Sep 17 00:00:00 2001
+From: Codex Integration <codex-integration@localhost>
+Date: Sat, 5 Dec 2026 22:15:28 -0600
+Subject: [PATCH 29/36] arm64: dts: add OpenUFS A23 experimental resources
+
+---
+ .../dts/qcom/openufs-a23-experimental.dts     | 27 +++++++++++++++++++
+ 1 file changed, 27 insertions(+)
+ create mode 100644 arch/arm64/boot/dts/qcom/openufs-a23-experimental.dts
+
+diff --git a/arch/arm64/boot/dts/qcom/openufs-a23-experimental.dts b/arch/arm64/boot/dts/qcom/openufs-a23-experimental.dts
+new file mode 100644
+index 000000000..441023897
+--- /dev/null
++++ b/arch/arm64/boot/dts/qcom/openufs-a23-experimental.dts
+@@ -0,0 +1,27 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/* Experimental UFS-only overlay for OpenUFS-A23 U2.
++ * This file is not included by the Antigravity integration target.
++ */
++
++#include "sm6225-samsung-a235m.dts"
++
++&ufs_mem_phy {
++	/* Stock A235M requests XO, CLKREF and PHY AUX for the QMP PHY. */
++	clocks = <&gcc GCC_UFS_CLKREF_CLK>,
++		 <&gcc GCC_UFS_PHY_PHY_AUX_CLK>,
++		 <&rpmcc RPM_SMD_XO_CLK_SRC>;
++	clock-names = "ref", "ref_aux", "qref";
++	status = "okay";
++};
++
++&ufs_mem_hc {
++	/* SID 0x100 is inherited from the SM6115 UFS binding. */
++	iommus = <&apps_smmu 0x100 0>;
++	status = "okay";
++};
++
++/*
++ * Interconnect endpoints are intentionally absent: the SM6115/SM6225
++ * provider in this tree has no UFS master/slave IDs. The host driver will
++ * therefore not probe until those endpoints are established separately.
++ */
+-- 
+2.56.1
+

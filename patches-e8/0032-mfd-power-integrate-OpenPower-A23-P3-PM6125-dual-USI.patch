@@ -1,0 +1,577 @@
+From 765f4d61a7fbbee3e9f02122fe9d0e187648d4ca Mon Sep 17 00:00:00 2001
+From: Codex Integration <codex-integration@localhost>
+Date: Sun, 6 Dec 2026 13:52:03 -0600
+Subject: [PATCH 32/36] mfd/power: integrate OpenPower-A23 P3 (PM6125 dual-USID
+ + Samsung boundaries)
+
+Integrates OpenPower-A23 P3 commits from branch openpower-a23-p3:
+  - 719d7ecef: mfd: qcom-spmi-pmic: recognize PM6125 dual USID
+  - 640769ebc: mfd: add S2MU106 Linux 6.6 integration boundary
+  - 75698d94c: power: add S2MU106 and HL7132 integration boundaries
+  - d6e7f0836: mfd: add A23 auxiliary power device bindings
+
+Integration conflict resolutions:
+  - Deduplicated MFD_S2MU106 entries in drivers/mfd/Kconfig and Makefile.
+  - Removed duplicate s2dps01a01,display_backlight match from
+    openpower-a23-aux.c so OpenDisplay drivers/video/backlight/s2dps01a01.c
+    is the sole owner of I2C 0x66 (still disabled in DT).
+  - Added arch/arm64/configs/openpower-a235m.config staging Samsung
+    boundaries as modules (=m).
+---
+ .../bindings/mfd/samsung,s2dps01a01.yaml      | 21 ++++++
+ .../bindings/mfd/samsung,s2mu106.yaml         | 25 +++++++
+ .../bindings/power/supply/halo,hl7132.yaml    | 21 ++++++
+ .../bindings/regulator/samsung,s2mpb03.yaml   | 21 ++++++
+ .../boot/dts/qcom/openpower-a23-pm6125.dtsi   | 44 ++++++++++++
+ arch/arm64/configs/openpower-a235m.config     | 16 +++++
+ drivers/mfd/Kconfig                           | 18 +++++
+ drivers/mfd/Makefile                          |  2 +
+ drivers/mfd/openpower-a23-aux.c               | 41 +++++++++++
+ drivers/mfd/qcom-spmi-pmic.c                  |  2 +
+ drivers/mfd/s2mu106.c                         | 72 +++++++++++++++++++
+ drivers/power/supply/Kconfig                  | 15 ++++
+ drivers/power/supply/Makefile                 |  2 +
+ drivers/power/supply/hl7132.c                 | 43 +++++++++++
+ drivers/power/supply/s2mu106-power.c          | 71 ++++++++++++++++++
+ 15 files changed, 414 insertions(+)
+ create mode 100644 Documentation/devicetree/bindings/mfd/samsung,s2dps01a01.yaml
+ create mode 100644 Documentation/devicetree/bindings/mfd/samsung,s2mu106.yaml
+ create mode 100644 Documentation/devicetree/bindings/power/supply/halo,hl7132.yaml
+ create mode 100644 Documentation/devicetree/bindings/regulator/samsung,s2mpb03.yaml
+ create mode 100644 arch/arm64/boot/dts/qcom/openpower-a23-pm6125.dtsi
+ create mode 100644 arch/arm64/configs/openpower-a235m.config
+ create mode 100644 drivers/mfd/openpower-a23-aux.c
+ create mode 100644 drivers/mfd/s2mu106.c
+ create mode 100644 drivers/power/supply/hl7132.c
+ create mode 100644 drivers/power/supply/s2mu106-power.c
+
+diff --git a/Documentation/devicetree/bindings/mfd/samsung,s2dps01a01.yaml b/Documentation/devicetree/bindings/mfd/samsung,s2dps01a01.yaml
+new file mode 100644
+index 000000000..cc6ffc292
+--- /dev/null
++++ b/Documentation/devicetree/bindings/mfd/samsung,s2dps01a01.yaml
+@@ -0,0 +1,21 @@
++%YAML 1.2
++---
++$id: http://devicetree.org/schemas/mfd/samsung,s2dps01a01.yaml#
++$schema: http://devicetree.org/meta-schemas/core.yaml#
++
++title: Samsung S2DPS01A01 display power device
++
++maintainers:
++  - OpenPower-A23 contributors
++
++properties:
++  compatible:
++    const: s2dps01a01,display_backlight
++  reg:
++    const: 0x66
++
++required:
++  - compatible
++  - reg
++
++additionalProperties: true
+diff --git a/Documentation/devicetree/bindings/mfd/samsung,s2mu106.yaml b/Documentation/devicetree/bindings/mfd/samsung,s2mu106.yaml
+new file mode 100644
+index 000000000..d441976b7
+--- /dev/null
++++ b/Documentation/devicetree/bindings/mfd/samsung,s2mu106.yaml
+@@ -0,0 +1,25 @@
++%YAML 1.2
++---
++$id: http://devicetree.org/schemas/mfd/samsung,s2mu106.yaml#
++$schema: http://devicetree.org/meta-schemas/core.yaml#
++
++title: Samsung S2MU106 multi-function device
++
++maintainers:
++  - OpenPower-A23 contributors
++
++properties:
++  compatible:
++    const: samsung,s2mu106mfd
++  reg:
++    maxItems: 1
++  interrupts:
++    maxItems: 1
++  interrupt-names:
++    const: irq
++
++required:
++  - compatible
++  - reg
++
++additionalProperties: true
+diff --git a/Documentation/devicetree/bindings/power/supply/halo,hl7132.yaml b/Documentation/devicetree/bindings/power/supply/halo,hl7132.yaml
+new file mode 100644
+index 000000000..87a097ef5
+--- /dev/null
++++ b/Documentation/devicetree/bindings/power/supply/halo,hl7132.yaml
+@@ -0,0 +1,21 @@
++%YAML 1.2
++---
++$id: http://devicetree.org/schemas/power/supply/halo,hl7132.yaml#
++$schema: http://devicetree.org/meta-schemas/core.yaml#
++
++title: Halo HL7132 direct charger
++
++maintainers:
++  - OpenPower-A23 contributors
++
++properties:
++  compatible:
++    const: halo,hl7132
++  reg:
++    maxItems: 1
++
++required:
++  - compatible
++  - reg
++
++additionalProperties: true
+diff --git a/Documentation/devicetree/bindings/regulator/samsung,s2mpb03.yaml b/Documentation/devicetree/bindings/regulator/samsung,s2mpb03.yaml
+new file mode 100644
+index 000000000..536783905
+--- /dev/null
++++ b/Documentation/devicetree/bindings/regulator/samsung,s2mpb03.yaml
+@@ -0,0 +1,21 @@
++%YAML 1.2
++---
++$id: http://devicetree.org/schemas/regulator/samsung,s2mpb03.yaml#
++$schema: http://devicetree.org/meta-schemas/core.yaml#
++
++title: Samsung S2MPB03 auxiliary regulator
++
++maintainers:
++  - OpenPower-A23 contributors
++
++properties:
++  compatible:
++    const: samsung,s2mpb03
++  reg:
++    const: 0x56
++
++required:
++  - compatible
++  - reg
++
++additionalProperties: true
+diff --git a/arch/arm64/boot/dts/qcom/openpower-a23-pm6125.dtsi b/arch/arm64/boot/dts/qcom/openpower-a23-pm6125.dtsi
+new file mode 100644
+index 000000000..a19f936bf
+--- /dev/null
++++ b/arch/arm64/boot/dts/qcom/openpower-a23-pm6125.dtsi
+@@ -0,0 +1,44 @@
++// SPDX-License-Identifier: BSD-3-Clause
++/*
++ * OpenPower-A23 PM6125/UFS fragment.
++ * Include after the Khaje-compatible SoC description. The board DTS must
++ * provide spmi_bus, rpm_requests, the UFS controller/PHY and the panel GPIOs.
++ */
++#include "pm6125.dtsi"
++
++&rpm_requests {
++	openpower_regulators: regulators-openpower {
++		compatible = "qcom,rpm-pm6125-regulators";
++
++		vreg_l4_ufs: l4 {
++			regulator-name = "pm6125_l4";
++			regulator-min-microvolt = <720000>;
++			regulator-max-microvolt = <1050000>;
++		};
++		vreg_l11_ufs: l11 {
++			regulator-name = "pm6125_l11";
++			regulator-min-microvolt = <1700000>;
++			regulator-max-microvolt = <1953000>;
++		};
++		vreg_l18_ufs: l18 {
++			regulator-name = "pm6125_l18";
++			regulator-min-microvolt = <1100000>;
++			regulator-max-microvolt = <1300000>;
++		};
++		vreg_l24_ufs: l24 {
++			regulator-name = "pm6125_l24";
++			regulator-min-microvolt = <2950000>;
++			regulator-max-microvolt = <3544000>;
++		};
++	};
++};
++
++&ufs_mem_hc {
++	vcc-supply = <&vreg_l24_ufs>;
++	vccq2-supply = <&vreg_l11_ufs>;
++};
++
++&ufs_mem_phy {
++	vdda-phy-supply = <&vreg_l4_ufs>;
++	vdda-pll-supply = <&vreg_l18_ufs>;
++};
+diff --git a/arch/arm64/configs/openpower-a235m.config b/arch/arm64/configs/openpower-a235m.config
+new file mode 100644
+index 000000000..9d0583410
+--- /dev/null
++++ b/arch/arm64/configs/openpower-a235m.config
+@@ -0,0 +1,16 @@
++# OpenPower-A23 P3 integration fragment (Linux 6.6.163)
++# PM6125 SPMI/RPM core stays built-in; Samsung boundary drivers are built as
++# modules (=m) for in-tree compilation/symbol audit without activating hardware.
++CONFIG_MFD_SPMI_PMIC=y
++CONFIG_REGULATOR_QCOM_SPMI=y
++CONFIG_REGULATOR_QCOM_SMD_RPM=y
++CONFIG_PINCTRL_QCOM_SPMI_PMIC=y
++CONFIG_QCOM_SPMI_ADC5=y
++CONFIG_QCOM_SPMI_ADC_TM5=y
++CONFIG_QCOM_SPMI_TEMP_ALARM=y
++CONFIG_RTC_DRV_PM8XXX=y
++CONFIG_SPMI_PMIC_CLKDIV=y
++CONFIG_MFD_S2MU106=m
++CONFIG_S2MU106_POWER=m
++CONFIG_CHARGER_HL7132=m
++CONFIG_MFD_OPENPOWER_A23_AUX=m
+diff --git a/drivers/mfd/Kconfig b/drivers/mfd/Kconfig
+index cfb22fb7b..f8fe9a7cd 100644
+--- a/drivers/mfd/Kconfig
++++ b/drivers/mfd/Kconfig
+@@ -1176,6 +1176,24 @@ config MFD_SPMI_PMIC
+ 	  Say M here if you want to include support for the SPMI PMIC
+ 	  series as a module.  The module will be called "qcom-spmi-pmic".
+ 
++config MFD_S2MU106
++	tristate "Samsung S2MU106 multi-function device"
++	depends on I2C
++	select REGMAP_I2C
++	select MFD_CORE
++	help
++	  Enable the bus ownership and MFD core for the Samsung S2MU106 found
++	  in the Galaxy A23. Child charger, fuel-gauge, USB-PD, MUIC, OTG,
++	  power-meter and flash drivers are separate options.
++
++config MFD_OPENPOWER_A23_AUX
++	tristate "OpenPower-A23 auxiliary power-device bindings"
++	depends on I2C
++	help
++	  Bind the verified S2DPS01A01 display buck and S2MPB03 auxiliary
++	  regulator devices. Register programming remains disabled pending a
++	  reviewed Linux 6.6 port.
++
+ config MFD_SY7636A
+ 	tristate "Silergy SY7636A voltage regulator"
+ 	depends on I2C
+diff --git a/drivers/mfd/Makefile b/drivers/mfd/Makefile
+index db1ba39de..676c975a8 100644
+--- a/drivers/mfd/Makefile
++++ b/drivers/mfd/Makefile
+@@ -206,6 +206,8 @@ obj-$(CONFIG_MFD_OMAP_USB_HOST)	+= omap-usb-host.o omap-usb-tll.o
+ obj-$(CONFIG_MFD_PM8XXX) 	+= qcom-pm8xxx.o ssbi.o
+ obj-$(CONFIG_MFD_QCOM_RPM)	+= qcom_rpm.o
+ obj-$(CONFIG_MFD_SPMI_PMIC)	+= qcom-spmi-pmic.o
++obj-$(CONFIG_MFD_S2MU106)	+= s2mu106.o
++obj-$(CONFIG_MFD_OPENPOWER_A23_AUX)	+= openpower-a23-aux.o
+ obj-$(CONFIG_TPS65911_COMPARATOR)	+= tps65911-comparator.o
+ obj-$(CONFIG_MFD_TPS65090)	+= tps65090.o
+ obj-$(CONFIG_MFD_AAT2870_CORE)	+= aat2870-core.o
+diff --git a/drivers/mfd/openpower-a23-aux.c b/drivers/mfd/openpower-a23-aux.c
+new file mode 100644
+index 000000000..7bbf2bef0
+--- /dev/null
++++ b/drivers/mfd/openpower-a23-aux.c
+@@ -0,0 +1,41 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/*
++ * Identity-only binding for A23 auxiliary I2C power devices.
++ *
++ * P1 confirms both devices, but does not provide a safe register contract for
++ * Linux 6.6. Probe therefore records presence and performs no I2C transfer.
++ */
++#include <linux/i2c.h>
++#include <linux/module.h>
++
++static int openpower_aux_probe(struct i2c_client *client)
++{
++	dev_warn(&client->dev,
++		 "device present; register programming is blocked pending reviewed port\n");
++	return 0;
++}
++
++static const struct of_device_id openpower_aux_of_match[] = {
++	{ .compatible = "samsung,s2mpb03" },
++	{ }
++};
++MODULE_DEVICE_TABLE(of, openpower_aux_of_match);
++
++static const struct i2c_device_id openpower_aux_id[] = {
++	{ "s2mpb03" },
++	{ }
++};
++MODULE_DEVICE_TABLE(i2c, openpower_aux_id);
++
++static struct i2c_driver openpower_aux_driver = {
++	.driver = {
++		.name = "openpower-a23-aux",
++		.of_match_table = openpower_aux_of_match,
++	},
++	.probe = openpower_aux_probe,
++	.id_table = openpower_aux_id,
++};
++module_i2c_driver(openpower_aux_driver);
++
++MODULE_DESCRIPTION("OpenPower-A23 auxiliary power-device identity binding");
++MODULE_LICENSE("GPL");
+diff --git a/drivers/mfd/qcom-spmi-pmic.c b/drivers/mfd/qcom-spmi-pmic.c
+index 8e449cff5..521a5cc7b 100644
+--- a/drivers/mfd/qcom-spmi-pmic.c
++++ b/drivers/mfd/qcom-spmi-pmic.c
+@@ -35,6 +35,8 @@ static DEFINE_MUTEX(pmic_spmi_revid_lock);
+ #define N_USIDS(n)		((void *)n)
+ 
+ static const struct of_device_id pmic_spmi_id_table[] = {
++	/* PM6125 exposes two USIDs on the A23 (SID0 and SID1). */
++	{ .compatible = "qcom,pm6125", .data = N_USIDS(2) },
+ 	{ .compatible = "qcom,pm660", .data = N_USIDS(2) },
+ 	{ .compatible = "qcom,pm660l", .data = N_USIDS(2) },
+ 	{ .compatible = "qcom,pm8004", .data = N_USIDS(2) },
+diff --git a/drivers/mfd/s2mu106.c b/drivers/mfd/s2mu106.c
+new file mode 100644
+index 000000000..e2145d263
+--- /dev/null
++++ b/drivers/mfd/s2mu106.c
+@@ -0,0 +1,72 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/*
++ * Samsung S2MU106 MFD core.
++ *
++ * This is the Linux 6.6 bus/ownership layer for the A23's S2MU106. Register
++ * programming belongs to child drivers; the core deliberately performs no
++ * identification read at probe because P1/P2 found no safe, universal
++ * side-effect-free identification contract for every S2MU106 revision.
++ */
++#include <linux/i2c.h>
++#include <linux/mfd/core.h>
++#include <linux/module.h>
++#include <linux/of.h>
++#include <linux/regmap.h>
++
++static const struct regmap_config s2mu106_regmap_config = {
++	.reg_bits = 8,
++	.val_bits = 8,
++	.max_register = 0xff,
++	.cache_type = REGCACHE_NONE,
++};
++
++static const struct mfd_cell s2mu106_cells[] = {
++	{ .name = "s2mu106-charger", .of_compatible = "s2mu106,charger" },
++	{ .name = "s2mu106-fuelgauge", .of_compatible = "s2mu106,fuelgauge" },
++	{ .name = "s2mu106-powermeter", .of_compatible = "s2mu106,powermeter" },
++	{ .name = "s2mu106-usbpd", .of_compatible = "s2mu106,usbpd" },
++	{ .name = "s2mu106-muic", .of_compatible = "s2mu106,muic" },
++	{ .name = "s2mu106-otg", .of_compatible = "s2mu106,otg" },
++	{ .name = "s2mu106-flash", .of_compatible = "s2mu106,flash" },
++};
++
++static int s2mu106_probe(struct i2c_client *client)
++{
++	struct regmap *regmap;
++
++	regmap = devm_regmap_init_i2c(client, &s2mu106_regmap_config);
++	if (IS_ERR(regmap))
++		return dev_err_probe(&client->dev, PTR_ERR(regmap),
++				     "failed to create register map\n");
++
++	i2c_set_clientdata(client, regmap);
++	return devm_mfd_add_devices(&client->dev, PLATFORM_DEVID_AUTO,
++				    s2mu106_cells, ARRAY_SIZE(s2mu106_cells),
++				    NULL, 0, NULL);
++}
++
++static const struct of_device_id s2mu106_of_match[] = {
++	{ .compatible = "samsung,s2mu106mfd" },
++	{ }
++};
++MODULE_DEVICE_TABLE(of, s2mu106_of_match);
++
++static const struct i2c_device_id s2mu106_id[] = {
++	{ "s2mu106" },
++	{ }
++};
++MODULE_DEVICE_TABLE(i2c, s2mu106_id);
++
++static struct i2c_driver s2mu106_driver = {
++	.driver = {
++		.name = "s2mu106",
++		.of_match_table = s2mu106_of_match,
++	},
++	.probe = s2mu106_probe,
++	.id_table = s2mu106_id,
++};
++module_i2c_driver(s2mu106_driver);
++
++MODULE_DESCRIPTION("Samsung S2MU106 MFD core");
++MODULE_AUTHOR("OpenPower-A23 contributors");
++MODULE_LICENSE("GPL");
+diff --git a/drivers/power/supply/Kconfig b/drivers/power/supply/Kconfig
+index a61bb1283..84cb280b3 100644
+--- a/drivers/power/supply/Kconfig
++++ b/drivers/power/supply/Kconfig
+@@ -952,4 +952,19 @@ config CHARGER_QCOM_SMB2
+ 	  adds support for the SMB2 switch mode battery charger found
+ 	  in PMI8998 and related PMICs.
+ 
++config S2MU106_POWER
++	tristate "Samsung S2MU106 power-supply integration"
++	depends on MFD_S2MU106 && POWER_SUPPLY
++	help
++	  Expose the S2MU106 charger, fuel-gauge and power-meter child devices
++	  through the Linux power_supply class. Telemetry conversion is deliberately
++	  staged until the Samsung register contract is reviewed.
++
++config CHARGER_HL7132
++	tristate "Halo HL7132 integration boundary"
++	depends on I2C
++	help
++	  Register the verified Halo HL7132 I2C device. APDO/PPS charging remains
++	  disabled until the Samsung policy dependencies are ported.
++
+ endif # POWER_SUPPLY
+diff --git a/drivers/power/supply/Makefile b/drivers/power/supply/Makefile
+index a8a9fa6de..b61cb8a64 100644
+--- a/drivers/power/supply/Makefile
++++ b/drivers/power/supply/Makefile
+@@ -7,6 +7,8 @@ power_supply-$(CONFIG_LEDS_TRIGGERS)	+= power_supply_leds.o
+ 
+ obj-$(CONFIG_POWER_SUPPLY)	+= power_supply.o
+ obj-$(CONFIG_POWER_SUPPLY_HWMON) += power_supply_hwmon.o
++obj-$(CONFIG_S2MU106_POWER) += s2mu106-power.o
++obj-$(CONFIG_CHARGER_HL7132) += hl7132.o
+ obj-$(CONFIG_GENERIC_ADC_BATTERY)	+= generic-adc-battery.o
+ 
+ obj-$(CONFIG_APM_POWER)		+= apm_power.o
+diff --git a/drivers/power/supply/hl7132.c b/drivers/power/supply/hl7132.c
+new file mode 100644
+index 000000000..76d98ce2a
+--- /dev/null
++++ b/drivers/power/supply/hl7132.c
+@@ -0,0 +1,43 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/*
++ * HL7132 Linux power_supply boundary.
++ *
++ * The Samsung driver is coupled to sec_direct_charger and private PD/APDO
++ * helpers. This driver registers the verified I2C identity only; it does not
++ * request APDO/PPS or write charger registers until those dependencies are
++ * replaced by upstream interfaces.
++ */
++#include <linux/i2c.h>
++#include <linux/module.h>
++
++static int hl7132_probe(struct i2c_client *client)
++{
++	dev_warn(&client->dev,
++		 "HL7132 detected; APDO/PPS policy port is not enabled yet\n");
++	return 0;
++}
++
++static const struct of_device_id hl7132_of_match[] = {
++	{ .compatible = "halo,hl7132" },
++	{ }
++};
++MODULE_DEVICE_TABLE(of, hl7132_of_match);
++
++static const struct i2c_device_id hl7132_id[] = {
++	{ "hl7132" },
++	{ }
++};
++MODULE_DEVICE_TABLE(i2c, hl7132_id);
++
++static struct i2c_driver hl7132_driver = {
++	.driver = {
++		.name = "hl7132",
++		.of_match_table = hl7132_of_match,
++	},
++	.probe = hl7132_probe,
++	.id_table = hl7132_id,
++};
++module_i2c_driver(hl7132_driver);
++
++MODULE_DESCRIPTION("HL7132 integration boundary");
++MODULE_LICENSE("GPL");
+diff --git a/drivers/power/supply/s2mu106-power.c b/drivers/power/supply/s2mu106-power.c
+new file mode 100644
+index 000000000..b9fc55e6b
+--- /dev/null
++++ b/drivers/power/supply/s2mu106-power.c
+@@ -0,0 +1,71 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/*
++ * Samsung S2MU106 power-supply integration boundary.
++ *
++ * Samsung's 4.19 implementation depends on sec_battery and private notifier
++ * APIs. Linux 6.6 uses power_supply instead. This first port keeps the child
++ * devices visible without issuing unreviewed register transactions; register
++ * maps and conversion formulas must be filled from the vendor headers before
++ * enabling telemetry on hardware.
++ */
++#include <linux/module.h>
++#include <linux/mod_devicetable.h>
++#include <linux/platform_device.h>
++#include <linux/power_supply.h>
++
++static const enum power_supply_property s2mu106_status_props[] = {
++	POWER_SUPPLY_PROP_STATUS,
++};
++
++static int s2mu106_status_get(struct power_supply *psy,
++				      enum power_supply_property psp,
++				      union power_supply_propval *val)
++{
++	if (psp != POWER_SUPPLY_PROP_STATUS)
++		return -EINVAL;
++
++	val->intval = POWER_SUPPLY_STATUS_UNKNOWN;
++	return 0;
++}
++
++static int s2mu106_power_probe(struct platform_device *pdev)
++{
++	struct power_supply_config cfg = { .drv_data = pdev };
++	struct power_supply_desc *desc;
++	struct power_supply *psy;
++
++	desc = devm_kzalloc(&pdev->dev, sizeof(*desc), GFP_KERNEL);
++	if (!desc)
++		return -ENOMEM;
++	desc->name = devm_kasprintf(&pdev->dev, GFP_KERNEL, "%s",
++				    dev_name(&pdev->dev));
++	desc->type = POWER_SUPPLY_TYPE_UNKNOWN;
++	desc->properties = s2mu106_status_props;
++	desc->num_properties = ARRAY_SIZE(s2mu106_status_props);
++	desc->get_property = s2mu106_status_get;
++	if (!desc->name)
++		return -ENOMEM;
++
++	dev_warn(&pdev->dev,
++		 "telemetry conversion is staged; no S2MU106 register access enabled\n");
++	psy = devm_power_supply_register(&pdev->dev, desc, &cfg);
++	return PTR_ERR_OR_ZERO(psy);
++}
++
++static const struct platform_device_id s2mu106_power_id[] = {
++	{ "s2mu106-charger" },
++	{ "s2mu106-fuelgauge" },
++	{ "s2mu106-powermeter" },
++	{ }
++};
++MODULE_DEVICE_TABLE(platform, s2mu106_power_id);
++
++static struct platform_driver s2mu106_power_driver = {
++	.probe = s2mu106_power_probe,
++	.id_table = s2mu106_power_id,
++	.driver = { .name = "s2mu106-power" },
++};
++module_platform_driver(s2mu106_power_driver);
++
++MODULE_DESCRIPTION("Samsung S2MU106 power-supply integration boundary");
++MODULE_LICENSE("GPL");
+-- 
+2.56.1
+

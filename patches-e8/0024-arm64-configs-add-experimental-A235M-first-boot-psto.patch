@@ -1,0 +1,26 @@
+From 1b48fd82c3ec309cd53ae2d8ce2f4d9236f6b675 Mon Sep 17 00:00:00 2001
+From: Codex Integration <codex-integration@localhost>
+Date: Fri, 4 Dec 2026 23:40:15 -0600
+Subject: [PATCH 24/36] arm64: configs: add experimental A235M first-boot
+ pstore diagnostic fragment
+
+---
+ arch/arm64/configs/a235m-first-boot-diag.config | 6 ++++++
+ 1 file changed, 6 insertions(+)
+ create mode 100644 arch/arm64/configs/a235m-first-boot-diag.config
+
+diff --git a/arch/arm64/configs/a235m-first-boot-diag.config b/arch/arm64/configs/a235m-first-boot-diag.config
+new file mode 100644
+index 000000000..4f8581d24
+--- /dev/null
++++ b/arch/arm64/configs/a235m-first-boot-diag.config
+@@ -0,0 +1,6 @@
++# Experimental Khaje Core 6.6 first-boot diagnostic Kconfig fragment (SM-A235M)
++# Enables persistent ramoops console and userspace pmsg (/dev/pmsg0) logging
++# into the verified 0x78c00000 / 1 MiB ramoops region (console-size=256 KiB,
++# pmsg-size=256 KiB) without altering the baseline 47400816731 configuration.
++CONFIG_PSTORE_CONSOLE=y
++CONFIG_PSTORE_PMSG=y
+-- 
+2.56.1
+

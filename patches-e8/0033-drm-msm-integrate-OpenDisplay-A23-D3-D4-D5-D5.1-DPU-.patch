@@ -1,0 +1,1035 @@
+From 0e08dbc9e62aff01a5047eab41c035d19f6d5aad Mon Sep 17 00:00:00 2001
+From: Codex Integration <codex-integration@localhost>
+Date: Sun, 6 Dec 2026 13:54:12 -0600
+Subject: [PATCH 33/36] drm/msm: integrate OpenDisplay-A23 D3/D4/D5/D5.1 (DPU
+ 6.10, DISPCC, NT36672C 90Hz, S2DPS01A01)
+
+Integrates OpenDisplay commits from a23-6.6-integration:
+  - 995f25fe1: drm/msm: add SM6225 SDE 6.10 catalog
+  - 5d50d1643: clk: qcom: add SM6225 DISPCC clock IDs
+  - 482e89b81: drm/panel: stage SM-A235M 90Hz display path
+  - 12df21748: drm/panel: import CSO PM6585JB3 vendor sequence (396 records)
+
+Integration fixes:
+  - Corrected Kconfig bool options DRM_MSM_DPU, DRM_MSM_DSI, and
+    DRM_MSM_DSI_7NM_PHY from =m to =y in khaje-core-a235m.config.
+  - Added SM6225_DISP_CC_* prefixed IDs in qcom,sm6225-dispcc.h and
+    overrode &mdss, &mdp, &mdss_dsi0, &mdss_dsi0_phy clocks in sm6225.dtsi
+    to eliminate the off-by-one numeric ID mismatch against sm6115-dispcc.h.
+  - Kept &i2c2, &display_backlight, &mdss, &mdp, &mdss_dsi0, &mdss_dsi0_phy,
+    and panel@0 disabled in sm6225-samsung-a235m.dts pending physical blockers.
+---
+ .../boot/dts/qcom/sm6225-samsung-a235m.dts    |  80 +++++
+ arch/arm64/boot/dts/qcom/sm6225.dtsi          |  32 +-
+ arch/arm64/configs/khaje-core-a235m.config    |  11 +
+ drivers/clk/qcom/dispcc-sm6225.c              |  25 +-
+ .../msm/disp/dpu1/catalog/dpu_6_10_sm6225.h   | 159 +++++++++
+ .../gpu/drm/msm/disp/dpu1/dpu_hw_catalog.c    |   1 +
+ .../gpu/drm/msm/disp/dpu1/dpu_hw_catalog.h    |   1 +
+ drivers/gpu/drm/msm/disp/dpu1/dpu_kms.c       |   1 +
+ drivers/gpu/drm/panel/Kconfig                 |   8 +
+ drivers/gpu/drm/panel/Makefile                |   1 +
+ .../panel/panel-novatek-nt36672c-pm6585jb3.c  | 306 ++++++++++++++++++
+ drivers/video/backlight/Kconfig               |   8 +
+ drivers/video/backlight/Makefile              |   1 +
+ drivers/video/backlight/s2dps01a01.c          | 106 ++++++
+ .../dt-bindings/clock/qcom,sm6225-dispcc.h    |  59 ++++
+ 15 files changed, 773 insertions(+), 26 deletions(-)
+ create mode 100644 drivers/gpu/drm/msm/disp/dpu1/catalog/dpu_6_10_sm6225.h
+ create mode 100644 drivers/gpu/drm/panel/panel-novatek-nt36672c-pm6585jb3.c
+ create mode 100644 drivers/video/backlight/s2dps01a01.c
+ create mode 100644 include/dt-bindings/clock/qcom,sm6225-dispcc.h
+
+diff --git a/arch/arm64/boot/dts/qcom/sm6225-samsung-a235m.dts b/arch/arm64/boot/dts/qcom/sm6225-samsung-a235m.dts
+index a5ea08d6b..a4b2312e8 100644
+--- a/arch/arm64/boot/dts/qcom/sm6225-samsung-a235m.dts
++++ b/arch/arm64/boot/dts/qcom/sm6225-samsung-a235m.dts
+@@ -66,6 +66,30 @@ chosen {
+ 		stdout-path = "serial0:115200n8";
+ 	};
+ 
++	/*
++	 * Display rails are GPIO-switched fixed supplies in the Samsung DT.
++	 * Deliberately omit voltage properties: the 1.8 V metadata in the
++	 * downstream fixed-regulator nodes is not proof of the LCD VSP/VSN
++	 * output voltage. The electrical function is still being validated.
++	 */
++	lcd_vddi: regulator-lcd-vddi {
++		compatible = "regulator-fixed";
++		regulator-name = "lcd_vddi";
++		gpio = <&tlmm 47 GPIO_ACTIVE_HIGH>;
++	};
++
++	lcd_vsp: regulator-lcd-vsp {
++		compatible = "regulator-fixed";
++		regulator-name = "lcd_vsp";
++		gpio = <&tlmm 48 GPIO_ACTIVE_HIGH>;
++	};
++
++	lcd_vsn: regulator-lcd-vsn {
++		compatible = "regulator-fixed";
++		regulator-name = "lcd_vsn";
++		gpio = <&tlmm 49 GPIO_ACTIVE_HIGH>;
++	};
++
+ 	gpio-keys {
+ 		compatible = "gpio-keys";
+ 		label = "gpio-keys";
+@@ -395,3 +419,59 @@ &usb_hsphy {
+ 	vdda33-supply = <&vreg_l15a>;
+ 	status = "okay";
+ };
++
++/*
++ * Native OpenDisplay staging nodes. Keep the display path disabled until the
++ * complete CSO vendor command table and external power-domain ownership are
++ * converted and reviewed. This records the verified wiring without enabling
++ * an unvalidated panel on a real handset.
++ */
++&i2c2 {
++	status = "disabled";
++
++	display_backlight: display_buck@66 {
++		compatible = "s2dps01a01,display_backlight";
++		reg = <0x66>;
++		status = "disabled";
++	};
++};
++
++&mdss {
++	status = "disabled";
++};
++
++&mdp {
++	status = "disabled";
++};
++
++&mdss_dsi0 {
++	status = "disabled";
++
++	panel@0 {
++		compatible = "samsung,nt36672c-pm6585jb3";
++		reg = <0>;
++		reset-gpios = <&tlmm 24 GPIO_ACTIVE_HIGH>;
++		vddi-supply = <&lcd_vddi>;
++		vsp-supply = <&lcd_vsp>;
++		vsn-supply = <&lcd_vsn>;
++		backlight = <&display_backlight>;
++		samsung,mdss_dsi_on_tx_cmds_revA = "W 0xFF 0x10\nW 0xFB 0x01\nW 0xB0 0x01\nW 0xC1 0x89 0x28 0x00 0x08 0x00 0xAA 0x02 0x0E 0x00 0x2B 0x00 0x07 0x0D 0xB7 0x0C 0xB7\nW 0xC2 0x1B 0xA0\nW 0xFF 0x20\nW 0xFB 0x01\nW 0x01 0x66\nW 0x06 0x64\nW 0x07 0x28\nW 0x17 0x66\nW 0x1B 0x01\nW 0x1F 0x02\nW 0x20 0x03\nW 0x5C 0x90\nW 0x5E 0xB0\nW 0x69 0xD0\nW 0x95 0xD1\nW 0x96 0xD1\nW 0xF2 0x66\nW 0xF3 0x54\nW 0xF4 0x66\nW 0xF5 0x54\nW 0xF6 0x66\nW 0xF7 0x54\nW 0xF8 0x66\nW 0xF9 0x54\nW 0xFF 0x21\nW 0xFB 0x01\nW 0xFF 0x24\nW 0xFB 0x01\nW 0x00 0x26\nW 0x01 0x13\nW 0x02 0x27\nW 0x03 0x15\nW 0x04 0x28\nW 0x05 0x17\nW 0x07 0x24\nW 0x08 0x24\nW 0x0A 0x22\nW 0x0C 0x10\nW 0x0D 0x0F\nW 0x0E 0x01\nW 0x10 0x2D\nW 0x11 0x2F\nW 0x12 0x31\nW 0x13 0x33\nW 0x15 0x0B\nW 0x17 0x0C\nW 0x18 0x26\nW 0x19 0x13\nW 0x1A 0x27\nW 0x1B 0x15\nW 0x1C 0x28\nW 0x1D 0x17\nW 0x1F 0x24\nW 0x20 0x24\nW 0x22 0x22\nW 0x24 0x10\nW 0x25 0x0F\nW 0x26 0x01\nW 0x28 0x2C\nW 0x29 0x2E\nW 0x2A 0x30\nW 0x2B 0x32\nW 0x2F 0x0B\nW 0x31 0x0C\nW 0x32 0x09\nW 0x33 0x03\nW 0x34 0x03\nW 0x35 0x07\nW 0x36 0x3C\nW 0x4E 0x37\nW 0x4F 0x37\nW 0x53 0x37\nW 0x77 0x80\nW 0x79 0x22\nW 0x7A 0x03\nW 0x7B 0x8E\nW 0x7D 0x04\nW 0x80 0x04\nW 0x81 0x04\nW 0x82 0x13\nW 0x84 0x31\nW 0x85 0x13\nW 0x86 0x22\nW 0x87 0x31\nW 0x90 0x13\nW 0x92 0x31\nW 0x93 0x13\nW 0x94 0x22\nW 0x95 0x31\nW 0x9C 0xF4\nW 0x9D 0x01\nW 0xA0 0x0E\nW 0xA2 0x0E\nW 0xA3 0x03\nW 0xA4 0x04\nW 0xA5 0x04\nW 0xC4 0x80\nW 0xC6 0xC0\nW 0xC9 0x00\nW 0xD9 0x80\nW 0xE9 0x03\nW 0xFF 0x25\nW 0xFB 0x01\nW 0x0F 0x1B\nW 0x18 0x21\nW 0x19 0xE4\nW 0x21 0x40\nW 0x63 0x8F\nW 0x66 0x5D\nW 0x67 0x16\nW 0x68 0x58\nW 0x69 0x10\nW 0x6B 0x00\nW 0x70 0xE5\nW 0x71 0x6D\nW 0x77 0x62\nW 0x7E 0x2D\nW 0x84 0x78\nW 0x85 0x75\nW 0x8D 0x04\nW 0xC1 0xA9\nW 0xC2 0x5A\nW 0xC3 0x07\nW 0xC4 0x11\nW 0xC6 0x11\nW 0xF0 0x05\nW 0xEF 0x28\nW 0xF1 0x14\nW 0xFF 0x26\nW 0xFB 0x01\nW 0x00 0x10\nW 0x01 0xFB\nW 0x03 0x00\nW 0x04 0xFB\nW 0x05 0x08\nW 0x06 0x13\nW 0x08 0x13\nW 0x14 0x06\nW 0x15 0x01\nW 0x74 0xAF\nW 0x81 0x0E\nW 0x83 0x03\nW 0x84 0x03\nW 0x85 0x01\nW 0x86 0x03\nW 0x87 0x01\nW 0x88 0x07\nW 0x8A 0x1A\nW 0x8B 0x11\nW 0x8C 0x24\nW 0x8E 0x42\nW 0x8F 0x11\nW 0x90 0x11\nW 0x91 0x11\nW 0x9A 0x80\nW 0x9B 0x04\nW 0x9C 0x00\nW 0x9D 0x00\nW 0x9E 0x00\nW 0xFF 0x27\nW 0xFB 0x01\nW 0x01 0x68\nW 0x20 0x81\nW 0x21 0x6F\nW 0x25 0x81\nW 0x26 0x97\nW 0x3F 0x10\nW 0x40 0x55\nW 0x43 0x10\nW 0x4E 0x05\nW 0x6E 0x12\nW 0x6F 0x00\nW 0x70 0x00\nW 0x71 0x00\nW 0x72 0x00\nW 0x73 0x76\nW 0x74 0x10\nW 0x75 0x32\nW 0x76 0x54\nW 0x77 0x00\nW 0x7D 0x09\nW 0x7E 0x6B\nW 0x80 0x27\nW 0x82 0x09\nW 0x83 0x6B\nW 0x88 0x03\nW 0x89 0x03\nW 0xE3 0x01\nW 0xE4 0xE9\nW 0xE5 0x02\nW 0xE6 0xDE\nW 0xE9 0x02\nW 0xEA 0x1E\nW 0xEB 0x03\nW 0xEC 0x2D\nW 0xFF 0x2A\nW 0xFB 0x01\nW 0x00 0x91\nW 0x03 0x20\nW 0x06 0x06\nW 0x07 0x50\nW 0x0A 0x60\nW 0x0C 0x04\nW 0x0D 0x40\nW 0x0F 0x01\nW 0x11 0xE1\nW 0x15 0x0F\nW 0x16 0xBE\nW 0x19 0x0F\nW 0x1A 0x92\nW 0x1B 0x12\nW 0x1D 0x36\nW 0x1E 0x3F\nW 0x1F 0x48\nW 0x20 0x3F\nW 0x27 0x00\nW 0x28 0xFD\nW 0x29 0x0B\nW 0x2A 0x1B\nW 0x2D 0x0B\nW 0x2F 0x01\nW 0x30 0x85\nW 0x31 0xB4\nW 0x33 0x22\nW 0x34 0xFF\nW 0x35 0x3F\nW 0x36 0x05\nW 0x37 0xF9\nW 0x38 0x44\nW 0x39 0x00\nW 0x3A 0x85\nW 0x45 0x04\nW 0x46 0x40\nW 0x48 0x01\nW 0x4A 0xE1\nW 0x4E 0x0F\nW 0x4F 0xBE\nW 0x52 0x0F\nW 0x53 0x92\nW 0x54 0x12\nW 0x56 0x36\nW 0x57 0x57\nW 0x58 0x61\nW 0x59 0x57\nW 0x60 0x00\nW 0x61 0xFD\nW 0x62 0x05\nW 0x63 0x79\nW 0x65 0x08\nW 0x66 0x01\nW 0x67 0x43\nW 0x68 0xC9\nW 0x69 0x32\nW 0x6A 0xE3\nW 0x6B 0xFF\nW 0x6C 0x2E\nW 0x6D 0xA3\nW 0x6E 0xFB\nW 0x6F 0x31\nW 0x70 0xA0\nW 0x71 0x43\nW 0x7A 0x09\nW 0x7B 0x40\nW 0x7F 0xF0\nW 0x83 0x0F\nW 0x84 0xBE\nW 0x87 0x0F\nW 0x88 0x92\nW 0x89 0x12\nW 0x8B 0x36\nW 0x8C 0x7E\nW 0x8D 0x7E\nW 0x8E 0x7E\nW 0xFF 0x2C\nW 0xFB 0x01\nW 0x03 0x15\nW 0x04 0x15\nW 0x05 0x15\nW 0x0D 0x06\nW 0x0E 0x56\nW 0x17 0x4E\nW 0x18 0x4E\nW 0x19 0x4E\nW 0x2D 0xAF\nW 0x2F 0x10\nW 0x30 0xFC\nW 0x32 0x00\nW 0x33 0xFC\nW 0x35 0x19\nW 0x37 0x19\nW 0x4D 0x15\nW 0x4E 0x04\nW 0x4F 0x09\nW 0x56 0x1B\nW 0x58 0x1B\nW 0x59 0x1B\nW 0x62 0x6D\nW 0x6B 0x6A\nW 0x6C 0x6A\nW 0x6D 0x6A\nW 0x80 0xAF\nW 0x81 0x10\nW 0x82 0xFC\nW 0x84 0x00\nW 0x85 0xFC\nW 0x87 0x20\nW 0x89 0x20\nW 0x9E 0x04\nW 0x9F 0x1E\nW 0xFF 0xE0\nW 0xFB 0x01\nW 0x35 0x82\nW 0xFF 0xF0\nW 0xFB 0x01\nW 0x1C 0x01\nW 0x33 0x01\nW 0x5A 0x00\nW 0xFF 0xD0\nW 0xFB 0x01\nW 0x53 0x22\nW 0x54 0x02\nW 0xFF 0xC0\nW 0xFB 0x01\nW 0x9C 0x11\nW 0x9D 0x11\nW 0xFF 0x2B\nW 0xFB 0x01\nW 0xB7 0x1A\nW 0xB8 0x19\nW 0xC0 0x03\nW 0xFF 0xF0\nW 0xFB 0x01\nW 0xD2 0x50\nW 0xFF 0x23\nW 0xFB 0x01\nW 0x00 0x00\nW 0x07 0x60\nW 0x08 0x06\nW 0x09 0x1C\nW 0x0A 0x2B\nW 0x0B 0x2B\nW 0x0C 0x2B\nW 0x0D 0x00\nW 0x10 0x50\nW 0x11 0x01\nW 0x12 0x95\nW 0x15 0x68\nW 0x16 0x0B\nW 0x19 0x00\nW 0x1A 0x00\nW 0x1B 0x00\nW 0x1C 0x00\nW 0x1D 0x01\nW 0x1E 0x03\nW 0x1F 0x05\nW 0x20 0x0C\nW 0x21 0x13\nW 0x22 0x17\nW 0x23 0x1D\nW 0x24 0x23\nW 0x25 0x2C\nW 0x26 0x33\nW 0x27 0x39\nW 0x28 0x3F\nW 0x29 0x3F\nW 0x2A 0x3F\nW 0x2B 0x3F\nW 0x30 0xFF\nW 0x31 0xFE\nW 0x32 0xFD\nW 0x33 0xFC\nW 0x34 0xFB\nW 0x35 0xFA\nW 0x36 0xF9\nW 0x37 0xF7\nW 0x38 0xF5\nW 0x39 0xF3\nW 0x3A 0xF1\nW 0x3B 0xEE\nW 0x3D 0xEC\nW 0x3F 0xEA\nW 0x40 0xE8\nW 0x41 0xE6\nW 0x04 0x00\nW 0xA0 0x11\nW 0xFF 0x10\nW 0xFB 0x01\nW 0x53 0x2C\nW 0x55 0x01\nW 0x68 0x00 0x01\n          W 0x11\nDelay 105ms\nW 0x29";
++		samsung,mdss_dsi_off_tx_cmds_revA = "W 0x28\nDelay 20ms\nW 0x10\nDelay 60ms";
++		status = "disabled";
++
++		port {
++			panel_in: endpoint {
++				remote-endpoint = <&mdss_dsi0_out>;
++			};
++		};
++	};
++};
++
++&mdss_dsi0_out {
++	data-lanes = <0 1 2 3>;
++	remote-endpoint = <&panel_in>;
++};
++
++&mdss_dsi0_phy {
++	status = "disabled";
++};
+diff --git a/arch/arm64/boot/dts/qcom/sm6225.dtsi b/arch/arm64/boot/dts/qcom/sm6225.dtsi
+index 87757f1fb..b63146580 100644
+--- a/arch/arm64/boot/dts/qcom/sm6225.dtsi
++++ b/arch/arm64/boot/dts/qcom/sm6225.dtsi
+@@ -203,6 +203,8 @@ &gcc {
+ 
+ &dispcc {
+ 	compatible = "qcom,sm6225-dispcc";
++	/delete-property/ #reset-cells;
++	/delete-property/ #power-domain-cells;
+ };
+ 
+ &gpucc {
+@@ -306,15 +308,41 @@ &ufs_mem_phy {
+ 
+ /* MDSS requires DISP_CC_MDSS_AHB_CLK across power cycles for UBWC init */
+ &mdss {
++	compatible = "qcom,sm6225-mdss", "qcom,sm6115-mdss";
++	/* The 4.19 Khaje DISPCC has no GDSC provider; DPU/DSI use RPMPD. */
++	/delete-property/ power-domains;
+ 	clocks = <&gcc GCC_DISP_AHB_CLK>,
+-		 <&dispcc DISP_CC_MDSS_AHB_CLK>,
++		 <&dispcc SM6225_DISP_CC_MDSS_AHB_CLK>,
+ 		 <&gcc GCC_DISP_HF_AXI_CLK>,
+-		 <&dispcc DISP_CC_MDSS_MDP_CLK>;
++		 <&dispcc SM6225_DISP_CC_MDSS_MDP_CLK>;
++};
++
++&mdp {
++	compatible = "qcom,sm6225-dpu", "qcom,sm6115-dpu";
++	clocks = <&gcc GCC_DISP_HF_AXI_CLK>,
++		 <&dispcc SM6225_DISP_CC_MDSS_AHB_CLK>,
++		 <&dispcc SM6225_DISP_CC_MDSS_MDP_CLK>,
++		 <&dispcc SM6225_DISP_CC_MDSS_MDP_LUT_CLK>,
++		 <&dispcc SM6225_DISP_CC_MDSS_ROT_CLK>,
++		 <&dispcc SM6225_DISP_CC_MDSS_VSYNC_CLK>;
++};
++
++&mdss_dsi0 {
++	clocks = <&dispcc SM6225_DISP_CC_MDSS_BYTE0_CLK>,
++		 <&dispcc SM6225_DISP_CC_MDSS_BYTE0_INTF_CLK>,
++		 <&dispcc SM6225_DISP_CC_MDSS_PCLK0_CLK>,
++		 <&dispcc SM6225_DISP_CC_MDSS_ESC0_CLK>,
++		 <&dispcc SM6225_DISP_CC_MDSS_AHB_CLK>,
++		 <&gcc GCC_DISP_AHB_CLK>;
++	assigned-clocks = <&dispcc SM6225_DISP_CC_MDSS_BYTE0_CLK_SRC>,
++			  <&dispcc SM6225_DISP_CC_MDSS_PCLK0_CLK_SRC>;
+ };
+ 
+ /* DSI PHY on SM6225 is 7 nm v4.1 (SM6115 uses 14 nm) */
+ &mdss_dsi0_phy {
+ 	compatible = "qcom,sm6375-dsi-phy-7nm";
++	clocks = <&dispcc SM6225_DISP_CC_MDSS_AHB_CLK>,
++		 <&rpmcc RPM_SMD_XO_CLK_SRC>;
+ 	reg = <0x0 0x05e94400 0x0 0x200>,
+ 	      <0x0 0x05e94600 0x0 0x280>,
+ 	      <0x0 0x05e94900 0x0 0x260>;
+diff --git a/arch/arm64/configs/khaje-core-a235m.config b/arch/arm64/configs/khaje-core-a235m.config
+index c122999f7..69ed72bc5 100644
+--- a/arch/arm64/configs/khaje-core-a235m.config
++++ b/arch/arm64/configs/khaje-core-a235m.config
+@@ -18,6 +18,17 @@ CONFIG_SM_GCC_6225=y
+ CONFIG_SM_DISPCC_6225=m
+ CONFIG_SM_GPUCC_6225=m
+ 
++# OpenDisplay DRM/KMS staging (drivers are present; DT display path remains disabled)
++CONFIG_DRM=y
++CONFIG_DRM_MIPI_DSI=y
++CONFIG_DRM_MSM=m
++CONFIG_DRM_MSM_DPU=y
++CONFIG_DRM_MSM_DSI=y
++CONFIG_DRM_MSM_DSI_7NM_PHY=y
++CONFIG_DRM_PANEL_NOVATEK_NT36672C_PM6585JB3=m
++CONFIG_BACKLIGHT_CLASS_DEVICE=y
++CONFIG_BACKLIGHT_S2DPS01A01=m
++
+ # TLMM / Pinctrl & PMIC GPIOs
+ CONFIG_PINCTRL_MSM=y
+ CONFIG_PINCTRL_SM6115=y
+diff --git a/drivers/clk/qcom/dispcc-sm6225.c b/drivers/clk/qcom/dispcc-sm6225.c
+index 88c5c1d75..ebe612268 100644
+--- a/drivers/clk/qcom/dispcc-sm6225.c
++++ b/drivers/clk/qcom/dispcc-sm6225.c
+@@ -9,7 +9,7 @@
+ #include <linux/platform_device.h>
+ #include <linux/regmap.h>
+ 
+-#include <dt-bindings/clock/qcom,sm6115-dispcc.h>
++#include <dt-bindings/clock/qcom,sm6225-dispcc.h>
+ 
+ #include "clk-alpha-pll.h"
+ #include "clk-branch.h"
+@@ -17,8 +17,6 @@
+ #include "clk-regmap.h"
+ #include "clk-regmap-divider.h"
+ #include "common.h"
+-#include "gdsc.h"
+-#include "reset.h"
+ 
+ enum {
+ 	DT_BI_TCXO,
+@@ -502,19 +500,6 @@ static struct clk_branch disp_cc_mdss_vsync_clk = {
+ 	},
+ };
+ 
+-static struct gdsc mdss_gdsc = {
+-	.gdscr = 0x1004,
+-	.pd = {
+-		.name = "mdss_gdsc",
+-	},
+-	.pwrsts = PWRSTS_OFF_ON,
+-	.flags = HW_CTRL,
+-};
+-
+-static struct gdsc *disp_cc_sm6225_gdscs[] = {
+-	[MDSS_GDSC] = &mdss_gdsc,
+-};
+-
+ static struct clk_regmap *disp_cc_sm6225_clocks[] = {
+ 	[DISP_CC_MDSS_AHB_CLK] = &disp_cc_mdss_ahb_clk.clkr,
+ 	[DISP_CC_MDSS_AHB_CLK_SRC] = &disp_cc_mdss_ahb_clk_src.clkr,
+@@ -539,10 +524,6 @@ static struct clk_regmap *disp_cc_sm6225_clocks[] = {
+ 	[DISP_CC_PLL0] = &disp_cc_pll0.clkr,
+ };
+ 
+-static const struct qcom_reset_map disp_cc_sm6225_resets[] = {
+-	[DISP_CC_MDSS_CORE_BCR] = { 0x1000 },
+-};
+-
+ static const struct regmap_config disp_cc_sm6225_regmap_config = {
+ 	.reg_bits = 32,
+ 	.reg_stride = 4,
+@@ -555,10 +536,6 @@ static const struct qcom_cc_desc disp_cc_sm6225_desc = {
+ 	.config = &disp_cc_sm6225_regmap_config,
+ 	.clks = disp_cc_sm6225_clocks,
+ 	.num_clks = ARRAY_SIZE(disp_cc_sm6225_clocks),
+-	.resets = disp_cc_sm6225_resets,
+-	.num_resets = ARRAY_SIZE(disp_cc_sm6225_resets),
+-	.gdscs = disp_cc_sm6225_gdscs,
+-	.num_gdscs = ARRAY_SIZE(disp_cc_sm6225_gdscs),
+ };
+ 
+ static const struct of_device_id disp_cc_sm6225_match_table[] = {
+diff --git a/drivers/gpu/drm/msm/disp/dpu1/catalog/dpu_6_10_sm6225.h b/drivers/gpu/drm/msm/disp/dpu1/catalog/dpu_6_10_sm6225.h
+new file mode 100644
+index 000000000..eeac082f9
+--- /dev/null
++++ b/drivers/gpu/drm/msm/disp/dpu1/catalog/dpu_6_10_sm6225.h
+@@ -0,0 +1,159 @@
++/* SPDX-License-Identifier: GPL-2.0-only */
++/*
++ * Qualcomm SM6225 (Khaje) SDE 6.10.0 catalog.
++ *
++ * The block offsets and lengths are translated from the functional 4.19
++ * qcom,sde-kms DT: the downstream catalog's sde-off is 0x1000, matching the
++ * Linux 6.6 DPU child base at 0x5e01000.  No block is borrowed by SoC name.
++ */
++#ifndef _DPU_6_10_SM6225_H
++#define _DPU_6_10_SM6225_H
++
++static const struct dpu_caps sm6225_dpu_caps = {
++	.max_mixer_width = DEFAULT_DPU_LINE_WIDTH,
++	.max_mixer_blendstages = 0x4,
++	.qseed_type = DPU_SSPP_SCALER_QSEED3,
++	.has_dim_layer = true,
++	.has_idle_pc = true,
++	.max_linewidth = 0x800,
++	.pixel_ram_size = DEFAULT_PIXEL_RAM_SIZE,
++};
++
++static const struct dpu_mdp_cfg sm6225_mdp = {
++	.name = "top_0",
++	.base = 0x0, .len = 0x494,
++	.clk_ctrls = {
++		[DPU_CLK_CTRL_VIG0] = { .reg_off = 0x2ac, .bit_off = 0 },
++		[DPU_CLK_CTRL_DMA0] = { .reg_off = 0x2ac, .bit_off = 8 },
++	},
++};
++
++static const struct dpu_ctl_cfg sm6225_ctl[] = {
++	{
++		.name = "ctl_0", .id = CTL_0,
++		.base = 0x1000, .len = 0x1dc,
++		.features = BIT(DPU_CTL_ACTIVE_CFG),
++		.intr_start = DPU_IRQ_IDX(MDP_SSPP_TOP0_INTR2, 9),
++	},
++};
++
++static const struct dpu_sspp_cfg sm6225_sspp[] = {
++	{
++		.name = "sspp_0", .id = SSPP_VIG0,
++		.base = 0x4000, .len = 0x1f8,
++		.features = VIG_SC7180_MASK,
++		.sblk = &sm6115_vig_sblk_0,
++		.xin_id = 0,
++		.type = SSPP_TYPE_VIG,
++		.clk_ctrl = DPU_CLK_CTRL_VIG0,
++	}, {
++		.name = "sspp_8", .id = SSPP_DMA0,
++		.base = 0x24000, .len = 0x1f8,
++		.features = DMA_SDM845_MASK,
++		.sblk = &sdm845_dma_sblk_0,
++		.xin_id = 1,
++		.type = SSPP_TYPE_DMA,
++		.clk_ctrl = DPU_CLK_CTRL_DMA0,
++	},
++};
++
++static const struct dpu_lm_cfg sm6225_lm[] = {
++	{
++		.name = "lm_0", .id = LM_0,
++		.base = 0x44000, .len = 0x320,
++		.features = MIXER_QCM2290_MASK,
++		.sblk = &qcm2290_lm_sblk,
++		.lm_pair = 0,
++		.pingpong = PINGPONG_0,
++		.dspp = DSPP_0,
++	},
++};
++
++static const struct dpu_dspp_cfg sm6225_dspp[] = {
++	{
++		.name = "dspp_0", .id = DSPP_0,
++		.base = 0x54000, .len = 0x1800,
++		.features = DSPP_SC7180_MASK,
++		.sblk = &sdm845_dspp_sblk,
++	},
++};
++
++static const struct dpu_pingpong_cfg sm6225_pp[] = {
++	{
++		.name = "pingpong_0", .id = PINGPONG_0,
++		.base = 0x70000, .len = 0xd4,
++		.features = PINGPONG_SM8150_MASK,
++		.sblk = &sdm845_pp_sblk,
++		.merge_3d = 0,
++		.intr_done = DPU_IRQ_IDX(MDP_SSPP_TOP0_INTR, 8),
++	},
++};
++
++static const struct dpu_dsc_cfg sm6225_dsc[] = {
++	{
++		.name = "dsc_0", .id = DSC_0,
++		.base = 0x80000, .len = 0x140,
++		.features = BIT(DPU_DSC_OUTPUT_CTRL),
++	},
++};
++
++static const struct dpu_intf_cfg sm6225_intf[] = {
++	{
++		.name = "intf_1", .id = INTF_1,
++		.base = 0x6a800, .len = 0x2c0,
++		.features = INTF_SC7180_MASK,
++		.type = INTF_DSI,
++		.controller_id = MSM_DSI_CONTROLLER_0,
++		.prog_fetch_lines_worst_case = 24,
++		.intr_underrun = DPU_IRQ_IDX(MDP_SSPP_TOP0_INTR, 26),
++		.intr_vsync = DPU_IRQ_IDX(MDP_SSPP_TOP0_INTR, 27),
++		.intr_tear_rd_ptr = DPU_IRQ_IDX(MDP_INTF1_TEAR_INTR, 2),
++	},
++};
++
++static const struct dpu_perf_cfg sm6225_perf_data = {
++	.max_bw_low = 3200000,
++	.max_bw_high = 4300000,
++	.min_core_ib = 2400000,
++	.min_llcc_ib = 0,
++	.min_dram_ib = 1600000,
++	.min_prefill_lines = 24,
++	.danger_lut_tbl = { 0xff, 0xffff, 0x0 },
++	.safe_lut_tbl = { 0xfff0, 0xff00, 0xffff },
++	.qos_lut_tbl = {
++		{ .nentry = ARRAY_SIZE(sc7180_qos_linear),
++		  .entries = sc7180_qos_linear },
++		{ .nentry = ARRAY_SIZE(sc7180_qos_macrotile),
++		  .entries = sc7180_qos_macrotile },
++		{ .nentry = ARRAY_SIZE(sc7180_qos_nrt),
++		  .entries = sc7180_qos_nrt },
++	},
++	.cdp_cfg = {
++		{ .rd_enable = 1, .wr_enable = 1 },
++		{ .rd_enable = 1, .wr_enable = 0 },
++	},
++	.clk_inefficiency_factor = 105,
++	.bw_inefficiency_factor = 120,
++};
++
++static const struct dpu_mdss_version sm6225_mdss_ver = {
++	.core_major_ver = 6,
++	.core_minor_ver = 10,
++};
++
++const struct dpu_mdss_cfg dpu_sm6225_cfg = {
++	.mdss_ver = &sm6225_mdss_ver,
++	.caps = &sm6225_dpu_caps,
++	.mdp = &sm6225_mdp,
++	.ctl_count = ARRAY_SIZE(sm6225_ctl), .ctl = sm6225_ctl,
++	.sspp_count = ARRAY_SIZE(sm6225_sspp), .sspp = sm6225_sspp,
++	.mixer_count = ARRAY_SIZE(sm6225_lm), .mixer = sm6225_lm,
++	.dspp_count = ARRAY_SIZE(sm6225_dspp), .dspp = sm6225_dspp,
++	.dsc_count = ARRAY_SIZE(sm6225_dsc), .dsc = sm6225_dsc,
++	.pingpong_count = ARRAY_SIZE(sm6225_pp), .pingpong = sm6225_pp,
++	.intf_count = ARRAY_SIZE(sm6225_intf), .intf = sm6225_intf,
++	.vbif_count = ARRAY_SIZE(sdm845_vbif), .vbif = sdm845_vbif,
++	.perf = &sm6225_perf_data,
++};
++
++#endif
+diff --git a/drivers/gpu/drm/msm/disp/dpu1/dpu_hw_catalog.c b/drivers/gpu/drm/msm/disp/dpu1/dpu_hw_catalog.c
+index 77d09f961..2e6fa1146 100644
+--- a/drivers/gpu/drm/msm/disp/dpu1/dpu_hw_catalog.c
++++ b/drivers/gpu/drm/msm/disp/dpu1/dpu_hw_catalog.c
+@@ -717,6 +717,7 @@ static const struct dpu_qos_lut_entry sc7180_qos_nrt[] = {
+ #include "catalog/dpu_6_4_sm6350.h"
+ #include "catalog/dpu_6_5_qcm2290.h"
+ #include "catalog/dpu_6_9_sm6375.h"
++#include "catalog/dpu_6_10_sm6225.h"
+ 
+ #include "catalog/dpu_7_0_sm8350.h"
+ #include "catalog/dpu_7_2_sc7280.h"
+diff --git a/drivers/gpu/drm/msm/disp/dpu1/dpu_hw_catalog.h b/drivers/gpu/drm/msm/disp/dpu1/dpu_hw_catalog.h
+index 5a33b5a42..a3c2ab543 100644
+--- a/drivers/gpu/drm/msm/disp/dpu1/dpu_hw_catalog.h
++++ b/drivers/gpu/drm/msm/disp/dpu1/dpu_hw_catalog.h
+@@ -841,6 +841,7 @@ extern const struct dpu_mdss_cfg dpu_sm6125_cfg;
+ extern const struct dpu_mdss_cfg dpu_sm6350_cfg;
+ extern const struct dpu_mdss_cfg dpu_qcm2290_cfg;
+ extern const struct dpu_mdss_cfg dpu_sm6375_cfg;
++extern const struct dpu_mdss_cfg dpu_sm6225_cfg;
+ extern const struct dpu_mdss_cfg dpu_sm8350_cfg;
+ extern const struct dpu_mdss_cfg dpu_sc7280_cfg;
+ extern const struct dpu_mdss_cfg dpu_sc8280xp_cfg;
+diff --git a/drivers/gpu/drm/msm/disp/dpu1/dpu_kms.c b/drivers/gpu/drm/msm/disp/dpu1/dpu_kms.c
+index 4d93b5f78..a3d9528d3 100644
+--- a/drivers/gpu/drm/msm/disp/dpu1/dpu_kms.c
++++ b/drivers/gpu/drm/msm/disp/dpu1/dpu_kms.c
+@@ -1369,6 +1369,7 @@ static const struct of_device_id dpu_dt_match[] = {
+ 	{ .compatible = "qcom,sm6125-dpu", .data = &dpu_sm6125_cfg, },
+ 	{ .compatible = "qcom,sm6350-dpu", .data = &dpu_sm6350_cfg, },
+ 	{ .compatible = "qcom,sm6375-dpu", .data = &dpu_sm6375_cfg, },
++	{ .compatible = "qcom,sm6225-dpu", .data = &dpu_sm6225_cfg, },
+ 	{ .compatible = "qcom,sm8150-dpu", .data = &dpu_sm8150_cfg, },
+ 	{ .compatible = "qcom,sm8250-dpu", .data = &dpu_sm8250_cfg, },
+ 	{ .compatible = "qcom,sm8350-dpu", .data = &dpu_sm8350_cfg, },
+diff --git a/drivers/gpu/drm/panel/Kconfig b/drivers/gpu/drm/panel/Kconfig
+index 3a2f4a9f1..9b177243f 100644
+--- a/drivers/gpu/drm/panel/Kconfig
++++ b/drivers/gpu/drm/panel/Kconfig
+@@ -6,6 +6,14 @@ config DRM_PANEL
+ 	  Panel registration and lookup framework.
+ 
+ menu "Display Panels"
++
++config DRM_PANEL_NOVATEK_NT36672C_PM6585JB3
++	tristate "Novatek NT36672C CSO PM6585JB3 panel"
++	depends on OF && DRM_MIPI_DSI
++	depends on BACKLIGHT_CLASS_DEVICE
++ help
++  90 Hz-only native DRM panel description for the Samsung Galaxy A23
++  NT36672C/PM6585JB3. The unverified 60 Hz DFPS mode is not advertised.
+ 	depends on DRM && DRM_PANEL
+ 
+ config DRM_PANEL_ABT_Y030XX067A
+diff --git a/drivers/gpu/drm/panel/Makefile b/drivers/gpu/drm/panel/Makefile
+index 433e93d57..e58bd26e9 100644
+--- a/drivers/gpu/drm/panel/Makefile
++++ b/drivers/gpu/drm/panel/Makefile
+@@ -38,6 +38,7 @@ obj-$(CONFIG_DRM_PANEL_NOVATEK_NT35560) += panel-novatek-nt35560.o
+ obj-$(CONFIG_DRM_PANEL_NOVATEK_NT35950) += panel-novatek-nt35950.o
+ obj-$(CONFIG_DRM_PANEL_NOVATEK_NT36523) += panel-novatek-nt36523.o
+ obj-$(CONFIG_DRM_PANEL_NOVATEK_NT36672A) += panel-novatek-nt36672a.o
++obj-$(CONFIG_DRM_PANEL_NOVATEK_NT36672C_PM6585JB3) += panel-novatek-nt36672c-pm6585jb3.o
+ obj-$(CONFIG_DRM_PANEL_NOVATEK_NT39016) += panel-novatek-nt39016.o
+ obj-$(CONFIG_DRM_PANEL_MANTIX_MLAF057WE51) += panel-mantix-mlaf057we51.o
+ obj-$(CONFIG_DRM_PANEL_OLIMEX_LCD_OLINUXINO) += panel-olimex-lcd-olinuxino.o
+diff --git a/drivers/gpu/drm/panel/panel-novatek-nt36672c-pm6585jb3.c b/drivers/gpu/drm/panel/panel-novatek-nt36672c-pm6585jb3.c
+new file mode 100644
+index 000000000..57f8aecfa
+--- /dev/null
++++ b/drivers/gpu/drm/panel/panel-novatek-nt36672c-pm6585jb3.c
+@@ -0,0 +1,306 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/* Novatek NT36672C / CSO PM6585JB3, Samsung Galaxy A23 4G. */
++#include <linux/delay.h>
++#include <linux/gpio/consumer.h>
++#include <linux/module.h>
++#include <linux/of.h>
++#include <linux/regulator/consumer.h>
++#include <linux/slab.h>
++#include <linux/string.h>
++
++#include <drm/display/drm_dsc.h>
++#include <drm/display/drm_dsc_helper.h>
++#include <drm/drm_mipi_dsi.h>
++#include <drm/drm_modes.h>
++#include <drm/drm_panel.h>
++
++#include <video/mipi_display.h>
++
++struct nt36672c_pm6585jb3 {
++	struct drm_panel panel;
++	struct mipi_dsi_device *dsi;
++	struct regulator_bulk_data supplies[3];
++	struct gpio_desc *reset;
++	struct drm_dsc_config dsc;
++	const char *vendor_on;
++	bool prepared;
++};
++
++static inline struct nt36672c_pm6585jb3 *to_nt36672c(struct drm_panel *panel)
++{
++	return container_of(panel, struct nt36672c_pm6585jb3, panel);
++}
++
++/*
++ * Samsung's downstream property is the authoritative CSO PM6585JB3 stream.
++ * Its W records are encoded as generic-long packets (0x29 in the original
++ * qcom,mdss-dsi-on-command blob), while the terminal DCS 0x11/0x29 records
++ * are DCS short writes. Preserve the source order and delays byte-for-byte.
++ */
++static int nt36672c_send_vendor_on(struct nt36672c_pm6585jb3 *ctx)
++{
++	char *copy, *cursor, *line;
++	bool pps_sent = false;
++	int ret = 0;
++
++	copy = kstrdup(ctx->vendor_on, GFP_KERNEL);
++	if (!copy)
++		return -ENOMEM;
++	cursor = copy;
++	while ((line = strsep(&cursor, "\n")) != NULL) {
++		char *token, *payload_text;
++		u8 payload[64];
++		unsigned int delay;
++		int len = 0;
++
++		if (!*line)
++			continue;
++		if (!strncmp(line, "Delay ", 6)) {
++			ret = kstrtouint(line + 6, 0, &delay);
++			if (ret)
++				break;
++			msleep(delay);
++			continue;
++		}
++		if (line[0] != 'W' || line[1] != ' ')
++			continue;
++
++		payload_text = line + 2;
++		while ((token = strsep(&payload_text, " \t")) != NULL) {
++			if (!*token)
++				continue;
++			if (len == ARRAY_SIZE(payload)) {
++				ret = -EOVERFLOW;
++				break;
++			}
++			ret = kstrtou8(token, 0, &payload[len]);
++			if (ret)
++				break;
++			len++;
++		}
++		if (ret)
++			break;
++		if (!len)
++			continue;
++
++		/* The downstream host emits DSC PPS immediately before DCS sleep-out. */
++		if (len == 1 && payload[0] == MIPI_DCS_EXIT_SLEEP_MODE && !pps_sent) {
++			struct drm_dsc_picture_parameter_set pps;
++
++			drm_dsc_pps_payload_pack(&pps, &ctx->dsc);
++			ret = mipi_dsi_picture_parameter_set(ctx->dsi, &pps);
++			if (ret < 0)
++				break;
++			pps_sent = true;
++		}
++
++		if (len == 1 && (payload[0] == MIPI_DCS_EXIT_SLEEP_MODE ||
++					  payload[0] == MIPI_DCS_SET_DISPLAY_ON)) {
++			struct mipi_dsi_msg msg = {
++				.channel = ctx->dsi->channel,
++				.type = MIPI_DSI_DCS_SHORT_WRITE,
++				.flags = MIPI_DSI_MSG_USE_LPM,
++				.tx_buf = payload,
++				.tx_len = len,
++			};
++
++			ret = mipi_dsi_device_transfer(ctx->dsi, &msg);
++		} else {
++			struct mipi_dsi_msg msg = {
++				.channel = ctx->dsi->channel,
++				.type = MIPI_DSI_GENERIC_LONG_WRITE,
++				.flags = MIPI_DSI_MSG_USE_LPM,
++				.tx_buf = payload,
++				.tx_len = len,
++			};
++
++			ret = mipi_dsi_device_transfer(ctx->dsi, &msg);
++		}
++		if (ret < 0)
++			break;
++	}
++	kfree(copy);
++	if (!ret && !pps_sent)
++		ret = -EINVAL;
++	return ret < 0 ? ret : 0;
++}
++
++static int nt36672c_prepare(struct drm_panel *panel)
++{
++	struct nt36672c_pm6585jb3 *ctx = to_nt36672c(panel);
++	int ret;
++
++	if (ctx->prepared)
++		return 0;
++
++	ret = regulator_enable(ctx->supplies[0].consumer);
++	if (ret)
++		return ret;
++	msleep(1);
++	ret = regulator_enable(ctx->supplies[1].consumer);
++	if (ret)
++		goto err_vddi;
++	msleep(2);
++	ret = regulator_enable(ctx->supplies[2].consumer);
++	if (ret)
++		goto err_vsp;
++	msleep(13);
++
++	/* Downstream reset sequence is 1 ms level transitions; no voltage is
++	 * assigned to the reset fixed-regulator in this native driver. */
++	gpiod_set_value_cansleep(ctx->reset, 1);
++	msleep(1);
++	gpiod_set_value_cansleep(ctx->reset, 0);
++	msleep(1);
++	gpiod_set_value_cansleep(ctx->reset, 1);
++	msleep(10);
++
++	ret = nt36672c_send_vendor_on(ctx);
++	if (ret < 0)
++		goto err_power;
++	ctx->prepared = true;
++	return 0;
++
++err_power:
++	gpiod_set_value_cansleep(ctx->reset, 0);
++	regulator_disable(ctx->supplies[2].consumer);
++err_vsp:
++	regulator_disable(ctx->supplies[1].consumer);
++err_vddi:
++	regulator_disable(ctx->supplies[0].consumer);
++	return ret;
++}
++
++static int nt36672c_unprepare(struct drm_panel *panel)
++{
++	struct nt36672c_pm6585jb3 *ctx = to_nt36672c(panel);
++	int ret;
++
++	if (!ctx->prepared)
++		return 0;
++	ret = mipi_dsi_dcs_set_display_off(ctx->dsi);
++	msleep(20);
++	if (!ret)
++		ret = mipi_dsi_dcs_enter_sleep_mode(ctx->dsi);
++	msleep(60);
++	gpiod_set_value_cansleep(ctx->reset, 0);
++	msleep(1);
++	regulator_disable(ctx->supplies[2].consumer);
++	msleep(2);
++	regulator_disable(ctx->supplies[1].consumer);
++	msleep(4);
++	regulator_disable(ctx->supplies[0].consumer);
++	msleep(32);
++	ctx->prepared = false;
++	return ret;
++}
++
++static int nt36672c_get_modes(struct drm_panel *panel,
++				      struct drm_connector *connector)
++{
++	struct drm_display_mode *mode;
++
++	mode = drm_mode_create(connector->dev);
++	if (!mode)
++		return -ENOMEM;
++
++	mode->clock = 348192;
++	mode->hdisplay = 1080;
++	mode->hsync_start = 1532;
++	mode->hsync_end = 1540;
++	mode->htotal = 1560;
++	mode->vdisplay = 2408;
++	mode->vsync_start = 2462;
++	mode->vsync_end = 2470;
++	mode->vtotal = 2480;
++	mode->type = DRM_MODE_TYPE_DRIVER | DRM_MODE_TYPE_PREFERRED;
++	drm_mode_set_name(mode);
++	drm_mode_probed_add(connector, mode);
++	connector->display_info.width_mm = 68;
++	connector->display_info.height_mm = 152;
++	return 1;
++}
++
++static const struct drm_panel_funcs nt36672c_funcs = {
++	.prepare = nt36672c_prepare,
++	.unprepare = nt36672c_unprepare,
++	.get_modes = nt36672c_get_modes,
++};
++
++static int nt36672c_probe(struct mipi_dsi_device *dsi)
++{
++	struct nt36672c_pm6585jb3 *ctx;
++	int ret;
++
++	ctx = devm_kzalloc(&dsi->dev, sizeof(*ctx), GFP_KERNEL);
++	if (!ctx)
++		return -ENOMEM;
++
++	ctx->dsi = dsi;
++	ctx->supplies[0].supply = "lcd_vddi";
++	ctx->supplies[1].supply = "lcd_vsp";
++	ctx->supplies[2].supply = "lcd_vsn";
++	ret = devm_regulator_bulk_get(&dsi->dev, ARRAY_SIZE(ctx->supplies),
++				      ctx->supplies);
++	if (ret)
++		return dev_err_probe(&dsi->dev, ret, "failed to get panel supplies\n");
++	ctx->reset = devm_gpiod_get(&dsi->dev, "reset", GPIOD_OUT_LOW);
++	if (IS_ERR(ctx->reset))
++		return dev_err_probe(&dsi->dev, PTR_ERR(ctx->reset),
++				     "failed to get reset gpio\n");
++
++	ctx->dsc.dsc_version_major = 1;
++	ctx->dsc.dsc_version_minor = 1;
++	ctx->dsc.slice_height = 8;
++	ctx->dsc.slice_width = 540;
++	ctx->dsc.slice_count = 2;
++	ctx->dsc.bits_per_component = 8;
++	ctx->dsc.bits_per_pixel = 8 << 4;
++	ctx->dsc.block_pred_enable = true;
++	ret = of_property_read_string(dsi->dev.of_node,
++				      "samsung,mdss_dsi_on_tx_cmds_revA",
++				      &ctx->vendor_on);
++	if (ret)
++		return dev_err_probe(&dsi->dev, ret,
++				     "missing CSO vendor init sequence\n");
++	dsi->dsc = &ctx->dsc;
++	dsi->lanes = 4;
++	dsi->format = MIPI_DSI_FMT_RGB888;
++	dsi->mode_flags = MIPI_DSI_MODE_VIDEO | MIPI_DSI_MODE_VIDEO_HSE |
++			  MIPI_DSI_MODE_LPM | MIPI_DSI_CLOCK_NON_CONTINUOUS;
++
++	drm_panel_init(&ctx->panel, &dsi->dev, &nt36672c_funcs,
++			       DRM_MODE_CONNECTOR_DSI);
++	ret = drm_panel_of_backlight(&ctx->panel);
++	if (ret)
++		return dev_err_probe(&dsi->dev, ret, "failed to get backlight\n");
++	drm_panel_add(&ctx->panel);
++	mipi_dsi_set_drvdata(dsi, ctx);
++	return mipi_dsi_attach(dsi);
++}
++
++static void nt36672c_remove(struct mipi_dsi_device *dsi)
++{
++	struct nt36672c_pm6585jb3 *ctx = mipi_dsi_get_drvdata(dsi);
++
++	drm_panel_remove(&ctx->panel);
++	mipi_dsi_detach(dsi);
++}
++
++static const struct of_device_id nt36672c_of_match[] = {
++	{ .compatible = "samsung,nt36672c-pm6585jb3" }, { }
++};
++MODULE_DEVICE_TABLE(of, nt36672c_of_match);
++
++static struct mipi_dsi_driver nt36672c_driver = {
++	.probe = nt36672c_probe,
++	.remove = nt36672c_remove,
++	.driver = {
++		.name = "panel-novatek-nt36672c-pm6585jb3",
++		.of_match_table = nt36672c_of_match,
++	},
++};
++module_mipi_dsi_driver(nt36672c_driver);
++
++MODULE_DESCRIPTION("Novatek NT36672C CSO PM6585JB3 panel");
++MODULE_LICENSE("GPL");
+diff --git a/drivers/video/backlight/Kconfig b/drivers/video/backlight/Kconfig
+index 51387b1ef..ddc0cf54d 100644
+--- a/drivers/video/backlight/Kconfig
++++ b/drivers/video/backlight/Kconfig
+@@ -5,6 +5,14 @@
+ 
+ menu "Backlight & LCD device support"
+ 
++config BACKLIGHT_S2DPS01A01
++	tristate "Samsung S2DPS01A01 display backlight"
++	depends on I2C
++	select BACKLIGHT_CLASS_DEVICE
++	help
++	  Support the Samsung S2DPS01A01 I2C PWM-mode gate used by the
++	  SM6225 Galaxy A23 display. Panel brightness remains DCS controlled.
++
+ #
+ # LCD
+ #
+diff --git a/drivers/video/backlight/Makefile b/drivers/video/backlight/Makefile
+index f72e1c3c5..ea5b849f9 100644
+--- a/drivers/video/backlight/Makefile
++++ b/drivers/video/backlight/Makefile
+@@ -22,6 +22,7 @@ obj-$(CONFIG_BACKLIGHT_AAT2870)		+= aat2870_bl.o
+ obj-$(CONFIG_BACKLIGHT_ADP5520)		+= adp5520_bl.o
+ obj-$(CONFIG_BACKLIGHT_ADP8860)		+= adp8860_bl.o
+ obj-$(CONFIG_BACKLIGHT_ADP8870)		+= adp8870_bl.o
++obj-$(CONFIG_BACKLIGHT_S2DPS01A01)	+= s2dps01a01.o
+ obj-$(CONFIG_BACKLIGHT_APPLE)		+= apple_bl.o
+ obj-$(CONFIG_BACKLIGHT_AS3711)		+= as3711_bl.o
+ obj-$(CONFIG_BACKLIGHT_BD6107)		+= bd6107.o
+diff --git a/drivers/video/backlight/s2dps01a01.c b/drivers/video/backlight/s2dps01a01.c
+new file mode 100644
+index 000000000..8b05b68b3
+--- /dev/null
++++ b/drivers/video/backlight/s2dps01a01.c
+@@ -0,0 +1,106 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/* Samsung S2DPS01A01 display backlight PWM/I2C mode gate. */
++#include <linux/backlight.h>
++#include <linux/i2c.h>
++#include <linux/module.h>
++#include <linux/mutex.h>
++
++struct s2dps01a01 {
++	struct i2c_client *client;
++	struct mutex lock;
++};
++
++static struct s2dps01a01 *s2dps01a01_global;
++
++static const u8 s2dps01a01_on[][2] = {
++	{ 0x1c, 0x13 }, { 0x1d, 0xcf }, { 0x1e, 0x70 }, { 0x1f, 0x0a },
++	{ 0x21, 0x0f }, { 0x22, 0x60 }, { 0x23, 0x00 }, { 0x24, 0x01 },
++	{ 0x25, 0x01 }, { 0x26, 0x02 }, { 0x11, 0xdf }, { 0x20, 0x01 },
++	{ 0x24, 0x00 },
++};
++
++static const u8 s2dps01a01_off[][2] = { { 0x24, 0x01 }, { 0x20, 0x00 } };
++
++static int s2dps01a01_write_seq(struct s2dps01a01 *bl,
++				const u8 (*seq)[2], size_t count)
++{
++	size_t i;
++
++	for (i = 0; i < count; i++) {
++		int ret = i2c_smbus_write_byte_data(bl->client, seq[i][0], seq[i][1]);
++
++		if (ret)
++			return ret;
++	}
++
++	return 0;
++}
++
++int s2dps01a01_configure(bool enable)
++{
++	struct s2dps01a01 *bl = READ_ONCE(s2dps01a01_global);
++	int ret;
++
++	if (!bl)
++		return -ENODEV;
++	mutex_lock(&bl->lock);
++	ret = s2dps01a01_write_seq(bl, enable ? s2dps01a01_on : s2dps01a01_off,
++					 enable ? ARRAY_SIZE(s2dps01a01_on) :
++					 ARRAY_SIZE(s2dps01a01_off));
++	mutex_unlock(&bl->lock);
++	return ret;
++}
++EXPORT_SYMBOL_GPL(s2dps01a01_configure);
++
++static int s2dps01a01_update_status(struct backlight_device *bd)
++{
++	return s2dps01a01_configure(bd->props.power == FB_BLANK_UNBLANK &&
++					    bd->props.brightness);
++}
++
++static const struct backlight_ops s2dps01a01_ops = {
++	.update_status = s2dps01a01_update_status,
++};
++
++static int s2dps01a01_probe(struct i2c_client *client)
++{
++	struct backlight_properties props = { .type = BACKLIGHT_RAW };
++	struct s2dps01a01 *bl;
++	struct backlight_device *bd;
++
++	if (!i2c_check_functionality(client->adapter, I2C_FUNC_SMBUS_BYTE_DATA))
++		return -EOPNOTSUPP;
++	bl = devm_kzalloc(&client->dev, sizeof(*bl), GFP_KERNEL);
++	if (!bl)
++		return -ENOMEM;
++	bl->client = client;
++	mutex_init(&bl->lock);
++	props.max_brightness = 0xff;
++	bd = devm_backlight_device_register(&client->dev, "s2dps01a01",
++					    &client->dev, bl, &s2dps01a01_ops,
++					    &props);
++	if (IS_ERR(bd))
++		return PTR_ERR(bd);
++	WRITE_ONCE(s2dps01a01_global, bl);
++	return 0;
++}
++
++static void s2dps01a01_remove(struct i2c_client *client)
++{
++	WRITE_ONCE(s2dps01a01_global, NULL);
++}
++
++static const struct of_device_id s2dps01a01_of_match[] = {
++	{ .compatible = "s2dps01a01,display_backlight" }, { }
++};
++MODULE_DEVICE_TABLE(of, s2dps01a01_of_match);
++
++static struct i2c_driver s2dps01a01_driver = {
++	.probe = s2dps01a01_probe,
++	.remove = s2dps01a01_remove,
++	.driver = { .name = "s2dps01a01", .of_match_table = s2dps01a01_of_match },
++};
++module_i2c_driver(s2dps01a01_driver);
++
++MODULE_DESCRIPTION("Samsung S2DPS01A01 display backlight controller");
++MODULE_LICENSE("GPL");
+diff --git a/include/dt-bindings/clock/qcom,sm6225-dispcc.h b/include/dt-bindings/clock/qcom,sm6225-dispcc.h
+new file mode 100644
+index 000000000..6f5c7e351
+--- /dev/null
++++ b/include/dt-bindings/clock/qcom,sm6225-dispcc.h
+@@ -0,0 +1,59 @@
++/* SPDX-License-Identifier: GPL-2.0-only */
++#ifndef _DT_BINDINGS_CLK_QCOM_DISP_CC_SM6225_H
++#define _DT_BINDINGS_CLK_QCOM_DISP_CC_SM6225_H
++
++#ifndef _DT_BINDINGS_CLK_QCOM_DISP_CC_SM6115_H
++/* Clock IDs match the functional Khaje dispcc-khaje.c reference. */
++#define DISP_CC_PLL0                    0
++#define DISP_CC_MDSS_AHB_CLK            1
++#define DISP_CC_MDSS_AHB_CLK_SRC        2
++#define DISP_CC_MDSS_BYTE0_CLK           3
++#define DISP_CC_MDSS_BYTE0_CLK_SRC       4
++#define DISP_CC_MDSS_BYTE0_DIV_CLK_SRC   5
++#define DISP_CC_MDSS_BYTE0_INTF_CLK      6
++#define DISP_CC_MDSS_ESC0_CLK            7
++#define DISP_CC_MDSS_ESC0_CLK_SRC        8
++#define DISP_CC_MDSS_MDP_CLK             9
++#define DISP_CC_MDSS_MDP_CLK_SRC        10
++#define DISP_CC_MDSS_MDP_LUT_CLK        11
++#define DISP_CC_MDSS_NON_GDSC_AHB_CLK   12
++#define DISP_CC_MDSS_PCLK0_CLK          13
++#define DISP_CC_MDSS_PCLK0_CLK_SRC      14
++#define DISP_CC_MDSS_ROT_CLK            15
++#define DISP_CC_MDSS_ROT_CLK_SRC        16
++#define DISP_CC_MDSS_RSCC_AHB_CLK       17
++#define DISP_CC_MDSS_RSCC_VSYNC_CLK     18
++#define DISP_CC_MDSS_VSYNC_CLK           19
++#define DISP_CC_MDSS_VSYNC_CLK_SRC       20
++#define DISP_CC_SLEEP_CLK                21
++#define DISP_CC_XO_CLK                   22
++
++#endif /* !_DT_BINDINGS_CLK_QCOM_DISP_CC_SM6115_H */
++
++/*
++ * Prefixed SM6225 DISPCC IDs for Device Tree files that also inherit
++ * qcom,sm6115-dispcc.h via sm6115.dtsi (numeric IDs differ by 1).
++ */
++#define SM6225_DISP_CC_PLL0                   0
++#define SM6225_DISP_CC_MDSS_AHB_CLK           1
++#define SM6225_DISP_CC_MDSS_AHB_CLK_SRC       2
++#define SM6225_DISP_CC_MDSS_BYTE0_CLK         3
++#define SM6225_DISP_CC_MDSS_BYTE0_CLK_SRC     4
++#define SM6225_DISP_CC_MDSS_BYTE0_DIV_CLK_SRC 5
++#define SM6225_DISP_CC_MDSS_BYTE0_INTF_CLK    6
++#define SM6225_DISP_CC_MDSS_ESC0_CLK          7
++#define SM6225_DISP_CC_MDSS_ESC0_CLK_SRC      8
++#define SM6225_DISP_CC_MDSS_MDP_CLK           9
++#define SM6225_DISP_CC_MDSS_MDP_CLK_SRC       10
++#define SM6225_DISP_CC_MDSS_MDP_LUT_CLK       11
++#define SM6225_DISP_CC_MDSS_NON_GDSC_AHB_CLK  12
++#define SM6225_DISP_CC_MDSS_PCLK0_CLK         13
++#define SM6225_DISP_CC_MDSS_PCLK0_CLK_SRC     14
++#define SM6225_DISP_CC_MDSS_ROT_CLK           15
++#define SM6225_DISP_CC_MDSS_ROT_CLK_SRC       16
++#define SM6225_DISP_CC_MDSS_RSCC_AHB_CLK      17
++#define SM6225_DISP_CC_MDSS_RSCC_VSYNC_CLK    18
++#define SM6225_DISP_CC_MDSS_VSYNC_CLK         19
++#define SM6225_DISP_CC_MDSS_VSYNC_CLK_SRC     20
++
++#endif
+-- 
+2.56.1
+

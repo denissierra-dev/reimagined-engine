@@ -1,7 +1,7 @@
 From 0f88c8dd1256caaf8b08310d2163cd3a8b6cadd8 Mon Sep 17 00:00:00 2001
 From: Khaje Core <khaje-core@localhost>
 Date: Thu, 3 Dec 2026 22:59:34 -0600
-Subject: [PATCH 07/12] net: qrtr: ns: retry announcing services to a new node
+Subject: [PATCH 07/36] net: qrtr: ns: retry announcing services to a new node
 
 Backport from aupad-linux 97191b0f1579 (GPL-2.0): retry up to 1 s when
 service_announce_new() returns -EAGAIN because a remote subsystem's

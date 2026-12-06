@@ -1,0 +1,98 @@
+From 9389034f8973d1e7bb8746d161a7dd95fcfeb3f3 Mon Sep 17 00:00:00 2001
+From: Codex Integration <codex-integration@localhost>
+Date: Sat, 5 Dec 2026 22:15:19 -0600
+Subject: [PATCH 28/36] phy: qcom: add SM6225 XO reference clock
+
+---
+ .../phy/qcom,sc8280xp-qmp-ufs-phy.yaml        |  1 +
+ .../devicetree/bindings/ufs/qcom,ufs.yaml     | 30 +++++++++++++++++++
+ arch/arm64/boot/dts/qcom/sm6225.dtsi          |  4 +++
+ drivers/phy/qualcomm/phy-qcom-qmp-ufs.c       |  4 +--
+ 4 files changed, 37 insertions(+), 2 deletions(-)
+
+diff --git a/Documentation/devicetree/bindings/phy/qcom,sc8280xp-qmp-ufs-phy.yaml b/Documentation/devicetree/bindings/phy/qcom,sc8280xp-qmp-ufs-phy.yaml
+index 3bd8eaf8f..4a33039a2 100644
+--- a/Documentation/devicetree/bindings/phy/qcom,sc8280xp-qmp-ufs-phy.yaml
++++ b/Documentation/devicetree/bindings/phy/qcom,sc8280xp-qmp-ufs-phy.yaml
+@@ -85,6 +85,7 @@ allOf:
+           contains:
+             enum:
+               - qcom,sa8775p-qmp-ufs-phy
++              - qcom,sm6225-qmp-ufs-phy
+               - qcom,sm8450-qmp-ufs-phy
+     then:
+       properties:
+diff --git a/Documentation/devicetree/bindings/ufs/qcom,ufs.yaml b/Documentation/devicetree/bindings/ufs/qcom,ufs.yaml
+index bc57c1d3f..5d691f9de 100644
+--- a/Documentation/devicetree/bindings/ufs/qcom,ufs.yaml
++++ b/Documentation/devicetree/bindings/ufs/qcom,ufs.yaml
+@@ -236,6 +236,36 @@ allOf:
+       required:
+         - reg-names
+ 
++  - if:
++      properties:
++        compatible:
++          contains:
++            enum:
++              - qcom,sm6225-ufshc
++    then:
++      properties:
++        clocks:
++          minItems: 9
++          maxItems: 9
++        clock-names:
++          items:
++            - const: core_clk
++            - const: bus_aggr_clk
++            - const: iface_clk
++            - const: core_clk_unipro
++            - const: ref_clk
++            - const: tx_lane0_sync_clk
++            - const: rx_lane0_sync_clk
++            - const: rx_lane1_sync_clk
++            - const: ice_core_clk
++        reg:
++          minItems: 2
++          maxItems: 2
++        reg-names:
++          minItems: 2
++      required:
++        - reg-names
++
+     # TODO: define clock bindings for qcom,msm8994-ufshc
+ 
+   - if:
+diff --git a/arch/arm64/boot/dts/qcom/sm6225.dtsi b/arch/arm64/boot/dts/qcom/sm6225.dtsi
+index 5d45fa70d..87757f1fb 100644
+--- a/arch/arm64/boot/dts/qcom/sm6225.dtsi
++++ b/arch/arm64/boot/dts/qcom/sm6225.dtsi
+@@ -294,6 +294,10 @@ &ufs_mem_hc {
+ &ufs_mem_phy {
+ 	compatible = "qcom,sm6225-qmp-ufs-phy";
+ 	reg = <0x0 0x04807000 0x0 0xe00>;
++	clocks = <&gcc GCC_UFS_CLKREF_CLK>,
++		 <&gcc GCC_UFS_PHY_PHY_AUX_CLK>,
++		 <&rpmcc RPM_SMD_XO_CLK_SRC>;
++	clock-names = "ref", "ref_aux", "qref";
+ 	#phy-cells = <0>;
+ 	/delete-property/ #address-cells;
+ 	/delete-property/ #size-cells;
+diff --git a/drivers/phy/qualcomm/phy-qcom-qmp-ufs.c b/drivers/phy/qualcomm/phy-qcom-qmp-ufs.c
+index 7a4c6ef57..038b3d6d9 100644
+--- a/drivers/phy/qualcomm/phy-qcom-qmp-ufs.c
++++ b/drivers/phy/qualcomm/phy-qcom-qmp-ufs.c
+@@ -1089,8 +1089,8 @@ static const struct qmp_phy_cfg sm6225_ufsphy_cfg = {
+ 		.serdes		= sm8150_ufsphy_hs_b_serdes,
+ 		.serdes_num	= ARRAY_SIZE(sm8150_ufsphy_hs_b_serdes),
+ 	},
+-	.clk_list		= sdm845_ufs_phy_clk_l,
+-	.num_clks		= ARRAY_SIZE(sdm845_ufs_phy_clk_l),
++	.clk_list		= sm8450_ufs_phy_clk_l,
++	.num_clks		= ARRAY_SIZE(sm8450_ufs_phy_clk_l),
+ 	.vreg_list		= qmp_phy_vreg_l,
+ 	.num_vregs		= ARRAY_SIZE(qmp_phy_vreg_l),
+ 	.regs			= ufsphy_v4_regs_layout,
+-- 
+2.56.1
+

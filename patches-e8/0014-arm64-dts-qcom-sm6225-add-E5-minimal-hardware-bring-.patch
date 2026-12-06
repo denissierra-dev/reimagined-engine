@@ -1,0 +1,163 @@
+From ddd50f15e4ae1421f7ea3d3a42268a23a736e0a7 Mon Sep 17 00:00:00 2001
+From: Khaje Core <khaje-core@localhost>
+Date: Sat, 5 Dec 2026 22:02:35 -0600
+Subject: [PATCH 14/36] arm64: dts: qcom: sm6225: add E5 minimal hardware
+ bring-up DTS for SM-A235M
+
+Add Stage 0 minimal bring-up Device Tree (sm6225-samsung-a235m-e5-minimal.dts)
+limiting active peripherals to ARM64 core, memory/ramoops, fixed TLMM
+(gpio-reserved-ranges = <14 4>), GCC, RPM/PM6125 regulators, SCM,
+APPS SMMU, and USB 2.0 DWC3 + HS PHY for diagnostic ACM userspace proof.
+
+Defer H2 NoC interconnects, H4 GPU/DISP/QFPROM/RPM-stats, SPMI/MPM/TSENS,
+QUPv3/UART4, APSS WDT, cpufreq-hw, SMP2P, and TCSR dload to incremental
+Stages 1-6.
+---
+ arch/arm64/boot/dts/qcom/Makefile             |   1 +
+ .../qcom/sm6225-samsung-a235m-e5-minimal.dts  | 122 ++++++++++++++++++
+ 2 files changed, 123 insertions(+)
+ create mode 100644 arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-e5-minimal.dts
+
+diff --git a/arch/arm64/boot/dts/qcom/Makefile b/arch/arm64/boot/dts/qcom/Makefile
+index b5103793a..db3b1c9ba 100644
+--- a/arch/arm64/boot/dts/qcom/Makefile
++++ b/arch/arm64/boot/dts/qcom/Makefile
+@@ -198,6 +198,7 @@ dtb-$(CONFIG_ARCH_QCOM)	+= sm6115p-lenovo-j606f.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= sm6125-sony-xperia-seine-pdx201.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= sm6125-xiaomi-laurel-sprout.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= sm6225-samsung-a235m.dtb
++dtb-$(CONFIG_ARCH_QCOM)	+= sm6225-samsung-a235m-e5-minimal.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= sm6350-sony-xperia-lena-pdx213.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= sm6375-sony-xperia-murray-pdx225.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= sm7225-fairphone-fp4.dtb
+diff --git a/arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-e5-minimal.dts b/arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-e5-minimal.dts
+new file mode 100644
+index 000000000..f20dc42c1
+--- /dev/null
++++ b/arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-e5-minimal.dts
+@@ -0,0 +1,122 @@
++// SPDX-License-Identifier: BSD-3-Clause
++/*
++ * Copyright (c) 2026, Khaje Core Project
++ *
++ * Samsung Galaxy A23 4G (SM-A235M, rev09) — Mission 7.26 E5 Minimal Hardware
++ * Bring-up Device Tree (Stage 0).
++ *
++ * Isolates SM6225 hardware bring-up to the minimal verified dependency chain
++ * required for ARM64 CPU/memory/PSCI/GIC/timer initialization, ramoops pstore,
++ * fixed TLMM (gpio-reserved-ranges = <14 4>), GCC/RPM/PM6125 regulators,
++ * APPS SMMU, and USB 2.0 DWC3 peripheral gadget (1d6b:0104 "KhajeCore6.6")
++ * to obtain direct userspace evidence from initramfs-khaje-diag-v2 without
++ * triggering TZBSP_ERR_FATAL_{NOC_ERROR,XPU_VIOLATION}.
++ *
++ * Non-essential peripherals (NoC interconnects, Crypto BAM/CE/RNG, GPU/DISP,
++ * QFPROM, RPM stats, SPMI/PM6125 subdevices, MPM, TSENS, QUPv3/UART4, APSS
++ * WDT, cpufreq-hw, SMP2P, TCSR dload) are disabled here and scheduled for
++ * incremental re-introduction in Stages 1-6.
++ */
++
++#include "sm6225-samsung-a235m.dts"
++
++/ {
++	model = "Samsung Galaxy A23 4G (SM-A235M, rev09, E5-minimal)";
++};
++
++/* Stage 0: Do not arm Qualcomm dload-mode TCSR register during minimal boot */
++&scm {
++	/delete-property/ qcom,dload-mode;
++};
++
++&tcsr_regs {
++	status = "disabled";
++};
++
++/* Stage 4: Isolate H2 NoC interconnect providers (qnoc-sm6115 + icc_sync_state) */
++&system_noc {
++	status = "disabled";
++};
++
++&config_noc {
++	status = "disabled";
++};
++
++&bimc {
++	status = "disabled";
++};
++
++/* Stage 6: Isolate H4 GPU, display, QFPROM, and RPM stats */
++&adreno_smmu {
++	status = "disabled";
++};
++
++&gpucc {
++	status = "disabled";
++};
++
++&dispcc {
++	status = "disabled";
++};
++
++&gmu_wrapper {
++	status = "disabled";
++};
++
++&{/soc@0/qfprom@1b40000} {
++	status = "disabled";
++};
++
++&{/soc@0/sram@4690000} {
++	status = "disabled";
++};
++
++&{/remoteproc/master-stats} {
++	status = "disabled";
++};
++
++/* Stage 1/2: Isolate SPMI, MPM, TSENS, GPIO keys, APSS WDT, cpufreq-hw, UART4 */
++&spmi_bus {
++	status = "disabled";
++};
++
++&{/gpio-keys} {
++	status = "disabled";
++};
++
++&mpm {
++	status = "disabled";
++};
++
++&tsens0 {
++	status = "disabled";
++};
++
++&qupv3_id_0 {
++	status = "disabled";
++};
++
++&uart4 {
++	status = "disabled";
++};
++
++&{/soc@0/watchdog@f017000} {
++	status = "disabled";
++};
++
++&cpufreq_hw {
++	status = "disabled";
++};
++
++/* Stage 5: Isolate remoteproc SMP2P channels */
++&{/smp2p-adsp} {
++	status = "disabled";
++};
++
++&{/smp2p-cdsp} {
++	status = "disabled";
++};
++
++&{/smp2p-mpss} {
++	status = "disabled";
++};
+-- 
+2.56.1
+

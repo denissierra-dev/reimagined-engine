@@ -1,0 +1,79 @@
+From edff495ddcdf5a80128d3fe7b748366e3d5414e3 Mon Sep 17 00:00:00 2001
+From: Codex OpenUSB <codex@localhost>
+Date: Fri, 4 Dec 2026 11:22:56 -0600
+Subject: [PATCH 23/36] dt-bindings: usb: describe SM6225 DWC3 wake IRQs
+
+---
+ .../bindings/phy/qcom,usb-snps-femto-v2.yaml  |  1 +
+ .../devicetree/bindings/usb/qcom,dwc3.yaml    | 19 +++++++++++++++++++
+ arch/arm64/boot/dts/qcom/sm6225.dtsi          |  5 +++++
+ 3 files changed, 25 insertions(+)
+
+diff --git a/Documentation/devicetree/bindings/phy/qcom,usb-snps-femto-v2.yaml b/Documentation/devicetree/bindings/phy/qcom,usb-snps-femto-v2.yaml
+index fce7f8a19..c22206fc7 100644
+--- a/Documentation/devicetree/bindings/phy/qcom,usb-snps-femto-v2.yaml
++++ b/Documentation/devicetree/bindings/phy/qcom,usb-snps-femto-v2.yaml
+@@ -26,6 +26,7 @@ properties:
+               - qcom,sc8180x-usb-hs-phy
+               - qcom,sdx55-usb-hs-phy
+               - qcom,sdx65-usb-hs-phy
++              - qcom,sm6225-usb-hs-phy
+               - qcom,sm6375-usb-hs-phy
+               - qcom,sm8150-usb-hs-phy
+               - qcom,sm8250-usb-hs-phy
+diff --git a/Documentation/devicetree/bindings/usb/qcom,dwc3.yaml b/Documentation/devicetree/bindings/usb/qcom,dwc3.yaml
+index 67591057f..238901339 100644
+--- a/Documentation/devicetree/bindings/usb/qcom,dwc3.yaml
++++ b/Documentation/devicetree/bindings/usb/qcom,dwc3.yaml
+@@ -37,6 +37,7 @@ properties:
+           - qcom,sm4250-dwc3
+           - qcom,sm6115-dwc3
+           - qcom,sm6125-dwc3
++          - qcom,sm6225-dwc3
+           - qcom,sm6350-dwc3
+           - qcom,sm6375-dwc3
+           - qcom,sm8150-dwc3
+@@ -406,6 +407,24 @@ allOf:
+             - const: hs_phy_irq
+             - const: ss_phy_irq
+ 
++  - if:
++      properties:
++        compatible:
++          contains:
++            enum:
++              - qcom,sm6225-dwc3
++    then:
++      properties:
++        interrupts:
++          minItems: 4
++          maxItems: 4
++        interrupt-names:
++          items:
++            - const: pwr_event_irq
++            - const: ss_phy_irq
++            - const: dp_hs_phy_irq
++            - const: dm_hs_phy_irq
++
+   - if:
+       properties:
+         compatible:
+diff --git a/arch/arm64/boot/dts/qcom/sm6225.dtsi b/arch/arm64/boot/dts/qcom/sm6225.dtsi
+index 0a4dc9272..5d45fa70d 100644
+--- a/arch/arm64/boot/dts/qcom/sm6225.dtsi
++++ b/arch/arm64/boot/dts/qcom/sm6225.dtsi
+@@ -249,6 +249,11 @@ &usb_hsphy {
+ 	/delete-property/ nvmem-cells;
+ };
+ 
++/* The SM6225 wrapper has separate DP/DM wake interrupts (A235M wiring). */
++&usb {
++	compatible = "qcom,sm6225-dwc3", "qcom,dwc3";
++};
++
+ /* SM6225 UFS is 2-lane QMP v4 (HS-G3) rather than SM6115 1-lane QMP v2 */
+ &ufs_mem_hc {
+ 	compatible = "qcom,sm6225-ufshc", "qcom,ufshc", "jedec,ufs-2.0";
+-- 
+2.56.1
+
