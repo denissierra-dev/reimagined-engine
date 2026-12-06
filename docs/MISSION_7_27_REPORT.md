@@ -3,7 +3,7 @@
 **Fecha:** 2026-12-06 UTC  
 **Dispositivo:** Samsung Galaxy A23 4G (`SM-A235M`, Qualcomm SM6225 / Khaje, `rev09`)  
 **Referencia funcional preservada:** E5 Minimal Linux `6.6.163-00026-gd9399bbfbb82` (intacta, `20/20` checksums verificados)  
-**Estado de la misión:** **FASES A–F DE PREPARACIÓN Y VALIDACIÓN OFFLINE COMPLETADAS — CANDIDATO E6 LISTO, PENDIENTE DE AUTORIZACIÓN EXPLÍCITA PARA FLASHEO FÍSICO**
+**Estado de la misión:** **ÉXITO FÍSICO COMPLETO — E6 ACTIVO EN HARDWARE CON DUAL-ACM (`/dev/ttyACM0` TELEMETRÍA DINÁMICA + `/dev/ttyACM1` SHELL INTERACTIVO DE SOLO LECTURA), 100 % DE INTERFACES FASE C/D/E VERIFICADAS EN VIVO**
 
 ---
 
@@ -55,8 +55,29 @@
 
 ---
 
-## 3. Solicitud de autorización explícita antes de flashear E6
+## 3. Prueba física autorizada de E6 — Verificación en vivo (2026-12-06 UTC)
 
-Antes de ejecutar cualquier prueba física con E6, se solicita confirmación del propietario respecto a:
-1. Verificar el estado físico actual del dispositivo/cable USB-C tras la caída `error -71` registrada a las `05:00:07Z` (`+21m 21s` de E5), por si deseas primero comprobar si reconectar el cable restablece E5 o entrar directamente a Download Mode.
-2. Autorización explícita para flashear exclusivamente **`BOOT` = `boot-e6-diag-linux-6.6.img`** (conservando **`DTBO` = `dtbo-control-e3-g.img`**) con el SHA256 publicado en [`MISSION_7_27_SHA256SUMS.txt`](file:///home/denissierra/KhajeCore-A23/first-boot/mission-7.27/MISSION_7_27_SHA256SUMS.txt).
+Tras la confirmación del propietario (dispositivo intacto en logo Samsung sin haber sido tocado — descartando manipulación de cable o batería agotada en la caída USB de E5 a `+21m 21s`) y la autorización explícita en Download Mode (`Bus 003 Device 093`, `04e8:685d`), se flashearon exclusivamente **`BOOT` = `boot-e6-diag-linux-6.6.img`** (`b3fc0deb...`) y **`DTBO` = `dtbo-control-e3-g.img`** (`2758b258...`):
+
+- `05:07:40Z` → `05:07:45Z`: `heimdall flash` completado (`rc=0`, [`heimdall-flash-e6.log`](file:///home/denissierra/KhajeCore-A23/first-boot/e6-linux-6.6-test-2026-12-06/heimdall-flash-e6.log)).
+- **`05:07:53Z` (+8 s desde fin de flasheo):** **Enumeración Dual-ACM High Speed (`480 Mbps`) a la primera** ([`host-kernel-journal-e6.log`](file:///home/denissierra/KhajeCore-A23/first-boot/e6-linux-6.6-test-2026-12-06/host-kernel-journal-e6.log)):
+  - `Bus 003 Device 094: ID 1d6b:0104`, `bcdDevice = 6.06`, `KhajeCore6.6`, `SM-A235M E6 Interactive Diag`, `KHAJE66E6DIAG`
+  - `cdc_acm 3-3:1.0` → **`/dev/ttyACM0`** (canal de telemetría dinámica)
+  - `cdc_acm 3-3:1.2` → **`/dev/ttyACM1`** (intérprete interactivo restringido `khaje66-e6> `)
+
+### Resultados verificados en vivo sobre SM-A235M ([`live-captures/`](file:///home/denissierra/KhajeCore-A23/first-boot/e6-linux-6.6-test-2026-12-06/live-captures/02-static.txt))
+1. **Telemetría dinámica real en `/dev/ttyACM0` ([`ttyACM0-live-telemetry.log`](file:///home/denissierra/KhajeCore-A23/first-boot/e6-linux-6.6-test-2026-12-06/live-captures/ttyACM0-live-telemetry.log)):**
+   - Bloques estático (`KHAJE_E6_STATIC_INFO`) y dinámico (`KHAJE_E6_TELEMETRY seq=13..25`) estrictamente separados.
+   - `UPTIME_LIVE` real avanzando cada `~5.18 s`: `31.68` → `36.82` → `42.00` → `47.18` → `52.36` → `57.50` → `62.68` → `67.86` → `73.04` → `78.20` → `83.38` → `88.56 s`.
+   - `CPU_ONLINE=0-7 (count=8)`, `MEM_LIVE=MemTotal: 3536748 kB | MemFree: 3506504 kB | MemAvailable: 3437208 kB`, `USB_STATE=udc:4e00000.usb state:configured speed:high-speed`, `THERMAL=none (0 zones)`, `PLATFORM_STATE=devices:29 drivers:975 deferred:0 pstore_files:0`.
+2. **Consultas interactivas Fase C en `/dev/ttyACM1` (26/26 comandos ejecutados limpiamente):**
+   - `dmesg` completo capturado por primera vez en SM-A235M (**`137 995 B`**, **`1 926` líneas**, [`24-dmesg-full.txt`](file:///home/denissierra/KhajeCore-A23/first-boot/e6-linux-6.6-test-2026-12-06/live-captures/24-dmesg-full.txt)) con **`0` errores reales de probe de drivers** (las 9 líneas marcadas en [`23-dmesg-errors.txt`](file:///home/denissierra/KhajeCore-A23/first-boot/e6-linux-6.6-test-2026-12-06/live-captures/23-dmesg-errors.txt) son 6 initcalls con `"panic"` en el nombre retornando `0`, 2 avisos de `clk_ignore_unused`/`pd_ignore_unused` y `unable to open an initial console` por `console=null` de ABL).
+   - `debugfs` montado con `rc=0`: **`devices_deferred` = vacío (`0` diferidos)**, [`18-clk-summary.txt`](file:///home/denissierra/KhajeCore-A23/first-boot/e6-linux-6.6-test-2026-12-06/live-captures/18-clk-summary.txt) (`32 597 B`, `193` líneas) y [`19-regulator-summary.txt`](file:///home/denissierra/KhajeCore-A23/first-boot/e6-linux-6.6-test-2026-12-06/live-captures/19-regulator-summary.txt) confirmando en vivo `l4=880 mV`, `l12=1704 mV`, `l15=3056 mV` alimentando `1613000.phy`.
+   - [`10-iomem.txt`](file:///home/denissierra/KhajeCore-A23/first-boot/e6-linux-6.6-test-2026-12-06/live-captures/10-iomem.txt) confirma la ubicación real en DRAM (`Kernel code 40100000..41d8ffff`, `DTB 454fa000..4550cfff`, `Ramdisk E6 456fb000..456fefff`, `hyp_mem 45700000..45cfffff`, `0` solapamientos).
+   - [`11-interrupts.txt`](file:///home/denissierra/KhajeCore-A23/first-boot/e6-linux-6.6-test-2026-12-06/live-captures/11-interrupts.txt) confirma `arm-smmu global fault = 0`, `arm-smmu-context-fault = 0`, `Err: 0`, `glink-rpm` (`45`), `dwc3` (`1334`), `arch_timer` y `arch_mem_timer` activos en los 8 núcleos.
+   - [`15-platform-devices.txt`](file:///home/denissierra/KhajeCore-A23/first-boot/e6-linux-6.6-test-2026-12-06/live-captures/15-platform-devices.txt): 29 dispositivos de plataforma enlazados limpiamente (`sm6115-tlmm`, `gcc-sm6225`, `arm-smmu`, `qcom_scm`, `qcom-smem`, `qcom_glink_rpm`, `qcom-clk-smd-rpm`, `qcom-rpmpd`, `qcom_rpm_smd_regulator`, `qcom-snps-hs-femto-v2-phy`, `dwc3-qcom`, `dwc3`, `ramoops`, `psci-cpuidle`).
+3. **Verificación en vivo de seguridad Fase E ([`25-security-live-verification.txt`](file:///home/denissierra/KhajeCore-A23/first-boot/e6-linux-6.6-test-2026-12-06/live-captures/25-security-live-verification.txt)):**
+   - `cat /dev/mem`, `cat /proc/../dev/mem`, `cat /sys/kernel/config`, `mount /dev/sda /mnt`, `reboot`, y `cat /proc/uptime > /sys/power/state` fueron **todos rechazados en vivo con `DENIED:`**.
+   - [`07-mounts.txt`](file:///home/denissierra/KhajeCore-A23/first-boot/e6-linux-6.6-test-2026-12-06/live-captures/07-mounts.txt) confirma únicamente pseudo-FS (`rootfs`, `devtmpfs`, `proc`, `sysfs`, `debugfs`, `configfs`, `pstore`); **cero particiones UFS/DATA/SYSTEM/VENDOR montadas**.
+
+El entorno interactivo **E6 Linux 6.6 permanece activo y disponible en el dispositivo** para las siguientes fases de investigación de hardware SM6225.

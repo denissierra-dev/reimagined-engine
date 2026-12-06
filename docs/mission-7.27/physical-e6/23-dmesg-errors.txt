@@ -1,0 +1,11 @@
+dmesg errors
+<7>[    0.485971] calling  ledtrig_panic_init+0x0/0x6c @ 1
+<7>[    0.486055] initcall ledtrig_panic_init+0x0/0x6c returned 0 after 14 usecs
+<7>[    0.556692] calling  kernel_panic_sysctls_init+0x0/0x3c @ 1
+<7>[    0.556790] initcall kernel_panic_sysctls_init+0x0/0x3c returned 0 after 23 usecs
+<7>[    0.556870] calling  kernel_panic_sysfs_init+0x0/0x38 @ 1
+<7>[    0.556964] initcall kernel_panic_sysfs_init+0x0/0x38 returned 0 after 20 usecs
+<4>[    0.746982] clk: Not disabling unused clocks
+<4>[    0.747390] PM: genpd: Not disabling unused power domains
+<3>[    0.756539] Warning: unable to open an initial console.
+[dmesg bytes=137929 total_lines=1926 err_warn=9 shown=9]

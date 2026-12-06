@@ -1,0 +1,9 @@
+mounts
+rootfs / rootfs rw,size=1747312k,nr_inodes=436828 0 0
+devtmpfs /dev devtmpfs rw,nosuid,relatime,size=1747312k,nr_inodes=436828,mode=755 0 0
+proc /proc proc rw,nosuid,nodev,noexec,relatime 0 0
+sysfs /sys sysfs rw,nosuid,nodev,noexec,relatime 0 0
+debugfs /sys/kernel/debug debugfs rw,nosuid,nodev,noexec,relatime 0 0
+configfs /sys/kernel/config configfs rw,nosuid,nodev,noexec,relatime 0 0
+pstore /sys/fs/pstore pstore rw,nosuid,nodev,noexec,relatime 0 0
+

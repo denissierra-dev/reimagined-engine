@@ -1,0 +1,21 @@
+regulators
+ regulator                      use open bypass  opmode voltage current     min     max
+---------------------------------------------------------------------------------------
+ regulator-dummy                  4   13      0 unknown     0mV     0mA     0mV     0mV 
+    l4                            1    1      0 unknown   880mV     0mA   880mV  1048mV 
+       1613000.phy-vdda-pll       1                                 0mA     0mV     0mV
+    l5                            0    0      0 unknown  1656mV     0mA  1656mV  3048mV 
+    l7                            0    0      0 unknown  1200mV     0mA  1200mV  1296mV 
+    l9                            0    0      0 unknown  1504mV     0mA  1504mV  2000mV 
+    l11                           0    0      0 unknown  1704mV     0mA  1704mV  1944mV 
+    l12                           1    1      0 unknown  1704mV     0mA  1704mV  1976mV 
+       1613000.phy-vdda18         1                                 0mA     0mV     0mV
+    l15                           1    1      0 unknown  3056mV     0mA  3056mV  3544mV 
+       1613000.phy-vdda33         1                                 0mA     0mV     0mV
+    l16                           0    0      0 unknown  1704mV     0mA  1704mV  1896mV 
+    l17                           0    0      0 unknown  1224mV     0mA  1224mV  1304mV 
+    l18                           0    0      0 unknown  1104mV     0mA  1104mV  1296mV 
+    l22                           0    0      0 unknown  2952mV     0mA  2952mV  3296mV 
+    l23                           0    0      0 unknown  3200mV     0mA  3200mV  3400mV 
+    l24                           0    0      0 unknown  2704mV     0mA  2704mV  3544mV 
+

@@ -1,0 +1,55 @@
+iomem
+00340000-0035ffff : 340000.hwlock hwlock@340000
+00500000-008fffff : 500000.pinctrl west
+00900000-00cfffff : 500000.pinctrl south
+00d00000-010fffff : 500000.pinctrl east
+01400000-015effff : 1400000.clock-controller clock-controller@1400000
+01613000-0161310f : 1613000.phy phy@1613000
+04e0c100-04e0ccff : 4e00000.usb usb@4e00000
+04ef8800-04ef8bff : 4ef8800.usb usb@4ef8800
+0c600000-0c67ffff : c600000.iommu iommu@c600000
+0f111000-0f111fff : f111000.mailbox mailbox@f111000
+0f121000-0f121fff : arch_mem_timer
+0f200000-0f20ffff : GICD
+0f300000-0f3fffff : GICR
+40000000-456fffff : System RAM
+  40100000-41d8ffff : Kernel code
+  41d90000-426affff : reserved
+  426b0000-42b9ffff : Kernel data
+  454fa000-4550cfff : reserved
+  456fb000-456fefff : reserved
+45700000-45cfffff : reserved
+45d00000-45dfffff : System RAM
+45e00000-45f3ffff : reserved
+45f40000-45ffefff : System RAM
+45fff000-47ffffff : reserved
+48000000-49efffff : System RAM
+49f00000-57316fff : reserved
+57317000-5bffffff : System RAM
+5c000000-5cffffff : reserved
+5d000000-5fffffff : System RAM
+60000000-662fffff : reserved
+66300000-780fffff : System RAM
+78100000-78bfffff : reserved
+78c00000-7dcfffff : System RAM
+  78c00000-78cfffff : reserved
+80000000-9fafffff : System RAM
+9fb00000-9fb00fff : reserved
+9fb01000-b01fffff : System RAM
+b0200000-b03fffff : reserved
+b0400000-b1bfffff : System RAM
+b1c00000-b1cfffff : reserved
+b1d00000-b1ffefff : System RAM
+b1fff000-b1ffffff : reserved
+b2000000-cfffffff : System RAM
+  b2000000-b2dfffff : reserved
+d0000000-d5ffffff : reserved
+d6000000-13fffffff : System RAM
+  fdc00000-ffffffff : reserved
+  13b150000-13f7fffff : reserved
+  13f873000-13f87efff : reserved
+  13f87f000-13f87ffff : reserved
+  13f881000-13f885fff : reserved
+  13f886000-13f899fff : reserved
+  13f89a000-13fffffff : reserved
+

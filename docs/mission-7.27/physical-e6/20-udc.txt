@@ -1,0 +1,9 @@
+udc
+=== /sys/class/udc ===
+4e00000.usb
+[total=1]
+  state = configured
+  current_speed = high-speed
+  maximum_speed = high-speed
+  is_selfpowered = 0
+  function = khaje_diag

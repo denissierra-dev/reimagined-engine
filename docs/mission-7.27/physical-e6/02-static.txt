@@ -1,0 +1,17 @@
+static
+=== KHAJE_E6_STATIC_INFO ===
+KHAJE_CORE_E6_BOOT=OK
+ENV_VERSION=khaje-diag-e6-v1.0 (read-only)
+UNAME=Linux 6.6.163-00026-gd9399bbfbb82 #1 SMP PREEMPT Sat Dec  5 06:26:18 UTC 2026 aarch64
+DT_MODEL=Samsung Galaxy A23 4G (SM-A235M, rev09)
+DT_COMPATIBLE=samsung,a235m, qcom,sm6225
+CMDLINE=console=null initcall_debug clk_ignore_unused pd_ignore_unused printk.devkmsg=on ignore_loglevel androidboot.hardware=qcom androidboot.usbcontroller=4e00000.dwc3 swiotlb=2048 androidboot.verifiedbootstate=orange androidboot.keymaster=1  androidboot.ulcnt=2  androidboot.bootdevice=4804000.ufshc androidboot.fstab_suffix=default androidboot.boot_devices=soc/4804000.ufshc androidboot.serialno=R58T43LK9LJ androidboot.baseband=msm msm_drm.dsi_display0=ss_dsi_panel_NT36672C_PM6585JB3_FHD: lcd_id=0x4BF240 androidb
+CPU_POSSIBLE=0-7
+BOOT_UPTIME_INITIAL=0.78 5.33
+ELF_RW_CHECK: data=1 bss_zero=1
+MOUNTS: devtmpfs=0 proc=0 sysfs=0 debugfs=0 configfs=0 pstore=0
+DEVS: kmsg=1 pmsg0=1 ttyGS0=1 ttyGS1=1
+USB_MODE=DUAL_ACM (ttyGS0=telemetry, ttyGS1=shell)
+USB_UDC=4e00000.usb (ACM_BOUND)
+SECURITY=READ_ONLY_ALLOWLIST (no-block-mount, no-dev-mem, no-mmio, no-net)
+=== KHAJE_E6_STATIC_INFO_END ===

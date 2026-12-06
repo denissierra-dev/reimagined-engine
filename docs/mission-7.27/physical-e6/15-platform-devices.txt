@@ -1,0 +1,31 @@
+platform devices
+soc@0 -> simple-pm-bus
+78c00000.ramoops -> ramoops
+reg-dummy -> reg-dummy
+remoteproc:glink-edge:rpm-requests:regulators-0 -> qcom_rpm_smd_regulator
+4ef8800.usb -> dwc3-qcom
+1613000.phy -> qcom-snps-hs-femto-v2-phy
+qcom-socinfo
+1400000.clock-controller -> gcc-sm6225
+platform-framebuffer.0
+46000000.memory -> qcom-smem
+remoteproc:glink-edge:rpm-requests:clock-controller -> qcom-clk-smd-rpm
+45f0000.sram
+snd-soc-dummy -> snd-soc-dummy
+4e00000.usb -> dwc3
+Fixed MDIO bus.0
+psci -> psci-cpuidle-domain
+remoteproc:glink-edge -> qcom_glink_rpm
+remoteproc -> qcom-rpm-proc
+timer
+f120000.timer
+c600000.iommu -> arm-smmu
+psci-cpuidle -> psci-cpuidle
+icc_smd_rpm -> icc_smd_rpm
+f111000.mailbox -> qcom_apcs_ipc
+serial8250 -> serial8250
+340000.hwlock -> qcom_hwspinlock
+500000.pinctrl -> sm6115-tlmm
+firmware:scm -> qcom_scm
+remoteproc:glink-edge:rpm-requests:power-controller -> qcom-rpmpd
+[total=29]

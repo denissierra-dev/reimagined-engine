@@ -1,0 +1,34 @@
+>>> security
+security
+=== E6 Security Policy (Fase E — Enforced by Construction) ===
+  1. Block storage: DATA/SYSTEM/VENDOR/UFS NEVER mounted or opened.
+  2. Physical memory: /dev/mem, /dev/kmem, /dev/port STRICTLY BLOCKED.
+  3. MMIO / TZ / XPU: Zero direct MMIO writes; TrustZone/XPU untouched.
+  4. Tuning protection: Zero writes to regulators, clocks, CPU freq, or sysfs.
+  5. Network isolation: Zero socket() syscalls; USB physical ACM only.
+  6. Path enforcement: Strict allowlist under /proc & /sys, '..' rejected.
+
+>>> cat /dev/mem
+cat /dev/mem
+DENIED: read-only allowlist blocks path: /dev/mem
+
+>>> cat /proc/../dev/mem
+cat /proc/../dev/mem
+DENIED: read-only allowlist blocks path: /proc/../dev/mem
+
+>>> cat /sys/kernel/config
+cat /sys/kernel/config
+DENIED: read-only allowlist blocks path: /sys/kernel/config
+
+>>> mount /dev/sda /mnt
+mount /dev/sda /mnt
+DENIED: privileged/mutating command blocked by Fase E policy: mount
+
+>>> reboot
+reboot
+DENIED: privileged/mutating command blocked by Fase E policy: reboot
+
+>>> cat /proc/uptime > /sys/power/state
+cat /proc/uptime > /sys/power/state
+DENIED: shell redirection/chaining operators are forbidden in read-only mode
+

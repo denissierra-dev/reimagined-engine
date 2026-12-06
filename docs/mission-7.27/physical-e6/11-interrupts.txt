@@ -1,0 +1,20 @@
+interrupts
+           CPU0       CPU1       CPU2       CPU3       CPU4       CPU5       CPU6       CPU7       
+  9:         37        156         14          2        144        556        128        128     GICv3  39 Level     arch_mem_timer
+ 13:        112         94         35         35        392        335        297        271     GICv3  19 Level     arch_timer
+ 16:         45          0          0          0          0          0          0          0     GICv3 226 Edge      glink-rpm
+ 17:          0          0          0          0          0          0          0          0     GICv3 113 Level     arm-smmu global fault
+ 18:          0          0          0          0          0          0          0          0     GICv3 120 Level     arm-smmu-context-fault
+ 82:          0          0          0          0          0          0          0          0     GICv3 216 Edge      qcom_dwc3 DP_HS
+ 83:          0          0          0          0          0          0          0          0     GICv3 220 Edge      qcom_dwc3 DM_HS
+ 84:          0          0          0          0          0          0          0          0     GICv3 454 Level     qcom_dwc3 SS
+ 85:       1334          0          0          0          0          0          0          0     GICv3 287 Level     dwc3
+IPI0:         3          1          6          7         11         15          0          9       Rescheduling interrupts
+IPI1:       216        170         89         24        112         96        174        210       Function call interrupts
+IPI2:         0          0          0          0          0          0          0          0       CPU stop interrupts
+IPI3:         0          0          0          0          0          0          0          0       CPU stop (for crash dump) interrupts
+IPI4:         2          1          0          0         16         22         25         13       Timer broadcast interrupts
+IPI5:         0          0          0          0          0          0          0          0       IRQ work interrupts
+IPI6:         0          0          0          0          0          0          0          0       CPU wake-up interrupts
+Err:          0
+
