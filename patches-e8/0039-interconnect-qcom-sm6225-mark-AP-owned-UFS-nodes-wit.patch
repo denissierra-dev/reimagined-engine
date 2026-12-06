@@ -1,0 +1,44 @@
+From 1203d7cf697bb5bd0e9e13d88be0c51fd6e96c8e Mon Sep 17 00:00:00 2001
+From: Codex Integration <codex-integration@localhost>
+Date: Sun, 6 Dec 2026 16:01:54 -0600
+Subject: [PATCH] interconnect: qcom: sm6225: mark AP-owned UFS nodes with -1
+ RPM IDs
+
+Both xm_ufs_mem (mas_rpm_id=167) and qhs_ufs_mem_cfg (slv_rpm_id=262) are
+declared qcom,ap-owned in the SM6225 / SM-A235M vendor DT (running.dts) and
+are rejected with -ENXIO (-6) by the SM6225 RPM firmware when voted over
+RPM-SMD during ufs_qcom_init().
+
+Following upstream drivers/interconnect/qcom/sm6115.c (xm_usb3_0 and
+qhs_usb3), set mas_rpm_id = -1 on xm_ufs_mem and slv_rpm_id = -1 on
+qhs_ufs_mem_cfg while preserving all internal IDs, links, buswidth, and
+downstream RPM-managed hops (slv_anoc_snoc -> bimc/ebi, mas_snoc_cnoc).
+---
+ drivers/interconnect/qcom/sm6225.c | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/drivers/interconnect/qcom/sm6225.c b/drivers/interconnect/qcom/sm6225.c
+index 5317c5763..408e8ecaf 100644
+--- a/drivers/interconnect/qcom/sm6225.c
++++ b/drivers/interconnect/qcom/sm6225.c
+@@ -1208,7 +1208,7 @@ static struct qcom_icc_node xm_ufs_mem = {
+ 	.id = SM6225_MASTER_UFS_MEM,
+ 	.channels = 1,
+ 	.buswidth = 8,
+-	.mas_rpm_id = 167,
++	.mas_rpm_id = -1,
+ 	.slv_rpm_id = -1,
+ 	.num_links = ARRAY_SIZE(xm_ufs_mem_links),
+ 	.links = xm_ufs_mem_links,
+@@ -1220,7 +1220,7 @@ static struct qcom_icc_node qhs_ufs_mem_cfg = {
+ 	.channels = 1,
+ 	.buswidth = 4,
+ 	.mas_rpm_id = -1,
+-	.slv_rpm_id = 262,
++	.slv_rpm_id = -1,
+ 	.num_links = 0,
+ };
+ 
+-- 
+2.56.1
+
