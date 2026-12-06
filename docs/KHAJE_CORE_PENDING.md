@@ -29,3 +29,9 @@ Khaje Core permanece estrictamente en **estado experimental offline**. Ningún c
 - **Misión 7.31 (`E8-U`):** Prueba física autorizada de solo lectura de OpenUFS U0–U4 + Interconnect SM6225 Stage I2 (`qcom,sm6225-*`, `boot-e8-u-linux-6.6.img`, `66981a0e...`).
 - **OpenDisplay (`E8-D`/`E8-DU` — `NO-GO`):** Cerrar power-domain externo MDSS/RPMPD, máscaras DPU 6.10, transición continuous-splash→DRM, bus I²C 35 vs `i2c2` y temporización 60 Hz.
 - **OpenPower / OpenUSB / OpenModem / OpenBluetooth:** Port funcional de registros S2MU106/HL7132/S2MPB03, USB-C attach/ADB FunctionFS, `ipa_data` SM6225 (IPA v4.2), validación PAS MPSS, ID ROM/firmware Bluetooth y `28` diagnósticos de schema `dtbs_check`.
+
+## Pendientes actualizados tras Misión 7.31 (2026-12-06)
+- **Candidato `E8-U2` (2 correcciones exactas de 1 línea):**
+  1. `drivers/interconnect/qcom/sm6225.c:1487`: `.name = "qnoc-sm6115"` → `.name = "qnoc-sm6225"`.
+  2. `drivers/ufs/host/ufs-qcom.c:1069`: mover `if (!host) return 0;` antes de `struct phy *phy = host->generic_phy;`.
+- Tras recompilar `E8-U2` en GitHub Actions y obtener autorización expresa, re-ejecutar U2–U4 (y posteriormente U5 con lector de solo lectura dedicado).

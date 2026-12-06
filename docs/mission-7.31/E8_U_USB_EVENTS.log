@@ -1,0 +1,22 @@
+=== USB CAPTURE STARTED 2026-12-06T21:06:48Z ===
+2026-12-06T15:01:00.643305-06:00 fedora kernel: usb 3-3: New USB device strings: Mfr=1, Product=2, SerialNumber=3
+2026-12-06T15:01:00.643460-06:00 fedora kernel: usb 3-3: Product: SAMSUNG_Android
+2026-12-06T15:01:00.643760-06:00 fedora kernel: usb 3-3: Manufacturer: SAMSUNG
+2026-12-06T15:01:00.643933-06:00 fedora kernel: usb 3-3: SerialNumber: R58T43LK9LJ
+2026-12-06T15:01:00.648294-06:00 fedora kernel: cdc_acm 3-3:1.1: ttyACM0: USB ACM device
+2026-12-06T15:07:05.789373-06:00 fedora kernel: usb 3-3: USB disconnect, device number 74
+2026-12-06T15:07:14.266502-06:00 fedora kernel: usb 3-3: new high-speed USB device number 75 using xhci_hcd
+2026-12-06T15:07:14.390300-06:00 fedora kernel: usb 3-3: New USB device found, idVendor=04e8, idProduct=685d, bcdDevice= 2.1b
+2026-12-06T15:07:14.391289-06:00 fedora kernel: usb 3-3: New USB device strings: Mfr=1, Product=2, SerialNumber=0
+2026-12-06T15:07:14.391511-06:00 fedora kernel: usb 3-3: Product: SM8350
+2026-12-06T15:07:14.391613-06:00 fedora kernel: usb 3-3: Manufacturer: Samsung
+2026-12-06T15:07:23.580315-06:00 fedora kernel: usb 3-3: USB disconnect, device number 75
+2026-12-06T15:07:30.019338-06:00 fedora kernel: usb 3-3: new high-speed USB device number 76 using xhci_hcd
+2026-12-06T15:07:30.145646-06:00 fedora kernel: usb 3-3: New USB device found, idVendor=1d6b, idProduct=0104, bcdDevice= 6.06
+2026-12-06T15:07:30.147372-06:00 fedora kernel: usb 3-3: New USB device strings: Mfr=1, Product=2, SerialNumber=3
+2026-12-06T15:07:30.147658-06:00 fedora kernel: usb 3-3: Product: SM-A235M E6 Interactive Diag
+2026-12-06T15:07:30.147821-06:00 fedora kernel: usb 3-3: Manufacturer: KhajeCore6.6
+2026-12-06T15:07:30.147939-06:00 fedora kernel: usb 3-3: SerialNumber: KHAJE66E6DIAG
+2026-12-06T15:07:30.153294-06:00 fedora kernel: cdc_acm 3-3:1.0: ttyACM0: USB ACM device
+2026-12-06T15:07:30.158302-06:00 fedora kernel: cdc_acm 3-3:1.2: ttyACM1: USB ACM device
+=== USB CAPTURE ENDED (STOPPED ON UFS OOPS) 2026-12-06T21:09:34Z ===

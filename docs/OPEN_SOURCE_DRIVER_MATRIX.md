@@ -29,3 +29,7 @@ Cada componente registra fuente original, licencia, commit fijado, compatibilida
 - **Validado físicamente en `E8-BASE`:** Khaje Core (CPU/GCC/RPM/PM6125/TLMM `<14 4>`/SMMU/pstore), TSENS (`16/16`), Interconnect (`6/6`, `qnoc-sm6225` built-in sin conflictos), USB Dual-ACM (`dwc3` + `phy-qcom-snps-femto-v2`).
 - **Compilado in-tree y listo para prueba de solo lectura (`E8-U`):** OpenUFS U0–U4 (`ufs-qcom`, `phy-qcom-qmp-ufs` PCS A235M + `qref`) + Interconnect nativo SM6225 Stage I2 (`qnoc-sm6225`).
 - **Integrado y compilado (`disabled` en DT):** OpenDisplay (`dispcc-sm6225`, `msm.ko` DPU 6.10, `panel-novatek-nt36672c-pm6585jb3` 90 Hz / 396 registros, `s2dps01a01`), OpenPower P3 (`qcom-spmi-pmic` dual-USID + boundaries `=m`), OpenModem (`qrtr`/`rmnet`/`ipa`/`pas`), OpenBluetooth (`hci_qca`/`btqca`).
+
+## Actualización Misión 7.31 (`E8-U`, 2026-12-06)
+- **QMP v4 UFS PHY (`phy-qcom-qmp-ufs`, `4807000.phy`):** `probe() = 0` validado físicamente en SM-A235M.
+- **`qnoc-sm6225` y `ufs-qcom`:** Bloqueados por 2 bugs exactos de 1 línea (`sm6225.c:1487` `.name` duplicado y upstream `ufs-qcom.c:1069` NULL deref en `ufs_qcom_setup_clocks`); listos para corrección en `E8-U2`.
