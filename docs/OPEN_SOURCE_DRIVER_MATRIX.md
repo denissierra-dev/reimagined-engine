@@ -95,3 +95,13 @@ Cada componente registra fuente original, licencia, commit fijado, compatibilida
 | **Interconnect SM6225 Stage I2** | `drivers/interconnect/qcom/sm6225.c` | **VALIDADO FÍSICAMENTE (`U2 PASS`)** — `6/6` proveedores + voting RPM-SMD UFS. |
 | **Host UFS Qualcomm + SMMU SID `0x100`** | `drivers/ufs/host/ufs-qcom.c` + `sm6225-samsung-a235m-e8-u.dts` | **VALIDADO FÍSICAMENTE (`U3–U5 PASS`)** — `iommu group 1`, `NOP OUT`/`NOP IN` OK, `6/6` LUNs `SAMSUNG KM5P9001DM-B424`, `78` particiones GPT en solo lectura. |
 | **PHY UFS QMP (`4807000.phy`)** | `drivers/phy/qualcomm/phy-qcom-qmp-ufs.c` | **VALIDADO FÍSICAMENTE (`rc=0`, `2 820 µs`)**. |
+
+
+---
+
+## Actualización Misión 7.35 (2026-12-06)
+
+| Componente | Estado tras Misión 7.35 |
+|---|---|
+| **Initramfs `E6-UFS-RO` (`ufs_ro.c`)** | **COMPILADO Y AUDITADO (`49/49` host tests PASS, SHA-256 FIPS 180-4 verificado)** — `O_RDONLY`, `BLKROSET`/`BLKROGET`, manifiesto inmutable de 6 regiones GPT `4.19.157`. |
+| **Evento UIC `0x42` (`E8-U4` `t=3.80 s`)** | **DECODIFICADO** — evento PA/DL transitorio no fatal en primera transición `Clk gate`/`Hibern8`; a monitorizar en ventana prolongada R3 (10 min). |

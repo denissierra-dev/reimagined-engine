@@ -116,3 +116,13 @@ Estado global: **Experimental offline completado y compilado (pendiente de prueb
   - **`78` particiones GPT reconocidas automáticamente** (`sda1..34`, `sdb1..2`, `sdc1..2`, `sdd1..2`, `sde1..36`, `sdf1..2`), `READ_ONLY_ALLOWLIST` intacto.
   - Nota: 1 evento UIC no fatal a `t=3.80 s` recuperado limpiamente en `184 ms` a `HBA state operational` (`0` errores posteriores en `140 s`).
   - Restauración Stock `4.19.157` verificada bit-a-bit vía KernelSU (`MPON`, `pstore=0`).
+
+
+---
+
+## Misión 7.35 — Referencia `4.19.157`, Auditoría UIC y Preparación `E8-U4-RO` (2026-12-06)
+
+- **Referencia `4.19.157` (KernelSU):** capturada consistencia `3x` SHA-256 de metadatos GPT estáticos (`LBA 0..5 = 24 576 B`) en las 6 LUNs (`sda–sdf`, `SAMSUNG KM5P9001DM-B424 rev 0002`, `CONSISTENT=OK`, cero datos personales).
+- **Evento UIC (`t=3.80 s` en `E8-U4`):** decodificado como evento PA/DL transitorio no fatal (`saved_err=0x4`, `saved_uic_err=0x42`, `pa_err=0x80000010`, `dl_err=0x80008008/0x80000001`) en la primera transición `Clk gate`/`Hibern8`, recuperado en `184 ms` sin recurrencia en `140 s`.
+- **Initramfs `E6-UFS-RO`:** módulo freestanding AArch64 `ufs_ro.c` (`O_RDONLY | O_NOFOLLOW`, `BLKROSET`/`BLKROGET`/`BLKSSZGET`/`BLKGETSIZE64`, SHA-256 FIPS 180-4 propio, tabla inmutable, `49/49` host tests PASS) → `initramfs-e6-ufs-ro.cpio.gz` (`05b01782...`).
+- **Candidato `E8-U4-RO`:** `boot-e8-u4-ro-linux-6.6.img` (`67acb25f...`) con `kernel` y `dtb` idénticos byte-a-byte a `E8-U4`, validado en `libufdt` (`fdtoverlay` + A12 + A15). Veredicto: **`GO (CONDICIONADO A AUTORIZACIÓN EXPRESA)`**. Sin flasheo físico.

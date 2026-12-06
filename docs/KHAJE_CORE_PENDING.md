@@ -94,3 +94,11 @@ Khaje Core permanece estrictamente en **estado experimental offline**. Ningún c
   - Evaluar opcionalmente `limit-hs-gear = <3>;` para el evento UIC no fatal puntual de `t=3.80 s` (`saved_uic_err=0x42`).
   - Validación de lecturas SHA-256 repetidas cuando se habilite herramienta controlada de solo lectura en initramfs.
   - Siguientes subsistemas aún aislados (`MDSS`/Display, Bluetooth, MPSS, ICE) según plan escalonado.
+
+
+---
+
+## Actualización Misión 7.35 (2026-12-06)
+
+- **Cerrado:** Captura de referencia `4.19.157` (`6/6` LUNs `3x` SHA-256), análisis del evento UIC `t=3.80 s`, compilación/auditoría del initramfs `E6-UFS-RO` (`05b01782...`) y empaquetado de `boot-e8-u4-ro-linux-6.6.img` (`67acb25f...`).
+- **Pendiente (requiere autorización expresa):** Ejecución del plan R1–R4 (`OPENUFS_EXTENDED_TEST_PLAN.md`) sobre `E8-U4-RO` (integridad `3x` SHA-256 en las 6 LUNs + estabilidad prolongada `120 s` → `10 min` + restauración Stock `4.19.157`).

@@ -122,3 +122,11 @@ La compilación exitosa de `Image`, módulos y `sm6225-samsung-a235m.dtb` confir
 - Binarios del run `47711774512` (`6.6.163-00040-g63ab7e50eab6`) validados físicamente en `SM-A235M`:
   - `E8-BASE4` (`570298aa...`): **PASS** (`uptime 130.20 s`, `0` regresiones).
   - `E8-U4` (`c9a80288...`): **U1–U5 PASS COMPLETO** (`iommu group 1` SID `0x100`, `NOP IN` OK, `6/6` LUNs `KM5P9001DM-B424` exactos vs `4.19.157`, `78` particiones GPT en solo lectura).
+
+
+---
+
+## Empaquetado Misión 7.35 — `E8-U4-RO` (2026-12-06)
+
+- Reutiliza **exactamente** el kernel `6.6.163-00040-g63ab7e50eab6` (`1d20502b...`), DTB `E8-U4` (`7e9f0e20...`) y DTBO `E3-G` (`2758b258...`) del run `47711774512`, cambiando únicamente el initramfs a `initramfs-e6-ufs-ro.cpio.gz` (`05b01782...`).
+- `boot-e8-u4-ro-linux-6.6.img`: `67acb25fa613bc3fb2fab8b59974610d6265f2af831227debb7b4323fc311134` (`14 970 880 B`, `libufdt` PASS).

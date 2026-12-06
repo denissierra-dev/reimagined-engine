@@ -1,0 +1,11 @@
+# Khaje Core A23 (SM-A235M, rev09) — Referencia OpenUFS Samsung Linux 4.19.157
+# Capturada vía KernelSU (solo lectura, 3x pasadas consecutivas consistentes = OK)
+# Regiones: EXCLUSIVAMENTE metadatos GPT estáticos (LBA 0..5 = 24576 B, offset 0)
+# CERO userdata, EFS, RPMB, claves ni datos personales.
+# Dispositivo: SAMSUNG KM5P9001DM-B424 rev 0002, logical_block_size=4096, physical_block_size=4096
+2edd20bf7a6d9eabd8e275c99a9e7cb1347e64df3f65c57eb8ce79cfaec8b964  LUN0:sda:offset=0:len=24576:sz512=123838464:lbs=4096:ro=0
+90334e8f28e83fb2d84ddf81a5ce8f636df3a7dc9b0009a6b3fdb9410a50a702  LUN1:sdb:offset=0:len=24576:sz512=16384:lbs=4096:ro=1
+90334e8f28e83fb2d84ddf81a5ce8f636df3a7dc9b0009a6b3fdb9410a50a702  LUN2:sdc:offset=0:len=24576:sz512=16384:lbs=4096:ro=1
+7e8bd3780da67273d20d4d40366568b449f08995b8f866a58f3a65ad2fa28cfc  LUN3:sdd:offset=0:len=24576:sz512=8192:lbs=4096:ro=0
+14523e4e97bd6f146c655ad795a32938e06133c1fec93a7e31a96d1235d6439c  LUN4:sde:offset=0:len=24576:sz512=1048576:lbs=4096:ro=1
+2da58a6756457ecda2c6c7938ca91b0480240dbf6773ba3c5d30826ffaa10dc3  LUN5:sdf:offset=0:len=24576:sz512=16384:lbs=4096:ro=1
