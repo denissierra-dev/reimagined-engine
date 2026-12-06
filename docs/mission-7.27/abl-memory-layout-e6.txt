@@ -1,0 +1,10 @@
+BOOT E6 image size     : 14,725,120 B (14.04 MiB) vs 96 MiB BOOT partition (14.63%)
+Ramdisk E6 compressed  : 14,597 B (14.25 KiB)
+Ramdisk E5 compressed  : 3,563 B (3.48 KiB) [delta: +11,034 B]
+Ramdisk Stock 4.19     : 810,683 B (791.68 KiB) [E6 is 55.5x smaller than Stock!]
+Kernel Image + BSS     : 0x40080000 .. 0x42b2ffff (42.69 MiB)
+Gap Kernel -> DTB      : 42,770,432 B (40.79 MiB)
+DTB window (2 MiB)     : 0x453fa000 .. 0x455f9fff (used 76,467 B)
+Ramdisk region (E6)    : 0x455fb000 .. 0x455fffff (used 14,597 B in 20,480 B)
+Gap ABL ceil -> hyp_mem: 1,048,576 B (1.00 MiB) below hyp_mem@0x45700000
+MEMORY_MAP_OVERLAP_CHECK=ZERO_OVERLAPS_PASS

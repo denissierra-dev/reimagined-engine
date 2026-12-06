@@ -1,0 +1,22 @@
+Total svc #0 instructions: 46
+Verified unique syscalls in ARM64 /init:
+  nr=29  (ioctl          ) : 2 call site(s)
+  nr=33  (mknodat        ) : 1 call site(s)
+  nr=34  (mkdirat        ) : 1 call site(s)
+  nr=35  (unlinkat       ) : 2 call site(s)
+  nr=36  (symlinkat      ) : 2 call site(s)
+  nr=40  (mount          ) : 7 call site(s)
+  nr=56  (openat         ) : 2 call site(s)
+  nr=57  (close          ) : 2 call site(s)
+  nr=61  (getdents64     ) : 4 call site(s)
+  nr=63  (read           ) : 10 call site(s)
+  nr=64  (write          ) : 3 call site(s)
+  nr=73  (ppoll          ) : 2 call site(s)
+  nr=78  (readlinkat     ) : 1 call site(s)
+  nr=79  (newfstatat     ) : 2 call site(s)
+  nr=101 (nanosleep      ) : 1 call site(s)
+  nr=113 (clock_gettime  ) : 1 call site(s)
+  nr=116 (syslog         ) : 1 call site(s)
+  nr=134 (rt_sigaction   ) : 1 call site(s)
+  nr=160 (uname          ) : 1 call site(s)
+FORBIDDEN SYSCALLS (socket=198, reboot=142, init_module=105, mmap=222, execve=221): 0 FOUND -> PASS

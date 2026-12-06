@@ -1,0 +1,66 @@
+dic 05 22:38:01 fedora kernel: usb 3-3: USB disconnect, device number 73
+dic 05 22:38:10 fedora kernel: usb 3-3: new high-speed USB device number 74 using xhci_hcd
+dic 05 22:38:10 fedora kernel: usb 3-3: New USB device found, idVendor=04e8, idProduct=685d, bcdDevice= 2.1b
+dic 05 22:38:10 fedora kernel: usb 3-3: New USB device strings: Mfr=1, Product=2, SerialNumber=0
+dic 05 22:38:10 fedora kernel: usb 3-3: Product: SM8350
+dic 05 22:38:10 fedora kernel: usb 3-3: Manufacturer: Samsung
+dic 05 22:38:35 fedora kernel: usb 3-3: USB disconnect, device number 74
+dic 05 22:38:46 fedora kernel: usb 3-3: new high-speed USB device number 75 using xhci_hcd
+dic 05 22:38:46 fedora kernel: usb 3-3: New USB device found, idVendor=1d6b, idProduct=0104, bcdDevice= 6.06
+dic 05 22:38:46 fedora kernel: usb 3-3: New USB device strings: Mfr=1, Product=2, SerialNumber=3
+dic 05 22:38:46 fedora kernel: usb 3-3: Product: SM-A235M FirstBoot Diag
+dic 05 22:38:46 fedora kernel: usb 3-3: Manufacturer: KhajeCore6.6
+dic 05 22:38:46 fedora kernel: usb 3-3: SerialNumber: KHAJE66DIAG
+dic 05 22:38:46 fedora kernel: cdc_acm 3-3:1.0: ttyACM0: USB ACM device
+dic 05 22:58:12 fedora kernel: usb 3-3: USB disconnect, device number 75
+dic 05 22:58:13 fedora kernel: usb 3-3: new full-speed USB device number 80 using xhci_hcd
+dic 05 22:58:13 fedora kernel: usb 3-3: new high-speed USB device number 81 using xhci_hcd
+dic 05 22:58:13 fedora kernel: usb 3-3: New USB device found, idVendor=1d6b, idProduct=0104, bcdDevice= 6.06
+dic 05 22:58:13 fedora kernel: usb 3-3: New USB device strings: Mfr=1, Product=2, SerialNumber=3
+dic 05 22:58:13 fedora kernel: usb 3-3: Product: SM-A235M FirstBoot Diag
+dic 05 22:58:13 fedora kernel: usb 3-3: Manufacturer: KhajeCore6.6
+dic 05 22:58:13 fedora kernel: usb 3-3: SerialNumber: KHAJE66DIAG
+dic 05 22:58:13 fedora kernel: cdc_acm 3-3:1.0: ttyACM0: USB ACM device
+dic 05 22:58:19 fedora kernel: usb 3-3: USB disconnect, device number 81
+dic 05 22:58:19 fedora kernel: usb 3-3: new high-speed USB device number 82 using xhci_hcd
+dic 05 22:58:19 fedora kernel: usb 3-3: New USB device found, idVendor=1d6b, idProduct=0104, bcdDevice= 6.06
+dic 05 22:58:19 fedora kernel: usb 3-3: New USB device strings: Mfr=1, Product=2, SerialNumber=3
+dic 05 22:58:19 fedora kernel: usb 3-3: Product: SM-A235M FirstBoot Diag
+dic 05 22:58:19 fedora kernel: usb 3-3: Manufacturer: KhajeCore6.6
+dic 05 22:58:19 fedora kernel: usb 3-3: SerialNumber: KHAJE66DIAG
+dic 05 22:58:19 fedora kernel: cdc_acm 3-3:1.0: ttyACM0: USB ACM device
+dic 05 22:59:12 fedora kernel: usb 3-3: USB disconnect, device number 82
+dic 05 22:59:13 fedora kernel: usb 3-3: new high-speed USB device number 83 using xhci_hcd
+dic 05 22:59:13 fedora kernel: usb 3-3: New USB device found, idVendor=1d6b, idProduct=0104, bcdDevice= 6.06
+dic 05 22:59:13 fedora kernel: usb 3-3: New USB device strings: Mfr=1, Product=2, SerialNumber=3
+dic 05 22:59:13 fedora kernel: usb 3-3: Product: SM-A235M FirstBoot Diag
+dic 05 22:59:13 fedora kernel: usb 3-3: Manufacturer: KhajeCore6.6
+dic 05 22:59:13 fedora kernel: usb 3-3: SerialNumber: KHAJE66DIAG
+dic 05 22:59:13 fedora kernel: cdc_acm 3-3:1.0: ttyACM0: USB ACM device
+dic 05 22:59:14 fedora kernel: usb 3-3: USB disconnect, device number 83
+dic 05 22:59:14 fedora kernel: usb 3-3: new high-speed USB device number 84 using xhci_hcd
+dic 05 22:59:14 fedora kernel: usb 3-3: New USB device found, idVendor=1d6b, idProduct=0104, bcdDevice= 6.06
+dic 05 22:59:14 fedora kernel: usb 3-3: New USB device strings: Mfr=1, Product=2, SerialNumber=3
+dic 05 22:59:14 fedora kernel: usb 3-3: Product: SM-A235M FirstBoot Diag
+dic 05 22:59:14 fedora kernel: usb 3-3: Manufacturer: KhajeCore6.6
+dic 05 22:59:14 fedora kernel: usb 3-3: SerialNumber: KHAJE66DIAG
+dic 05 22:59:14 fedora kernel: cdc_acm 3-3:1.0: ttyACM0: USB ACM device
+dic 05 23:00:07 fedora kernel: usb 3-3: USB disconnect, device number 84
+dic 05 23:00:07 fedora kernel: usb 3-3: new full-speed USB device number 85 using xhci_hcd
+dic 05 23:00:07 fedora kernel: usb 3-3: device descriptor read/64, error -71
+dic 05 23:00:07 fedora kernel: usb 3-3: device descriptor read/64, error -71
+dic 05 23:00:08 fedora kernel: usb 3-3: new full-speed USB device number 86 using xhci_hcd
+dic 05 23:00:08 fedora kernel: usb 3-3: device descriptor read/64, error -71
+dic 05 23:00:08 fedora kernel: usb 3-3: device descriptor read/64, error -71
+dic 05 23:00:08 fedora kernel: usb usb3-port3: attempt power cycle
+dic 05 23:00:09 fedora kernel: usb 3-3: new full-speed USB device number 87 using xhci_hcd
+dic 05 23:00:09 fedora kernel: usb 3-3: Device not responding to setup address.
+dic 05 23:00:09 fedora kernel: usb 3-3: Device not responding to setup address.
+dic 05 23:00:09 fedora kernel: usb 3-3: device not accepting address 87, error -71
+dic 05 23:00:09 fedora kernel: usb 3-3: WARN: invalid context state for evaluate context command.
+dic 05 23:00:09 fedora kernel: usb 3-3: new full-speed USB device number 88 using xhci_hcd
+dic 05 23:00:09 fedora kernel: usb 3-3: Device not responding to setup address.
+dic 05 23:00:09 fedora kernel: usb 3-3: Device not responding to setup address.
+dic 05 23:00:09 fedora kernel: usb 3-3: device not accepting address 88, error -71
+dic 05 23:00:09 fedora kernel: usb 3-3: WARN: invalid context state for evaluate context command.
+dic 05 23:00:09 fedora kernel: usb usb3-port3: unable to enumerate USB device

@@ -1,0 +1,6 @@
+131 bloques
+drwxr-xr-x   2 root     root            0 Dec 31  1969 .
+drwxr-xr-x   2 root     root            0 Dec 31  1969 dev
+-rwxr-xr-x   1 root     root        66216 Dec 31  1969 init
+drwxr-xr-x   2 root     root            0 Dec 31  1969 proc
+drwxr-xr-x   2 root     root            0 Dec 31  1969 sys
