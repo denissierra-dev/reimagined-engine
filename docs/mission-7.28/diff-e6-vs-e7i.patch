@@ -1,0 +1,38 @@
+--- /home/denissierra/KhajeCore-A23/first-boot/mission-7.27/offline-validation/libufdt/base.dts	2026-12-05 22:59:07.413011536 -0600
++++ /home/denissierra/KhajeCore-A23/first-boot/mission-7.28/offline-sim/e7i/base.dts	2026-12-05 23:31:47.957076403 -0600
+@@ -4,7 +4,7 @@
+ 	interrupt-parent = <0x01>;
+ 	#address-cells = <0x02>;
+ 	#size-cells = <0x02>;
+-	model = "Samsung Galaxy A23 4G (SM-A235M, rev09, E5-minimal)";
++	model = "Samsung Galaxy A23 4G (SM-A235M, rev09, E7-I-interconnect)";
+ 	compatible = "samsung,a235m", "qcom,sm6225";
+ 	chassis-type = "handset";
+ 	qcom,msm-id = <0x206 0x10000>;
+@@ -2854,7 +2854,7 @@
+ 			clocks = <0x2a 0x72 0x2a 0x73 0x2a 0x74 0x28 0x44>;
+ 			clock-names = "cpu_axi", "ufs_axi", "usb_axi", "ipa";
+ 			#interconnect-cells = <0x02>;
+-			status = "disabled";
++			status = "okay";
+ 			phandle = <0xee>;
+ 
+ 			clk_virt: interconnect-clk {
+@@ -2882,7 +2882,7 @@
+ 			clocks = <0x2a 0x38>;
+ 			clock-names = "usb_axi";
+ 			#interconnect-cells = <0x02>;
+-			status = "disabled";
++			status = "okay";
+ 			phandle = <0xf2>;
+ 		};
+ 
+@@ -2890,7 +2890,7 @@
+ 			compatible = "qcom,sm6115-bimc";
+ 			reg = <0x00 0x4480000 0x00 0x80000>;
+ 			#interconnect-cells = <0x02>;
+-			status = "disabled";
++			status = "okay";
+ 			phandle = <0x54>;
+ 		};
+ 

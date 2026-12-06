@@ -1,0 +1,33 @@
+# Auditoría Térmica SM6225 (Khaje) y Diseño Incremental `E7-T` (Fase C)
+
+**Misión:** 7.28 — E6 Stability & SM6225 Core Hardware  
+**Dispositivo:** Samsung Galaxy A23 4G (`SM-A235M`, Qualcomm SM6225 / Khaje, `rev09`)  
+**Referencias verificadas:** [`Documentation/driver-api/thermal/sysfs-api.rst`](file:///home/denissierra/KhajeCore-A23/worktrees/linux-6.6-e5/Documentation/driver-api/thermal/sysfs-api.rst) (`docs.kernel.org/6.6/driver-api/thermal/index.html`), [`drivers/thermal/qcom/tsens.c`](file:///home/denissierra/KhajeCore-A23/worktrees/linux-6.6-e5/drivers/thermal/qcom/tsens.c), [`tsens-v2.c`](file:///home/denissierra/KhajeCore-A23/worktrees/linux-6.6-e5/drivers/thermal/qcom/tsens-v2.c), Samsung 4.19.157 (`running.dts`), `e5-image-exact.config`.
+
+---
+
+## 1. Matriz de compatibilidad térmica SM6225: Stock 4.19.157 vs Linux 6.6
+
+| Subsistema | Stock `4.19.157` (`running.dts`) | Linux `6.6.163` (`sm6225.dtsi` / `Image` E6) | Driver en `Image` E6 | Evaluación de seguridad / compatibilidad |
+|---|---|---|---|---|
+| **Qualcomm TSENS v2 (`tsens0`)** | `running.dts:5337`: `reg = <0x4410000 0x08>` (SROT), `<0x4411000 0x1ff>` (TM); IRQs directas GICv3 SPI `0x113` (`275`, uplow) y `0xbe` (`190`, critical); **16 sensores (`0..15`)** | `reg = <0x4411000 0x1ff>` (TM), `<0x4410000 0x08>` (SROT) — orden exacto del binding 6.6; `#qcom,sensors = <16>`; `interrupts-extended` apunta a `&mpm 2` (que mapea a SPI `0x113` = `275`) y GIC SPI `190` | **`CONFIG_QCOM_TSENS=y`** (built-in) | **COMPATIBLE 100 % — RIESGO MÍNIMO.** Verificado en [`tsens.c:1014-1017`](file:///home/denissierra/KhajeCore-A23/worktrees/linux-6.6-e5/drivers/thermal/qcom/tsens.c#L1014-L1017): para `VER_2_X`, el driver **nunca escribe en SROT (`0x4410000`)** (solo lee `TSENS_EN` y `SENSOR_EN`); la calibración viene precargada por XBL/TZ en hardware. **Hallazgo crítico:** con `&mpm` deshabilitado en E6, `tsens0` diferiría si conserva `interrupts-extended = <&mpm 2 ...>`; al usar las IRQs GICv3 directas de Stock (`SPI 275`, `SPI 190`) funciona de forma completamente autónoma sin tocar `&mpm`. |
+| **SPMI PMIC Arbiter (`spmi_bus`)** | `running.dts:6044`: `reg = <0x1c40000 0x1100>, <0x1e00000 0x2000000>, <0x3e00000 0x100000>, <0x3f00000 0xa0000>, <0x1c0a000 0x26000>`, `ee=0`, `channel=0`, GIC SPI `0xb7` (`183`) | 5/5 regiones MMIO, `qcom,ee=0`, `qcom,channel=0` **100 % idénticas**; `interrupts-extended = <&mpm 0x56>` (mapea a SPI `0xb7` = `183`) | **`CONFIG_SPMI_MSM_PMIC_ARB=y`** (built-in) | **COMPATIBLE EN DIRECCIONES**, pero arrastra subdispositivos PM6125 (`pon`, `adc`, `adc_tm`, `temp-alarm`). Se difiere a **Stage T2** para aislar `tsens0` primero. |
+| **PM6125 VADC (`adc@3100`)** | `running.dts:6094`: `reg=0x3100`, IRQ `<0x0 0x31 0x0 0x1>`, canales `0x00` (`ref_gnd`), `0x01` (`vref_1p25`), `0x06` (`die_temp`), `0x83` (`vph_pwr`), `0x85` (`vcoin`), `0x4c` (`xo_therm`), `0x4d` (`pa_therm0`), `0x55` (`rf_pa1_therm`) | `pm6125.dtsi`: `0x3100`, IRQ `<0x0 0x31 0x0 0x1>`, canales base (`0x00`, `0x01`, `0x06`, `0x83`, `0x85`, `0x4c`) idénticos; faltan en board DTS `0x4d` (`pa_therm0`), `0x4e` (`quiet_therm`) y `0x55` (`rf_pa1_therm`) | **`CONFIG_QCOM_SPMI_ADC5=y`**, **`CONFIG_IIO=y`** (built-in) | **Stage T2** (requiere `spmi_bus` + completar canales `0x4d`/`0x4e`/`0x55` exactos de Stock). |
+| **PM6125 ADC Thermal Monitor (`adc-tm@3500`)** | `running.dts:6218`: `reg=0x3500`, IRQ `<0x0 0x35 0x0 0x1>`, canales `0x4c` (`xo_therm`), `0x4d` (`pa_therm0`), `0x4e` (`quiet_therm`), `0x55` (`rf_pa1_therm`) | `pm6125.dtsi`: `0x3500`, IRQ `<0x0 0x35 0x0 0x1>`, `compatible = "qcom,spmi-adc-tm5"` | **`CONFIG_QCOM_SPMI_ADC_TM5=y`** (built-in) | **Stage T2** (depende de `spmi_bus` + `pm6125_adc`). |
+| **PM6125 Temp Alarm (`temp-alarm@2400`)** | `running.dts:6248`: `reg=0x2400`, IRQ `<0x0 0x24 0x0 0x3>` (`EDGE_BOTH`), `qcom,spmi-temp-alarm` | `pm6125.dtsi`: `0x2400`, IRQ `<0x0 0x24 0x0 0x1>`, `io-channels = <&pm6125_adc 0x06>` (`die_temp`) | **`CONFIG_QCOM_SPMI_TEMP_ALARM=y`** (built-in) | **Stage T2** (depende de `spmi_bus` + `pm6125_adc`). |
+| **Thermal Zones y Trip Points** | 16 zonas TSENS (`0..15`): `mapss`, `cdsp-hvx`, `wlan`, `camera`, `video`, `mdm-1`, `cpu-1-0..3` (`cpu4..7`), `cpuss-0..2`, `mdm-0`, `display`, `gpu`. Trip `cpu4_config` = **`110 °C`** (`0x1adb0`), `reset-mon` = `115 °C`, `active` = `125 °C` | **16/16 sensores idénticos en índice y mapeo** en `sm6115.dtsi`; trips CPU: `alert0 = 90 °C`, `alert1 = 95 °C`, **`cpu_crit = 110 °C` (`0x1adb0`, idéntico a Stock)** | **`CONFIG_THERMAL=y`** (built-in) | **NO se inventa calibración ni límites térmicos:** se conservan exactamente los trips nativos ya contrastados con Stock. |
+| **Cooling Devices & CPUFreq HW** | `running.dts:5450`: `cpufreq_hw` `0xf521000` (domain0), `0xf523000` (domain1), `xo` + `alternate` (`GPLL0`), `lmh_dcvs0/1` (`0xf550800`) | `cpufreq_hw@f521000` coincide en direcciones (`0xf521000`/`0xf523000`) y clocks (`xo`/`alternate`); `cooling-maps` referencian `&CPU0..7` | **`CONFIG_ARM_QCOM_CPUFREQ_HW=y`**, **`CONFIG_CPU_THERMAL=y`** (built-in) | **Stage T3** (después de validar lectura estable en T1/T2; en T1 `thermal_of` registra las 16 zonas TSENS en modo observabilidad sin activar throttling de frecuencia todavía). |
+
+---
+
+## 2. Plan de habilitación incremental y candidato `E7-T` (Stage T1)
+
+Para respetar estrictamente el principio de aislamiento de variables (Fase E: *"No combinar modificaciones independientes en una sola prueba física inicial"*):
+
+- **Candidato preparado hoy — `E7-T` (Stage T1: solo `tsens0`):**
+  - DTS: [`sm6225-samsung-a235m-e7t-thermal.dts`](file:///home/denissierra/KhajeCore-A23/worktrees/linux-6.6-e7/arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-e7t-thermal.dts) (hereda exactamente E5/E6 y habilita **únicamente** `&tsens0` con las IRQs directas GICv3 `SPI 275` y `SPI 190` de Stock).
+  - Reutiliza **sin recompilar** `Image.gz` E5/E6 + `initramfs-khaje-diag-e6.cpio.gz` + `dtbo-control-e3-g.img`.
+  - **Evidencia esperada al arrancar físicamente `E7-T`:** `thermal` en `/dev/ttyACM1` y `THERMAL=` en `/dev/ttyACM0` pasan de `none (0 zones)` a **16 zonas TSENS reales** (`cpu4..7`, `cpu45`, `cpu67`, `cpu0123`, `gpu`, `display`, etc.) reportando temperaturas en miligrados Celsius en tiempo real, con `0` errores en `dmesg` y `0` dispositivos diferidos.
+- **Siguientes etapas (solo tras validar `E7-T` físicamente):**
+  - **Stage T2:** Habilitar `&spmi_bus` + `pm6125_adc` (añadiendo canales `0x4d`/`0x4e`/`0x55`) + `pm6125_temp` + `pm6125_adc_tm` para leer termistores de placa (`xo_therm`, `pa_therm0`, `quiet_therm`, `rf_pa1_therm`) y temperatura de PMIC (`die_temp`).
+  - **Stage T3:** Habilitar `&cpufreq_hw` (`0xf521000`/`0xf523000`) y validar `cooling_device*` de los clusters CPU.
