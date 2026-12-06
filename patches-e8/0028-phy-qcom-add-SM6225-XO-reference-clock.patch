@@ -1,7 +1,7 @@
 From 9389034f8973d1e7bb8746d161a7dd95fcfeb3f3 Mon Sep 17 00:00:00 2001
 From: Codex Integration <codex-integration@localhost>
 Date: Sat, 5 Dec 2026 22:15:19 -0600
-Subject: [PATCH 28/36] phy: qcom: add SM6225 XO reference clock
+Subject: [PATCH 28/38] phy: qcom: add SM6225 XO reference clock
 
 ---
  .../phy/qcom,sc8280xp-qmp-ufs-phy.yaml        |  1 +

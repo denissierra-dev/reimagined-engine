@@ -1,7 +1,7 @@
 From c12c14c3f757437416be760fe8a571ebf3d24a8a Mon Sep 17 00:00:00 2001
 From: Codex Integration <codex-integration@localhost>
 Date: Sat, 5 Dec 2026 22:01:54 -0600
-Subject: [PATCH 27/36] dt-bindings: phy: ufs: document SM6225 UFS blocks
+Subject: [PATCH 27/38] dt-bindings: phy: ufs: document SM6225 UFS blocks
 
 ---
  .../devicetree/bindings/phy/qcom,sc8280xp-qmp-ufs-phy.yaml      | 2 ++

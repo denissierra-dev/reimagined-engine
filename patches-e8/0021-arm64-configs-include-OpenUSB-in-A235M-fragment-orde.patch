@@ -1,7 +1,7 @@
 From 5aefa80c2fc5d663558c438153cf78d5397e2695 Mon Sep 17 00:00:00 2001
 From: Codex Integration <codex-integration@localhost>
 Date: Fri, 4 Dec 2026 11:32:49 -0600
-Subject: [PATCH 21/36] arm64: configs: include OpenUSB in A235M fragment order
+Subject: [PATCH 21/38] arm64: configs: include OpenUSB in A235M fragment order
 
 ---
  arch/arm64/configs/a235m-integration.config | 3 ++-

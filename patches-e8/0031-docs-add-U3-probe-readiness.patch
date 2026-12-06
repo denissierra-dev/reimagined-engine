@@ -1,7 +1,7 @@
 From e924b0489c55325a03b41b680f24f1546a230db8 Mon Sep 17 00:00:00 2001
 From: Codex Integration <codex-integration@localhost>
 Date: Sat, 5 Dec 2026 22:29:51 -0600
-Subject: [PATCH 31/36] docs: add U3 probe readiness
+Subject: [PATCH 31/38] docs: add U3 probe readiness
 
 ---
  .../dts/qcom/openufs-a23-experimental.dts     |  2 ++

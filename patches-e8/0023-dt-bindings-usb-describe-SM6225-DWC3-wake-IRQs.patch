@@ -1,7 +1,7 @@
 From edff495ddcdf5a80128d3fe7b748366e3d5414e3 Mon Sep 17 00:00:00 2001
 From: Codex OpenUSB <codex@localhost>
 Date: Fri, 4 Dec 2026 11:22:56 -0600
-Subject: [PATCH 23/36] dt-bindings: usb: describe SM6225 DWC3 wake IRQs
+Subject: [PATCH 23/38] dt-bindings: usb: describe SM6225 DWC3 wake IRQs
 
 ---
  .../bindings/phy/qcom,usb-snps-femto-v2.yaml  |  1 +

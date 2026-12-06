@@ -1,7 +1,7 @@
 From 8de0bead646af7250716d3c17cee1d88b8fcb740 Mon Sep 17 00:00:00 2001
 From: Codex Integration <codex-integration@localhost>
 Date: Sun, 6 Dec 2026 13:59:00 -0600
-Subject: [PATCH 36/36] fix(e8): resolve Linux 6.6.163 W=1 compile issues in
+Subject: [PATCH 36/38] fix(e8): resolve Linux 6.6.163 W=1 compile issues in
  panel, backlight, and SM6225 ICC
 
 - panel-novatek-nt36672c-pm6585jb3.c: replace unexported mipi_dsi_device_transfer()

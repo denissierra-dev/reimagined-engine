@@ -1,7 +1,7 @@
 From 49e06efe0fa4c16ebc8069a85749888c0e998fdc Mon Sep 17 00:00:00 2001
 From: Codex Integration <codex-integration@localhost>
 Date: Sun, 6 Dec 2026 13:51:35 -0600
-Subject: [PATCH 25/36] arm64: configs: add openusb-a235m.config preserving
+Subject: [PATCH 25/38] arm64: configs: add openusb-a235m.config preserving
  E7-TI Dual-ACM and FunctionFS
 
 ---

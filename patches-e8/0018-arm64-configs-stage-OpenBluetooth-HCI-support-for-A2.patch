@@ -1,7 +1,7 @@
 From e5c2653cebef36871b1ef453cbad0395a890ad9c Mon Sep 17 00:00:00 2001
 From: Codex Integration <codex-integration@localhost>
 Date: Fri, 4 Dec 2026 11:17:32 -0600
-Subject: [PATCH 18/36] arm64: configs: stage OpenBluetooth HCI support for
+Subject: [PATCH 18/38] arm64: configs: stage OpenBluetooth HCI support for
  A235M
 
 ---

@@ -1,7 +1,7 @@
 From 1b48fd82c3ec309cd53ae2d8ce2f4d9236f6b675 Mon Sep 17 00:00:00 2001
 From: Codex Integration <codex-integration@localhost>
 Date: Fri, 4 Dec 2026 23:40:15 -0600
-Subject: [PATCH 24/36] arm64: configs: add experimental A235M first-boot
+Subject: [PATCH 24/38] arm64: configs: add experimental A235M first-boot
  pstore diagnostic fragment
 
 ---

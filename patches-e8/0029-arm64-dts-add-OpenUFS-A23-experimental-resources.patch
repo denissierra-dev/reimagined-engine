@@ -1,7 +1,7 @@
 From a4b0b8ba8f025162f08bcd4dbc76307607ba64e5 Mon Sep 17 00:00:00 2001
 From: Codex Integration <codex-integration@localhost>
 Date: Sat, 5 Dec 2026 22:15:28 -0600
-Subject: [PATCH 29/36] arm64: dts: add OpenUFS A23 experimental resources
+Subject: [PATCH 29/38] arm64: dts: add OpenUFS A23 experimental resources
 
 ---
  .../dts/qcom/openufs-a23-experimental.dts     | 27 +++++++++++++++++++

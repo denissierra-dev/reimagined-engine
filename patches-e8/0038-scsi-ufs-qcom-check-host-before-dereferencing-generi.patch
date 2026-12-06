@@ -1,0 +1,41 @@
+From be28eaf1220feda8eefdd8ce9f60947c8d7f0b0d Mon Sep 17 00:00:00 2001
+From: Codex Integration <codex-integration@localhost>
+Date: Sun, 6 Dec 2026 15:19:14 -0600
+Subject: [PATCH 38/38] scsi: ufs: qcom: check host before dereferencing
+ generic_phy in ufs_qcom_setup_clocks
+
+Fixes Mission 7.31 Stage U3 NULL pointer dereference at offset 0x8 in
+ufs_qcom_setup_clocks() (confirmed present in unmodified upstream v6.6.163
+e2bb30811:drivers/ufs/host/ufs-qcom.c:1069).
+
+ufshcd_init() calls ufshcd_setup_clocks() before ufs_qcom_init() sets
+hba->priv, so host is NULL. Check if (!host) before reading host->generic_phy.
+---
+ drivers/ufs/host/ufs-qcom.c | 4 +++-
+ 1 file changed, 3 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/ufs/host/ufs-qcom.c b/drivers/ufs/host/ufs-qcom.c
+index d639df475..76f30e7b2 100644
+--- a/drivers/ufs/host/ufs-qcom.c
++++ b/drivers/ufs/host/ufs-qcom.c
+@@ -1066,7 +1066,7 @@ static int ufs_qcom_setup_clocks(struct ufs_hba *hba, bool on,
+ 				 enum ufs_notify_change_status status)
+ {
+ 	struct ufs_qcom_host *host = ufshcd_get_variant(hba);
+-	struct phy *phy = host->generic_phy;
++	struct phy *phy;
+ 	int err;
+ 
+ 	/*
+@@ -1077,6 +1077,8 @@ static int ufs_qcom_setup_clocks(struct ufs_hba *hba, bool on,
+ 	if (!host)
+ 		return 0;
+ 
++	phy = host->generic_phy;
++
+ 	switch (status) {
+ 	case PRE_CHANGE:
+ 		if (on) {
+-- 
+2.56.1
+

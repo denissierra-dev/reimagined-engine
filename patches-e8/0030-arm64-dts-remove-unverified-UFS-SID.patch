@@ -1,7 +1,7 @@
 From bf66d02f57d49b399f99e45ef26d7a5634e6d599 Mon Sep 17 00:00:00 2001
 From: Codex Integration <codex-integration@localhost>
 Date: Sat, 5 Dec 2026 22:20:36 -0600
-Subject: [PATCH 30/36] arm64: dts: remove unverified UFS SID
+Subject: [PATCH 30/38] arm64: dts: remove unverified UFS SID
 
 ---
  arch/arm64/boot/dts/qcom/openufs-a23-experimental.dts | 9 ++++-----

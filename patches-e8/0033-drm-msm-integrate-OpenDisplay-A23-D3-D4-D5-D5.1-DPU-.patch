@@ -1,7 +1,7 @@
 From 0e08dbc9e62aff01a5047eab41c035d19f6d5aad Mon Sep 17 00:00:00 2001
 From: Codex Integration <codex-integration@localhost>
 Date: Sun, 6 Dec 2026 13:54:12 -0600
-Subject: [PATCH 33/36] drm/msm: integrate OpenDisplay-A23 D3/D4/D5/D5.1 (DPU
+Subject: [PATCH 33/38] drm/msm: integrate OpenDisplay-A23 D3/D4/D5/D5.1 (DPU
  6.10, DISPCC, NT36672C 90Hz, S2DPS01A01)
 
 Integrates OpenDisplay commits from a23-6.6-integration:

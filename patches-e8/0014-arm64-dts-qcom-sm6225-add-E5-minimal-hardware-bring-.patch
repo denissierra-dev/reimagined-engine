@@ -1,7 +1,7 @@
 From ddd50f15e4ae1421f7ea3d3a42268a23a736e0a7 Mon Sep 17 00:00:00 2001
 From: Khaje Core <khaje-core@localhost>
 Date: Sat, 5 Dec 2026 22:02:35 -0600
-Subject: [PATCH 14/36] arm64: dts: qcom: sm6225: add E5 minimal hardware
+Subject: [PATCH 14/38] arm64: dts: qcom: sm6225: add E5 minimal hardware
  bring-up DTS for SM-A235M
 
 Add Stage 0 minimal bring-up Device Tree (sm6225-samsung-a235m-e5-minimal.dts)

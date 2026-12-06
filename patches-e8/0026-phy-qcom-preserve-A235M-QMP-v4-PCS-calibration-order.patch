@@ -1,7 +1,7 @@
 From 638b648ef39266ff76b38780df02906f0d99c29f Mon Sep 17 00:00:00 2001
 From: Codex Integration <codex-integration@localhost>
 Date: Sat, 5 Dec 2026 22:01:50 -0600
-Subject: [PATCH 26/36] phy: qcom: preserve A235M QMP v4 PCS calibration order
+Subject: [PATCH 26/38] phy: qcom: preserve A235M QMP v4 PCS calibration order
 
 ---
  drivers/phy/qualcomm/phy-qcom-qmp-ufs.c | 9 +++++----

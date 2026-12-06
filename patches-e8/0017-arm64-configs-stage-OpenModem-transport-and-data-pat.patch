@@ -1,7 +1,7 @@
 From 7a5278c5d1b9a403bfbb7cd6b36e8352f92a1777 Mon Sep 17 00:00:00 2001
 From: Codex Integration <codex-integration@localhost>
 Date: Fri, 4 Dec 2026 11:17:32 -0600
-Subject: [PATCH 17/36] arm64: configs: stage OpenModem transport and data path
+Subject: [PATCH 17/38] arm64: configs: stage OpenModem transport and data path
  for A235M
 
 ---

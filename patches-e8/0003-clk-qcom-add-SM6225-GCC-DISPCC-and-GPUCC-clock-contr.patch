@@ -1,7 +1,7 @@
 From 24be0af550cd507900e0e29d51dc23232b22ac4e Mon Sep 17 00:00:00 2001
 From: Khaje Core <khaje-core@localhost>
 Date: Thu, 3 Dec 2026 22:54:58 -0600
-Subject: [PATCH 03/36] clk: qcom: add SM6225 GCC, DISPCC and GPUCC clock
+Subject: [PATCH 03/38] clk: qcom: add SM6225 GCC, DISPCC and GPUCC clock
  controllers
 
 Add SM6225 (Khaje) Global, Display and Graphics clock controllers for

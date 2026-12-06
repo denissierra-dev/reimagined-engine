@@ -1,7 +1,7 @@
 From 494e9a06e8d2e7ffbbad2a96d70654850f4beb22 Mon Sep 17 00:00:00 2001
 From: Codex Integration <codex-integration@localhost>
 Date: Fri, 4 Dec 2026 11:17:32 -0600
-Subject: [PATCH 19/36] arm64: configs: add A235M Android IPC and IPsec
+Subject: [PATCH 19/38] arm64: configs: add A235M Android IPC and IPsec
  fragment
 
 ---

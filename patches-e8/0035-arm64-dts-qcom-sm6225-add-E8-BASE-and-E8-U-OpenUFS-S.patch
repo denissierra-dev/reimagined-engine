@@ -1,7 +1,7 @@
 From 5f739e9a0aa26f0a3acbf0e903cb947061015fac Mon Sep 17 00:00:00 2001
 From: Codex Integration <codex-integration@localhost>
 Date: Sun, 6 Dec 2026 13:55:46 -0600
-Subject: [PATCH 35/36] arm64: dts: qcom: sm6225: add E8-BASE and E8-U (OpenUFS
+Subject: [PATCH 35/38] arm64: dts: qcom: sm6225: add E8-BASE and E8-U (OpenUFS
  + Stage I2 ICC) DTS candidates
 
 Adds Mission 7.29 E8 experimental DTS candidates and registers openufs-a23-experimental.dtb:

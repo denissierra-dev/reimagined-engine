@@ -1,7 +1,7 @@
 From 64534d5e07b1094ce4c7b5920ed6a62eb449d630 Mon Sep 17 00:00:00 2001
 From: Khaje Core <khaje-core@localhost>
 Date: Thu, 3 Dec 2026 22:58:54 -0600
-Subject: [PATCH 06/36] phy: qcom-qmp-ufs: add SM6225 2-lane QMP v4 UFS PHY
+Subject: [PATCH 06/38] phy: qcom-qmp-ufs: add SM6225 2-lane QMP v4 UFS PHY
  support
 
 Backport SM6225 (Khaje) 2-lane HS-G3 QMP v4 UFS PHY tables and config
