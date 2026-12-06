@@ -1,11 +1,11 @@
 # Informe del Candidato E5 Minimal Hardware Bring-up (Stage 0) y Preflight Offline
 
 **Misión:** 7.26 — E5: SM6225 Hardware Bring-up  
-**Estado:** **PASS OFFLINE — PENDIENTE DE AUTORIZACIÓN EXPLÍCITA PARA PRUEBA FÍSICA**  
+**Estado:** **PASS OFFLINE + PASS FÍSICO CONTROLADO (USERSPACE LINUX 6.6.163 + USB ACM `/dev/ttyACM0` + ESTABILIDAD >5 MINUTOS VERIFICADA)**  
 **Dispositivo objetivo:** Samsung Galaxy A23 4G (`SM-A235M`, `rev09`, ADB `R58T43LK9LJ`)
 
 > [!IMPORTANT]
-> Todos los resultados contenidos en este informe corresponden a **validación offline y auditoría sobre fuentes primarias y dispositivo stock en modo solo lectura**. Un PASS offline **no equivale** a un PASS físico. No se ha realizado ningún flasheo en esta fase.
+> Las Secciones 1–5 documentan la preparación y validación offline previas al flasheo. La **Sección 6** documenta la ejecución física autorizada del 2026-12-06 UTC y la evidencia directa capturada sobre el dispositivo real.
 
 ---
 
@@ -93,3 +93,35 @@ Propiedades de selección ABL y correcciones verificadas dentro del DTB fusionad
   heimdall flash --BOOT backup-live-2026-12-04/boot.img --DTBO backup-live-2026-12-04/dtbo.img
   ```
 - **Ventana de observación propuesta tras flasheo autorizado:** 60–90 s monitorizando eventos USB (`1d6b:0104`), `/dev/ttyACM*`, captura serie ACM y estabilidad sin reinicios/watchdog. Si hay bootloop, detener tras 1–2 ciclos, restaurar exclusivamente `BOOT` y `DTBO` originales y extraer inmediatamente `reset_history`, `reset_klog`, `last_kmsg` y `pstore`.
+
+---
+
+## 6. Resultados de la prueba física controlada de E5 (2026-12-06 UTC)
+
+### 6.1 Preflight vivo y flasheo autorizado
+- Hashes verificados antes de flashear ([`hashes-pre.txt`](file:///home/denissierra/KhajeCore-A23/first-boot/e5-linux-6.6-test-2026-12-05/preflight-live/hashes-pre.txt)):
+  - `BOOT` candidato: `661474773b824714b1891ffe24f3b4a4c283655a77283d0e119d3770a9161b50` (coincidencia exacta)
+  - `DTBO` candidato: `2758b258a3d342ec730f610f514eec66d94956fc86f2ff8087aa44e9c2b0af6a` (coincidencia exacta)
+  - Respaldos `4.19.157` verificados intactos: `boot.img` (`fdf58351...`), `dtbo.img` (`9d490f7e...`)
+- Flasheo exclusivo `BOOT` + `DTBO` vía Heimdall (`04:38:29Z` → `04:38:35Z`, `rc=0`, [`heimdall-flash-e5.log`](file:///home/denissierra/KhajeCore-A23/first-boot/e5-linux-6.6-test-2026-12-05/heimdall-flash-e5.log)). Ninguna otra partición fue modificada.
+
+### 6.2 Evidencia física de arranque y userspace Linux 6.6
+- **Enumeración USB ACM a los +11 s (`2026-12-06T04:38:46Z`)** ([`host-kernel-journal-e5.log`](file:///home/denissierra/KhajeCore-A23/first-boot/e5-linux-6.6-test-2026-12-05/host-kernel-journal-e5.log), [`e5-lsusb-v-1d6b-0104.txt`](file:///home/denissierra/KhajeCore-A23/first-boot/e5-linux-6.6-test-2026-12-05/e5-lsusb-v-1d6b-0104.txt)):
+  - `Bus 003 Device 075: ID 1d6b:0104 Linux Foundation Multifunction Composite Gadget` (High Speed `480 Mbps`, `bcdUSB 2.01`, `bcdDevice 6.06`)
+  - `iManufacturer = KhajeCore6.6`, `iProduct = SM-A235M FirstBoot Diag`, `iSerial = KHAJE66DIAG`
+  - Enlazado a `/dev/ttyACM0` (`cdc_acm 3-3:1.0`)
+- **Captura directa desde `/dev/ttyACM0`** ([`e5-ttyACM-capture.log`](file:///home/denissierra/KhajeCore-A23/first-boot/e5-linux-6.6-test-2026-12-05/e5-ttyACM-capture.log), 16 tramas completas de 493 B recibidas cada `5.0 s`, `7 888` B totales):
+  - `KHAJE_CORE_FIRST_BOOT=OK`
+  - `UNAME=Linux 6.6.163-00026-gd9399bbfbb82 aarch64`
+  - `DT_MODEL=Samsung Galaxy A23 4G (SM-A235M, rev09)` *(confirma aplicación real por ABL de `dtbo-control-e3-g.img` Entry[1])*
+  - `UPTIME=0.77 5.29` · `CPU_COUNT=8`
+  - `MEMINFO=MemTotal: 3536752 kB | MemFree: 3506448 kB | MemAvailable: 3436768 kB`
+  - `ELF_RW_CHECK: data=1 bss_zero=1`
+  - `STAGES: devtmpfs=0 dev_tmpfs=0 proc=0 sysfs=0 configfs=0 pstore=0`
+  - `DEVS: kmsg=1 console=0 pmsg0=1 ttyGS0=1`
+  - `USB_UDC=4e00000.usb (ACM_BOUND)`
+
+### 6.3 Estabilidad inicial de 5 minutos y estado final del dispositivo
+- Ventana verificada: `2026-12-06T04:38:46Z` → `2026-12-06T04:44:28Z` (**342 s = 5 min 42 s continuos**).
+- Resultado: **`Bus 003 Device 075` ininterrumpido**, **0 desconexiones**, **0 reinicios**, **0 errores de watchdog**, **16/16 tramas ACM intactas** ([`E5_USB_STABILITY.log`](file:///home/denissierra/KhajeCore-A23/first-boot/e5-linux-6.6-test-2026-12-05/E5_USB_STABILITY.log), [`host-kernel-journal-e5-post5min.log`](file:///home/denissierra/KhajeCore-A23/first-boot/e5-linux-6.6-test-2026-12-05/host-kernel-journal-e5-post5min.log)).
+- Estado preservado: El dispositivo **permanece activo en Linux 6.6** sin restaurar Stock 4.19. Se señala que `initramfs-khaje-diag-v2` es solo baliza de telemetría (sin shell interactivo) y que este éxito multi-variable **no demuestra todavía de forma aislada** que TLMM GPIO 14 haya sido el único factor de los fallos de E4.
