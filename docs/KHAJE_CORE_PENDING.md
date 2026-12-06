@@ -35,3 +35,16 @@ Khaje Core permanece estrictamente en **estado experimental offline**. Ningún c
   1. `drivers/interconnect/qcom/sm6225.c:1487`: `.name = "qnoc-sm6115"` → `.name = "qnoc-sm6225"`.
   2. `drivers/ufs/host/ufs-qcom.c:1069`: mover `if (!host) return 0;` antes de `struct phy *phy = host->generic_phy;`.
 - Tras recompilar `E8-U2` en GitHub Actions y obtener autorización expresa, re-ejecutar U2–U4 (y posteriormente U5 con lector de solo lectura dedicado).
+
+
+---
+
+## Actualización Misión 7.31.1 (2026-12-06)
+
+- **Cerrado:**
+  - Defecto U2 (`drivers/interconnect/qcom/sm6225.c:1487`, `.name = "qnoc-sm6115"` → `"qnoc-sm6225"`, commit `990290ab0`).
+  - Defecto U3 (`drivers/ufs/host/ufs-qcom.c:1069`, NULL deref `host->generic_phy` antes de `if (!host)`, commit `be28eaf12`).
+  - Recompilación ARM64 con `ccache` (`47703172899`) y empaquetado offline `4/4` `libufdt` de `E8-BASE2` (`8243ff9f...`) y `E8-U2` (`f26a4684...`).
+- **Pendiente (requiere autorización expresa del usuario):**
+  - Validación física de `E8-U2` (y opcionalmente control `E8-BASE2`) en Misión 7.32 para confirmar binding físico de los 6 proveedores `qnoc-sm6225`, inicialización de `4804000.ufshc`, enlace UniPro/UFS, detección de 6 LUNs y tablas GPT en modo estrictamente solo lectura.
+  - Mantener deshabilitados ICE, MDSS, Bluetooth y MPSS hasta completar validación física de UFS.

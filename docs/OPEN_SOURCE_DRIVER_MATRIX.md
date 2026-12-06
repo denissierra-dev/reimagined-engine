@@ -33,3 +33,14 @@ Cada componente registra fuente original, licencia, commit fijado, compatibilida
 ## Actualización Misión 7.31 (`E8-U`, 2026-12-06)
 - **QMP v4 UFS PHY (`phy-qcom-qmp-ufs`, `4807000.phy`):** `probe() = 0` validado físicamente en SM-A235M.
 - **`qnoc-sm6225` y `ufs-qcom`:** Bloqueados por 2 bugs exactos de 1 línea (`sm6225.c:1487` `.name` duplicado y upstream `ufs-qcom.c:1069` NULL deref en `ufs_qcom_setup_clocks`); listos para corrección en `E8-U2`.
+
+
+---
+
+## Actualización Misión 7.31.1 (2026-12-06)
+
+| Subsistema / Driver | Archivo | Estado tras Misión 7.31.1 |
+|---|---|---|
+| **Interconnect SM6225 Stage I2** | `drivers/interconnect/qcom/sm6225.c` | **CORREGIDO EN CÓDIGO Y COMPILADO (`990290ab0`)** — `.driver.name = "qnoc-sm6225"` coexiste con `qnoc-sm6115` en `Image`; pendiente validación física `E8-U2`. |
+| **Host UFS Qualcomm (`4804000.ufshc`)** | `drivers/ufs/host/ufs-qcom.c` | **CORREGIDO EN CÓDIGO Y COMPILADO (`be28eaf12`)** — `if (!host) return 0;` movido antes de `host->generic_phy` en `ufs_qcom_setup_clocks()`; pendiente validación física `E8-U2`. |
+| **PHY UFS QMP (`4807000.phy`)** | `drivers/phy/qualcomm/phy-qcom-qmp-ufs.c` | **VALIDADO FÍSICAMENTE (`M7.31`, `rc=0`, `2 552 µs`)** — intacto en `E8-U2`. |

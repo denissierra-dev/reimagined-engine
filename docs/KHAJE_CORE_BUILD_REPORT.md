@@ -57,3 +57,21 @@ La compilación exitosa de `Image`, módulos y `sm6225-samsung-a235m.dtb` confir
 
 ## Hallazgos físicos sobre artefacto `E8-U` — Misión 7.31 (2026-12-06)
 - `boot-e8-u-linux-6.6.img` (`66981a0e...`) arrancó en `+8 s` y validó físicamente el probe de `4807000.phy` (`rc=0`), pero reveló 2 bugs de 1 línea que requieren reconstrucción de `E8-U2` (`sm6225.c:1487` `.name` y upstream `ufs-qcom.c:1069` NULL deref).
+
+
+---
+
+## Compilación Misión 7.31.1 — `E8-BASE2` / `E8-U2` (Run `47703172899`, 2026-12-06)
+
+- **Workflow / Commit CI:** `ci/a235m-e8-mission-7.29` (`066787427106d8283ebfa44a5b6394a24a9fb4b8`)
+- **Kernel release / árbol:** `6.6.163-00038-ga3d3f55a2373` (tree `cb7268c3b8621a18b1aabfc5754fb4c62b2a4b95`, `38` commits sobre `v6.6.163`)
+- **Tiempos y `ccache`:** `build` **`6m28s`** (`ccache` `Hits: 7 814 / 8 968 = 87.13 %`, `0.9 / 4.0 GB`); `devicetree` **`3m34s`** (`8/8` `dt_binding_check` `rc=0`, `4/4` `dtbs_check` `rc=0`).
+- **Artefactos SHA-256:**
+  - `Image`: `0cc5a5bb86c11632d0c4379b5a9df8ad7d97c0888a3f60164f737bfcb8443ad2`
+  - `Image.gz`: `fecc303556ff13fd2bf0a3575bb18686fa8d63c1bff3d43bf3d3096347357359`
+  - `vmlinux`: `b070e3af164674b498f4dda647d30eca116f229164faa7a86ae1db9ec57db214`
+  - `System.map`: `5fea0d5e611bf144b079b454a45f38920de103a43d0164b1900f262e88a15fba`
+  - `.config`: `545e9c9d9a97c61f671f7af81cf42fe70c7bdd4311aaffa2f01f30fc884fc007` (idéntica a E8)
+  - `Module.symvers`: `69a87c071ab5b5a61ba11399c9363d1671edc1276f5355d339e744dd5c410375` (`19 398` símbolos, idéntico a E8)
+  - `boot-e8-base2-linux-6.6.img`: `8243ff9fe30bd0ab7a21dedffbe1787134c949682a3ba599fbc659babe034de5`
+  - `boot-e8-u2-linux-6.6.img`: `f26a4684cdd3ec086086211d4dc532eaa030b3965aa4d29baedf7faece76c3d2`

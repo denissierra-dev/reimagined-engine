@@ -46,3 +46,19 @@ Estado global: **Experimental offline completado y compilado (pendiente de prueb
 - **U2 (Interconnect SM6225 Stage I2):** `FAIL` — causa raíz de 1 línea demostrada: `.driver.name = "qnoc-sm6115"` duplicado en `drivers/interconnect/qcom/sm6225.c:1487` (`glink-rpm = 45` vs `215`).
 - **U3 (PHY + Host UFS):** PHY `4807000.phy` (`qcom,sm6225-qmp-ufs-phy`) = **`PASS` físico (`probe returned 0 after 2552 usecs`)**; Host `4804000.ufs` = **`FAIL`** por bug upstream Linux `6.6.163` en `drivers/ufs/host/ufs-qcom.c:1069` (`host->generic_phy` desreferenciado antes de `if (!host) return 0;`).
 - **U4 / U5:** `NOT VERIFIED`; cero escrituras a UFS; Stock `4.19.157-perf` restaurado (`+40 s`, `sys.boot_completed=1`, hashes `BOOT`/`DTBO` 100 %).
+
+
+---
+
+## Misión 7.31.1 — Corrección Interconnect SM6225 + Host UFS y preparación `E8-BASE2` / `E8-U2` (2026-12-06)
+
+- **Commits independientes (`khaje-core/sm6225-6.6-e8`, árbol `cb7268c3b8621a18b1aabfc5754fb4c62b2a4b95`):**
+  - `990290ab0`: `interconnect: qcom: sm6225: use unique platform_driver name qnoc-sm6225` (`drivers/interconnect/qcom/sm6225.c:1487`, corrige colisión `-EEXIST` con `qnoc-sm6115`).
+  - `be28eaf12`: `scsi: ufs: qcom: check host before dereferencing generic_phy in ufs_qcom_setup_clocks` (`drivers/ufs/host/ufs-qcom.c:1069`, corrige NULL pointer dereference upstream en Linux `6.6.163`).
+- **Compilación GitHub Actions (`47703172899`, `ci/a235m-e8-mission-7.29`, commit `06678742`):**
+  - `build`: **PASS en `6m28s`** (`ccache` activo: `7 814 / 8 968 = 87.13 %`, `0.9 / 4.0 GB`), `6.6.163-00038-ga3d3f55a2373`, `1 141` módulos, `19 398` símbolos (`0` cambios ABI), `5/5` DTBs idénticos byte-a-byte a E8, `qnoc-sm6115` + `qnoc-sm6225` verificados coexistiendo en `Image`.
+  - `devicetree`: **PASS en `3m34s`** (`8/8` `dt_binding_check` `rc=0`, `4/4` `dtbs_check` `rc=0`, `0` diagnósticos nuevos).
+- **Candidatos offline (`4/4` `libufdt` PASS, `+3 870 B` slack, `0` diff DTS, initramfs E6 de solo lectura, DTBO `E3-G`):**
+  - `E8-BASE2` (`boot-e8-base2-linux-6.6.img`): `8243ff9fe30bd0ab7a21dedffbe1787134c949682a3ba599fbc659babe034de5`
+  - `E8-U2` (`boot-e8-u2-linux-6.6.img`): `f26a4684cdd3ec086086211d4dc532eaa030b3965aa4d29baedf7faece76c3d2`
+- **Veredictos:** `BUILD-GO: GO` | `PHYSICAL-TEST-GO: GO (CONDICIONADO A AUTORIZACIÓN EXPRESA)`. No se realizó flasheo físico; baselines `E7-TI`, `E8-BASE`, `E8-U` y Stock `4.19.157` intactos.
