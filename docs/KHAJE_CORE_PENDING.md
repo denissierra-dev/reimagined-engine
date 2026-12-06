@@ -75,3 +75,11 @@ Khaje Core permanece estrictamente en **estado experimental offline**. Ningún c
 
 - **Validado físicamente y cerrado:** Interconnect SM6225 Stage I2 (**U2 PASS 100 %**, `6/6` proveedores + voting UFS sin `-ENXIO`) y `probe of 4804000.ufs returned 0` (`scsi host0: ufshcd`, enlace UniPro levantado sin errores UIC).
 - **Siguiente auditoría focalizada (`NOP OUT failed -11`):** auditar `reset-gpios` (`tlmm 113`) vs `pinctrl` `dev-reset-assert`/`deassert` (`ufs_reset` dedicado en `running.dts`), `qcom,vddp-ref-clk-supply`, reguladores `vcc`/`vccq2` y ruta DMA de `4804000.ufs` para completar U4 (6 LUNs) y U5 (GPT).
+
+
+---
+
+## Actualización Misión 7.33.1 (2026-12-06)
+
+- **Cerrado:** Diagnóstico forense completo de `NOP OUT failed -11`, restauración de `iommus = <&apps_smmu 0x100 0>` en `sm6225-samsung-a235m-e8-u.dts` (`b7b02c68a`), compilación CI `47711774512` y preparación offline de `E8-BASE4` (`570298aa...`) y `E8-U4` (`c9a80288...`).
+- **Pendiente (requiere autorización expresa):** Validación física de `E8-U4` (y control `E8-BASE4`) en Misión 7.34 para confirmar `4804000.ufs: Adding to iommu group`, respuesta `NOP IN`, enumeración de 6 LUNs (`sda–sdf`) y tablas GPT en modo estrictamente solo lectura.

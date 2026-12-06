@@ -103,3 +103,13 @@ La compilación exitosa de `Image`, módulos y `sm6225-samsung-a235m.dtb` confir
 - Binarios del run `47707565329` (`6.6.163-00039-g64cc3374f0ba`) validados físicamente en `SM-A235M`:
   - `E8-BASE3` (`036c759e...`): **PASS** (`uptime 172.57 s`, `0` regresiones).
   - `E8-U3` (`e406dfe2...`): **U1 PASS**, **U2 PASS 100 %**, **U3 PARCIAL** (`scsi host0: ufshcd`, `probe=0`, enlace UniPro OK; `NOP OUT failed -11`), **U4/U5 NOT VERIFIED**.
+
+
+---
+
+## Compilación Misión 7.33.1 — `E8-BASE4` / `E8-U4` (Run `47711774512`, 2026-12-06)
+
+- **Commit CI:** `e2068d1c4910637163344e2ef8ad0a161cf72da2` (`ci/a235m-e8-mission-7.29`)
+- **Kernel release / árbol:** `6.6.163-00040-g63ab7e50eab6` (tree `14bbd9db423cfb2efa14213879308ab0c6e33e9b`, `40` commits sobre `v6.6.163`)
+- **Tiempos y `ccache`:** `build` `6m35s` (`ccache 7 818 / 8 968 = 87.18 %`), `devicetree` `3m32s` (`8/8` `dt_binding_check`, `4/4` `dtbs_check`).
+- **SHA-256:** `Image` `0831d6fb...`, `Image.gz` `1d20502b...`, `vmlinux` `ed1debe9...`, `boot-e8-base4-linux-6.6.img` `570298aa...`, `boot-e8-u4-linux-6.6.img` `c9a80288...`.

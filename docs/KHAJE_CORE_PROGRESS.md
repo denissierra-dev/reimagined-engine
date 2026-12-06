@@ -93,3 +93,13 @@ Estado global: **Experimental offline completado y compilado (pendiente de prueb
 
 - **`E8-BASE3`:** **PASS (`0` regresiones)** — `120 s` Dual-ACM (`uptime 172.57 s`), `6/6` `qnoc-sm6225` `rc=0`, `0` `-EEXIST`, `0` `-ENXIO`, `deferred=0`, restaurado y verificado vía KernelSU (`MPON`, `pstore=0`).
 - **`E8-U3`:** **U1 PASS**, **U2 PASS 100 %** (`6/6` proveedores `qnoc-sm6225` en `rc=0`, `0` `-EEXIST`, `0` `-ENXIO`, `sync_state()` completado, voting UFS exitoso), **U3 PARCIAL** (`4807000.phy` PASS `2 587 µs`, `0` Oops, **`scsi host0: ufshcd`**, **`probe of 4804000.ufs returned 0 after 33136 usecs`**, enlace UniPro levantado sin errores UIC; falla en primer UPIU `ufshcd_verify_dev_init: NOP OUT failed -11`), **U4/U5 NOT VERIFIED** (`0` fallos SMMU, `0` escrituras). Restauración Stock `4.19.157` verificada bit-a-bit vía KernelSU (`MPON`, `pstore=0`).
+
+
+---
+
+## Misión 7.33.1 — Diagnóstico `NOP OUT -11` y preparación `E8-BASE4` / `E8-U4` (2026-12-06)
+
+- **Causa raíz demostrada:** `CONFIG_ARM_SMMU_DISABLE_BYPASS_BY_DEFAULT=y` + `/delete-property/ iommus;` en `sm6225-samsung-a235m-e8-u.dts:63` bloqueaba el primer acceso DMA UTRL (`NOP OUT`) en `c600000.iommu` tras haber pasado `DME_LINKSTARTUP` (MMIO). Reset (`0x578000`), reguladores (`L4/L11/L18/L24`, `vddp-ref-clk=L18`), IRQ `356` y `dma-coherent` auditados y descartados con evidencia física y KernelSU.
+- **Commit independiente (`khaje-core/sm6225-6.6-e8`):** `b7b02c68a` (`arm64: dts: qcom: sm6225-samsung-a235m-e8-u: restore apps_smmu SID 0x100 for UFS`, árbol `14bbd9db423cfb2efa14213879308ab0c6e33e9b`, 1 línea, SMMU activo).
+- **Compilación GitHub Actions (`47711774512`, `e2068d1c`):** `build` **PASS `6m35s`** (`ccache 7 818 / 8 968 = 87.18 %`), `devicetree` **PASS `3m32s`** (`8/8` `dt_binding_check`, `4/4` `dtbs_check`), `6.6.163-00040-g63ab7e50eab6`.
+- **Candidatos offline:** `E8-BASE4` (`570298aa...`) y `E8-U4` (`c9a80288...`, con `iommus = <&apps_smmu 0x100 0>`), `BUILD-GO: GO` | `PHYSICAL-TEST-GO: GO (CONDICIONADO A AUTORIZACIÓN EXPRESA)`. Sin flasheo físico.

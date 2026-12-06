@@ -75,3 +75,12 @@ Cada componente registra fuente original, licencia, commit fijado, compatibilida
 | **Interconnect SM6225 Stage I2** | `drivers/interconnect/qcom/sm6225.c` | **VALIDADO FÍSICAMENTE (`U2 PASS 100 %`)** — `6/6` proveedores `rc=0`, `0` `-EEXIST`, `0` `-ENXIO`, voting UFS exitoso. |
 | **Host UFS Qualcomm (`4804000.ufshc`)** | `drivers/ufs/host/ufs-qcom.c` | **PROBE + UNIPRO VALIDADO (`scsi host0: ufshcd`, `probe=0`, `0` Oops, `0` errores UIC)** — pendiente resolver `NOP OUT failed -11` (`ufs_reset` / `vddp-ref-clk` / DMA). |
 | **PHY UFS QMP (`4807000.phy`)** | `drivers/phy/qualcomm/phy-qcom-qmp-ufs.c` | **VALIDADO FÍSICAMENTE (`rc=0`, `2 587 µs`)**. |
+
+
+---
+
+## Actualización Misión 7.33.1 (2026-12-06)
+
+| Subsistema / Driver | Archivo | Estado tras Misión 7.33.1 |
+|---|---|---|
+| **Host UFS + SMMU SID `0x100`** | `arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-e8-u.dts` | **CORREGIDO Y COMPILADO (`b7b02c68a`)** — `iommus = <&apps_smmu 0x100 0>` restaurado en `E8-U4` con SMMU activo (`DISABLE_BYPASS_BY_DEFAULT=y`); pendiente validación física `E8-U4`. |
