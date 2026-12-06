@@ -84,3 +84,14 @@ Cada componente registra fuente original, licencia, commit fijado, compatibilida
 | Subsistema / Driver | Archivo | Estado tras Misión 7.33.1 |
 |---|---|---|
 | **Host UFS + SMMU SID `0x100`** | `arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-e8-u.dts` | **CORREGIDO Y COMPILADO (`b7b02c68a`)** — `iommus = <&apps_smmu 0x100 0>` restaurado en `E8-U4` con SMMU activo (`DISABLE_BYPASS_BY_DEFAULT=y`); pendiente validación física `E8-U4`. |
+
+
+---
+
+## Actualización Misión 7.34 (2026-12-06)
+
+| Subsistema / Driver | Archivo | Estado físico tras Misión 7.34 |
+|---|---|---|
+| **Interconnect SM6225 Stage I2** | `drivers/interconnect/qcom/sm6225.c` | **VALIDADO FÍSICAMENTE (`U2 PASS`)** — `6/6` proveedores + voting RPM-SMD UFS. |
+| **Host UFS Qualcomm + SMMU SID `0x100`** | `drivers/ufs/host/ufs-qcom.c` + `sm6225-samsung-a235m-e8-u.dts` | **VALIDADO FÍSICAMENTE (`U3–U5 PASS`)** — `iommu group 1`, `NOP OUT`/`NOP IN` OK, `6/6` LUNs `SAMSUNG KM5P9001DM-B424`, `78` particiones GPT en solo lectura. |
+| **PHY UFS QMP (`4807000.phy`)** | `drivers/phy/qualcomm/phy-qcom-qmp-ufs.c` | **VALIDADO FÍSICAMENTE (`rc=0`, `2 820 µs`)**. |

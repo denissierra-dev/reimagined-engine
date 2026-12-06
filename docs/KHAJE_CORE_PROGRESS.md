@@ -103,3 +103,16 @@ Estado global: **Experimental offline completado y compilado (pendiente de prueb
 - **Commit independiente (`khaje-core/sm6225-6.6-e8`):** `b7b02c68a` (`arm64: dts: qcom: sm6225-samsung-a235m-e8-u: restore apps_smmu SID 0x100 for UFS`, árbol `14bbd9db423cfb2efa14213879308ab0c6e33e9b`, 1 línea, SMMU activo).
 - **Compilación GitHub Actions (`47711774512`, `e2068d1c`):** `build` **PASS `6m35s`** (`ccache 7 818 / 8 968 = 87.18 %`), `devicetree` **PASS `3m32s`** (`8/8` `dt_binding_check`, `4/4` `dtbs_check`), `6.6.163-00040-g63ab7e50eab6`.
 - **Candidatos offline:** `E8-BASE4` (`570298aa...`) y `E8-U4` (`c9a80288...`, con `iommus = <&apps_smmu 0x100 0>`), `BUILD-GO: GO` | `PHYSICAL-TEST-GO: GO (CONDICIONADO A AUTORIZACIÓN EXPRESA)`. Sin flasheo físico.
+
+
+---
+
+## Misión 7.34 — HITO OPENUFS COMPLETO (`E8-BASE4` + `E8-U4` U1–U5 PASS, 2026-12-06)
+
+- **`E8-BASE4`:** **PASS (`0` regresiones)** — `120 s` Dual-ACM (`uptime 130.20 s`), `6/6` `qnoc-sm6225` `rc=0`, `0` Oops/panic/SMMU, restaurado y verificado vía KernelSU (`MPON`, `pstore=0`).
+- **`E8-U4`:** **U1 PASS | U2 PASS | U3 PASS | U4 PASS | U5 PASS** en silicio real `SM-A235M` (`6.6.163-00040-g63ab7e50eab6`, `120 s` / `uptime 144.30 s`, `0` Oops, `0` fallos SMMU, `0` escrituras):
+  - **`4804000.ufs: Adding to iommu group 1`** (SID `0x100`), `NOP OUT`/`NOP IN` exitoso (`0` `-EAGAIN`), dispositivo **`SAMSUNG KM5P9001DM-B424 rev 0002`**.
+  - **`6/6` LUNs (`sda–sdf`) + `3` WLUNs** con capacidades y tamaño lógico `4096 B` **100 % idénticos a Samsung `4.19.157`**.
+  - **`78` particiones GPT reconocidas automáticamente** (`sda1..34`, `sdb1..2`, `sdc1..2`, `sdd1..2`, `sde1..36`, `sdf1..2`), `READ_ONLY_ALLOWLIST` intacto.
+  - Nota: 1 evento UIC no fatal a `t=3.80 s` recuperado limpiamente en `184 ms` a `HBA state operational` (`0` errores posteriores en `140 s`).
+  - Restauración Stock `4.19.157` verificada bit-a-bit vía KernelSU (`MPON`, `pstore=0`).

@@ -83,3 +83,14 @@ Khaje Core permanece estrictamente en **estado experimental offline**. Ningún c
 
 - **Cerrado:** Diagnóstico forense completo de `NOP OUT failed -11`, restauración de `iommus = <&apps_smmu 0x100 0>` en `sm6225-samsung-a235m-e8-u.dts` (`b7b02c68a`), compilación CI `47711774512` y preparación offline de `E8-BASE4` (`570298aa...`) y `E8-U4` (`c9a80288...`).
 - **Pendiente (requiere autorización expresa):** Validación física de `E8-U4` (y control `E8-BASE4`) en Misión 7.34 para confirmar `4804000.ufs: Adding to iommu group`, respuesta `NOP IN`, enumeración de 6 LUNs (`sda–sdf`) y tablas GPT en modo estrictamente solo lectura.
+
+
+---
+
+## Actualización Misión 7.34 (2026-12-06)
+
+- **Validado físicamente y cerrado (`U1–U5 PASS`):** OpenUFS completo en Linux `6.6.163` con SMMU estrictamente activo (SID `0x100`), Interconnect nativo SM6225 (`6/6` proveedores), `6/6` LUNs `SAMSUNG KM5P9001DM-B424` y `78` particiones GPT en solo lectura.
+- **Pendiente para fases posteriores:**
+  - Evaluar opcionalmente `limit-hs-gear = <3>;` para el evento UIC no fatal puntual de `t=3.80 s` (`saved_uic_err=0x42`).
+  - Validación de lecturas SHA-256 repetidas cuando se habilite herramienta controlada de solo lectura en initramfs.
+  - Siguientes subsistemas aún aislados (`MDSS`/Display, Bluetooth, MPSS, ICE) según plan escalonado.
