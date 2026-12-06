@@ -1,0 +1,28 @@
+2026-12-06T15:56:05Z HARNESS_START duration_min=60 targets=[0, 5, 10, 15, 18, 19, 20, 21, 25, 30, 45, 60]
+2026-12-06T15:56:05Z INITIAL_STATE devs=[{'port': '3-3', 'bus': '3', 'dev': '15', 'bcd': '0606', 'speed': '480', 'pwr': 'active', 'mfg': 'KhajeCore6.6', 'prod': 'SM-A235M E6 Interactive Diag', 'ser': 'KHAJE66E6DIAG'}] ttys=['/dev/ttyACM0', '/dev/ttyACM1']
+2026-12-06T15:56:05Z OPENED_TELEM /dev/ttyACM0
+2026-12-06T15:56:05Z SNAPSHOT_START min=0 elapsed_s=0
+2026-12-06T15:56:07Z SNAPSHOT_DONE min=0 uptime=109.90 871.32 tz=16 t_max=36.6C icc=6 def=0 dwc3=5001 smmu=0+0 kmsg_errs=9 err=
+2026-12-06T16:01:05Z SNAPSHOT_START min=5 elapsed_s=300
+2026-12-06T16:01:06Z SNAPSHOT_DONE min=5 uptime=410.12 3260.99 tz=16 t_max=35.5C icc=6 def=0 dwc3=12352 smmu=0+0 kmsg_errs=9 err=
+2026-12-06T16:06:05Z SNAPSHOT_START min=10 elapsed_s=600
+2026-12-06T16:06:07Z SNAPSHOT_DONE min=10 uptime=710.19 5650.57 tz=16 t_max=35.5C icc=6 def=0 dwc3=16025 smmu=0+0 kmsg_errs=9 err=
+2026-12-06T16:11:05Z SNAPSHOT_START min=15 elapsed_s=900
+2026-12-06T16:11:06Z SNAPSHOT_DONE min=15 uptime=1010.25 8037.99 tz=16 t_max=34.7C icc=6 def=0 dwc3=18259 smmu=0+0 kmsg_errs=9 err=
+2026-12-06T16:14:05Z SNAPSHOT_START min=18 elapsed_s=1080
+2026-12-06T16:14:06Z SNAPSHOT_DONE min=18 uptime=1190.06 9468.36 tz=16 t_max=34.7C icc=6 def=0 dwc3=19588 smmu=0+0 kmsg_errs=9 err=
+2026-12-06T16:15:05Z SNAPSHOT_START min=19 elapsed_s=1140
+2026-12-06T16:15:07Z SNAPSHOT_DONE min=19 uptime=1250.28 9946.76 tz=16 t_max=34.7C icc=6 def=0 dwc3=20297 smmu=0+0 kmsg_errs=9 err=
+2026-12-06T16:16:05Z SNAPSHOT_START min=20 elapsed_s=1200
+2026-12-06T16:16:06Z SNAPSHOT_DONE min=20 uptime=1310.14 10422.38 tz=16 t_max=34.7C icc=6 def=0 dwc3=20929 smmu=0+0 kmsg_errs=9 err=
+2026-12-06T16:17:05Z SNAPSHOT_START min=21 elapsed_s=1260
+2026-12-06T16:17:06Z SNAPSHOT_DONE min=21 uptime=1369.79 10896.32 tz=16 t_max=34.7C icc=6 def=0 dwc3=21648 smmu=0+0 kmsg_errs=9 err=
+2026-12-06T16:21:05Z SNAPSHOT_START min=25 elapsed_s=1500
+2026-12-06T16:21:07Z SNAPSHOT_DONE min=25 uptime=1610.28 12809.67 tz=16 t_max=35.1C icc=6 def=0 dwc3=23304 smmu=0+0 kmsg_errs=9 err=
+2026-12-06T16:26:05Z SNAPSHOT_START min=30 elapsed_s=1800
+2026-12-06T16:26:06Z SNAPSHOT_DONE min=30 uptime=1910.20 15196.26 tz=16 t_max=34.7C icc=6 def=0 dwc3=25248 smmu=0+0 kmsg_errs=9 err=
+2026-12-06T16:41:05Z SNAPSHOT_START min=45 elapsed_s=2700
+2026-12-06T16:41:06Z SNAPSHOT_DONE min=45 uptime=2810.05 22358.00 tz=16 t_max=36.3C icc=6 def=0 dwc3=30684 smmu=0+0 kmsg_errs=9 err=
+2026-12-06T16:56:05Z SNAPSHOT_START min=60 elapsed_s=3600
+2026-12-06T16:56:08Z SNAPSHOT_DONE min=60 uptime=3710.09 29521.12 tz=16 t_max=36.3C icc=6 def=0 dwc3=35997 smmu=0+0 kmsg_errs=9 err=
+2026-12-06T16:56:08Z HARNESS_COMPLETE total_disconnects=0

@@ -1,0 +1,17 @@
+thermal
+  thermal_zone2 [wlan-thermal]: 35500 mC
+  thermal_zone0 [mapss-thermal]: 35500 mC
+  thermal_zone14 [display-thermal]: 36300 mC
+  thermal_zone9 [cpu7-thermal]: 35500 mC
+  thermal_zone12 [cpu0123-thermal]: 36300 mC
+  thermal_zone7 [cpu5-thermal]: 35500 mC
+  thermal_zone10 [cpu45-thermal]: 35900 mC
+  thermal_zone5 [modem1-thermal]: 34700 mC
+  thermal_zone3 [camera-thermal]: 35900 mC
+  thermal_zone1 [cdsp-hvx-thermal]: 35900 mC
+  thermal_zone15 [gpu-thermal]: 35500 mC
+  thermal_zone13 [modem0-thermal]: 35500 mC
+  thermal_zone8 [cpu6-thermal]: 35500 mC
+  thermal_zone11 [cpu67-thermal]: 35500 mC
+  thermal_zone6 [cpu4-thermal]: 35900 mC
+  thermal_zone4 [video-thermal]: 35500 mC

@@ -1,0 +1,9 @@
+dic 06 09:54:02 fedora kernel: usb 3-3: USB disconnect, device number 14
+dic 06 09:54:16 fedora kernel: usb 3-3: new high-speed USB device number 15 using xhci_hcd
+dic 06 09:54:17 fedora kernel: usb 3-3: New USB device found, idVendor=1d6b, idProduct=0104, bcdDevice= 6.06
+dic 06 09:54:17 fedora kernel: usb 3-3: New USB device strings: Mfr=1, Product=2, SerialNumber=3
+dic 06 09:54:17 fedora kernel: usb 3-3: Product: SM-A235M E6 Interactive Diag
+dic 06 09:54:17 fedora kernel: usb 3-3: Manufacturer: KhajeCore6.6
+dic 06 09:54:17 fedora kernel: usb 3-3: SerialNumber: KHAJE66E6DIAG
+dic 06 09:54:17 fedora kernel: cdc_acm 3-3:1.0: ttyACM0: USB ACM device
+dic 06 09:54:17 fedora kernel: cdc_acm 3-3:1.2: ttyACM1: USB ACM device

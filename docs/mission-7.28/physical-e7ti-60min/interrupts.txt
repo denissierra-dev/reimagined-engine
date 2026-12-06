@@ -1,0 +1,22 @@
+interrupts
+           CPU0       CPU1       CPU2       CPU3       CPU4       CPU5       CPU6       CPU7       
+  9:        803       1561       4377          6       4464       3625      15023      16194     GICv3  39 Level     arch_mem_timer
+ 13:       3852        135        154         32       7937       6523      10790      10963     GICv3  19 Level     arch_timer
+ 16:        215          0          0          0          0          0          0          0     GICv3 226 Edge      glink-rpm
+ 17:          0          0          0          0          0          0          0          0     GICv3 113 Level     arm-smmu global fault
+ 18:          0          0          0          0          0          0          0          0     GICv3 120 Level     arm-smmu-context-fault
+ 82:          0          0          0          0          0          0          0          0     GICv3 307 Level     4411000.thermal-sensor
+ 83:          0          0          0          0          0          0          0          0     GICv3 222 Level     4411000.thermal-sensor
+ 84:          0          0          0          0          0          0          0          0     GICv3 216 Edge      qcom_dwc3 DP_HS
+ 85:          0          0          0          0          0          0          0          0     GICv3 220 Edge      qcom_dwc3 DM_HS
+ 86:          0          0          0          0          0          0          0          0     GICv3 454 Level     qcom_dwc3 SS
+ 87:      35997          0          0          0          0          0          0          0     GICv3 287 Level     dwc3
+IPI0:         6          2          6          7          7         14         13          3       Rescheduling interrupts
+IPI1:      6628       1872       1845         32        534        624        731        537       Function call interrupts
+IPI2:         0          0          0          0          0          0          0          0       CPU stop interrupts
+IPI3:         0          0          0          0          0          0          0          0       CPU stop (for crash dump) interrupts
+IPI4:        18         33         62          0        445        393        648        689       Timer broadcast interrupts
+IPI5:         0          0          0          0          0          0          0          0       IRQ work interrupts
+IPI6:         0          0          0          0          0          0          0          0       CPU wake-up interrupts
+Err:          0
+

@@ -1,11 +1,11 @@
 # MISIÓN 7.28 — E6 Stability & SM6225 Core Hardware — Informe Maestro de Preparación
 
-**Fecha de preparación:** 2026-12-06 UTC  
-**Dispositivo objetivo:** Samsung Galaxy A23 4G (`SM-A235M`, Qualcomm SM6225 / Khaje, `rev09`, actualmente restaurado y verificado en Stock `4.19.157-perf`)  
-**Estado de la misión:** **PREPARACIÓN INTEGRAL (FASES A–E) Y VALIDACIÓN OFFLINE COMPLETADAS — LISTO PARA EJECUCIÓN FÍSICA AUTORIZADA EN LA PRÓXIMA SESIÓN**
+**Fecha de ejecución física:** 2026-12-06 UTC (`15:53Z` – `16:56Z`)  
+**Dispositivo objetivo:** Samsung Galaxy A23 4G (`SM-A235M`, Qualcomm SM6225 / Khaje, `rev09`, **actualmente ACTIVO en `E7-TI` Linux `6.6.163`**)  
+**Estado de la misión:** **VALIDACIÓN INTEGRADA INICIAL DE 60 MINUTOS SUPERADA (`PASS`) — `E7-TI` (E6 + TSENS + INTERCONNECT BIMC/CNOC/SNOC) ACTIVO SIN DESCONEXIONES NI ERRORES**
 
 > [!IMPORTANT]
-> **No se ha flasheado ningún candidato** durante esta preparación. Las referencias inmutables **E4 (`14/14`)**, **E5 (`20/20`)**, **E6 (`27/27`)** y los respaldos originales **`4.19.157`** permanecen intactos. No se han habilitado UFS, pantalla, GPU ni módem.
+> Las referencias inmutables **E4 (`14/14`)**, **E5 (`20/20`)**, **E6 (`27/27`)**, los candidatos independientes **`E7-T`** y **`E7-I`**, y los respaldos originales **`4.19.157`** permanecen intactos. No se habilitaron UFS, pantalla, GPU ni módem, ni se realizaron pruebas de estrés. Conforme al protocolo, este resultado se registra como **validación integrada inicial de los tres subsistemas**, sin atribuir causalidad individual a los cambios ni declarar Interconnect completamente validado bajo carga.
 
 ---
 
@@ -59,18 +59,18 @@ Para optimizar tiempo, cuota y número de flasheos, se ha preparado el candidato
 
 ---
 
-## 3. Plan de ejecución integrada de 60 minutos y reglas científicas (pendiente de autorización)
+## 3. Resultados de la prueba física integrada de 60 minutos (`E7-TI`, 2026-12-06 UTC)
 
-1. **Arranque único autorizado con `E7-TI` + DTBO E3-G** y ejecución inmediata del harness ampliado [`e6_60min_stability_harness.py`](file:///home/denissierra/KhajeCore-A23/first-boot/mission-7.28/harness/e6_60min_stability_harness.py) (`SELF_TEST=PASS`), recogiendo automáticamente en los minutos **`0, 5, 10, 15, 18, 19, 20, 21, 25, 30, 45 y 60`**:
-   - Estabilidad USB continua, `UPTIME_LIVE`, eventos del host Fedora y cualquier error `EPROTO (-71)`.
-   - Temperaturas de los 16 sensores TSENS (`thermal`, min/max/CPU max °C).
-   - Estado de controladores Interconnect (`platform devices`, `dmesg grep interconnect/rpm/tsens`), IRQs `glink-rpm`, clocks y reguladores.
-   - Interrupciones `dwc3`, fallos `arm-smmu`, `dmesg errors`, `dmesg tail 40` y `devices_deferred`.
-2. **Restricciones estrictas:** Sin pruebas de estrés; no habilitar UFS, GPU, pantalla ni módem.
-3. **Criterio científico:**
-   - **Si `E7-TI` supera los 60 minutos:** se registra como **validación integrada inicial de los tres subsistemas**, **sin atribuir causalidad individual** a los cambios y **sin asumir compatibilidad completa de Interconnect bajo carga** (Stage I2 `sm6225.c` sigue siendo obligatorio antes de UFS/GPU).
-   - **Si `E7-TI` falla:** se utilizan los candidatos independientes preservados (`E6`, `E7-T`, `E7-I`) para aislar la causa, previa autorización explícita.
+Tras el preflight vivo (`HASH_PREFLIGHT=PASS`, batería **`83 %`**, `4.174 V`, `33.4 °C`, TSENS stock `38.2–40.9 °C`) y flasheo exclusivo de **`BOOT` = `boot-e7ti-integrated-linux-6.6.img`** (`60ebdb89...`) + **`DTBO` = `dtbo-control-e3-g.img`** (`2758b258...`) (`15:53:57Z` → `15:54:02Z`, `rc=0`), **`E7-TI` completó los 60 minutos integrados sin un solo incidente** ([`E6_EXTENDED_STABILITY_REPORT.md`](file:///home/denissierra/KhajeCore-A23/first-boot/mission-7.28/E6_EXTENDED_STABILITY_REPORT.md)):
 
-**Solicitud de autorización:** Se solicita autorización explícita antes de flashear exclusivamente **`BOOT` = `boot-e7ti-integrated-linux-6.6.img`** (`60ebdb89...`) + **`DTBO` = `dtbo-control-e3-g.img`** (`2758b258...`).
+- **Estabilidad USB y uptime real:** `Bus 003 Device 015` (`1d6b:0104`, `bcd=6.06`, `480 Mbps`) continuo durante **`61 min 50 s`** (`UPTIME_LIVE = 3 710.09 s`), **`0` desconexiones**, **`0` errores `EPROTO (-71)`** (superada limpiamente la ventana crítica `min 18–21`), **`35 997` IRQs `dwc3`**, **`701` tramas dinámicas** + `59` cabeceras estáticas en `/dev/ttyACM0`, `12/12` snapshots completos en `/dev/ttyACM1`.
+- **Evolución térmica TSENS (`16/16` zonas):** Lecturas plausibles y frías durante toda la hora: **`34.7–36.6 °C`** (`min 0`) → **`32.8–34.7 °C`** (`min 15–21`) → **`34.7–36.3 °C`** (`min 60`, `CPU max = 36.3 °C`, `0` interrupciones térmicas en GICv3 `307`/`222`).
+- **Interconnect (`BIMC`, `CNOC`, `SNOC`) y RPM:** `6/6` proveedores (`4480000.interconnect`, `1880000.interconnect`, `1900000.interconnect`, `interconnect-clk`, `interconnect-mmrt`, `interconnect-mmnrt`) enlazados a `qnoc-sm6115` (`rc=0`), **`glink-rpm = 215` IRQs** (vs `45` en E6), **`0` errores fatales NOC/XPU**, **`arm-smmu` faults = `0+0`**, **`0` dispositivos diferidos**. Se registró el parpadeo esperado del splash continuo de ABL (`mmrt_virt` bajo `icc_sync_state` con `mdss` deshabilitado) sin impacto en la estabilidad.
+- **Memoria, clocks, reguladores y `dmesg`:** `MemAvailable = 3 435 596 kB` constante durante los 60 min (`0 B` de deriva), reguladores `l4=880 mV`/`l12=1704 mV`/`l15=3056 mV` constantes, y **`0` líneas de diferencia en `dmesg`** entre `min 0` y `min 60`.
+- **Alcance y límites científicos:**
+  - Registrado como **validación integrada inicial de E6 + TSENS + BIMC/CNOC/SNOC**, **sin atribuir causalidad individual** a ninguna modificación.
+  - **No se declara Interconnect completamente funcional bajo carga:** el driver específico **Stage I2 (`sm6225.c` + `qcom,sm6225.h` con `MASTER_UFS_MEM=167`, `SLAVE_QHS_UFS_MEM_CFG=262`, `fab_gpu_vert 165/266` y `slv_bimc_snoc bw=8`)** sigue siendo obligatorio antes de habilitar UFS o GPU.
+  - **No se crea `E7-U`** al no reproducirse `EPROTO (-71)`.
+- **Estado del dispositivo:** **`E7-TI` se conserva activo** en `Bus 003 Device 015` a la espera de instrucciones del propietario.
 
-Manifiesto completo: [`MISSION_7_28_SHA256SUMS.txt`](file:///home/denissierra/KhajeCore-A23/first-boot/mission-7.28/MISSION_7_28_SHA256SUMS.txt).
+Manifiestos verificados: [`MISSION_7_28_SHA256SUMS.txt`](file:///home/denissierra/KhajeCore-A23/first-boot/mission-7.28/MISSION_7_28_SHA256SUMS.txt) y [`E7TI_60MIN_EVIDENCE_SHA256SUMS.txt`](file:///home/denissierra/KhajeCore-A23/first-boot/e7ti-linux-6.6-test-2026-12-06/E7TI_60MIN_EVIDENCE_SHA256SUMS.txt).

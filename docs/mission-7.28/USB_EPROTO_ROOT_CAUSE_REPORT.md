@@ -36,6 +36,12 @@ Evidencia fuente: [`usb-audit-raw.txt`](file:///home/denissierra/KhajeCore-A23/f
 ## 3. Conclusión y criterio para decidir `E7-U`
 
 - **Lo que sabemos hoy:** Runtime PM (`pm_runtime_forbid`), clocks USB, reguladores iniciales `L4/L12/L15` y SMMU están verificados sanos en los primeros 9 minutos de E6. Sin embargo, existen **3 diferencias reales verificadas en código** frente a Stock 4.19 (ausencia de calibración analógica `0x6c/0x70/0x74` en `phy-qcom-snps-femto-v2`, ausencia de `snps,disable-clk-gating`, y ausencia de voto de Interconnect/gestión térmica).
-- **Por qué NO se aplica `E7-U` todavía:** Respetando la regla de Fase B y Fase E (*"No aplicar parches sin evidencia"* / *"E7-U únicamente si se identifica un defecto"*), primero debe ejecutarse la **prueba de 60 minutos de E6 (Fase A)** observando en vivo `dmesg`, `clks`, `regulators`, `interrupts` y temperatura superficial en los minutos `18–21`:
-  - Si E6 supera 60 minutos sin desconexiones → no existe defecto bloqueante en E6 (el evento de E5 pudo ser puntual o dependiente del patrón de tráfico/puerto).
-  - Si `EPROTO (-71)` se reproduce en E6 → los snapshots de los minutos `18, 19, 20, 21` + `dmesg` + `E7-T` térmico identificarán con precisión si corresponde crear `E7-U` (por ejemplo, añadir la tabla de overrides `0x6c=0xe7, 0x70=0xcb, 0x74=0x16` en `phy-qcom-snps-femto-v2` o `snps,disable-clk-gating`).
+- **Por qué NO se aplica `E7-U` todavía:** Respetando la regla de Fase B y Fase E (*"No aplicar parches sin evidencia"* / *"E7-U únicamente si se identifica un defecto"*), se ejecutó primero la corrida física de 60 minutos sobre `E7-TI`.
+
+---
+
+## 4. Resultado de la corrida física de 60 minutos en `E7-TI` (`2026-12-06`)
+
+- **No se reprodujo el error `EPROTO (-71)` ni ninguna desconexión USB:** Durante **`61 min 50 s`** de uptime real (`UPTIME_LIVE = 3 710.09 s`), `Bus 003 Device 015` permaneció ininterrumpidamente en High Speed (`480 Mbps`), con **`0` desconexiones**, **`0` re-enumeraciones**, **`35 997` IRQs `dwc3`**, **`701` tramas ACM dinámicas** y **`0` líneas nuevas en `dmesg`** (`min 0` vs `min 60`).
+- **Hallazgo colateral en el host Fedora:** Durante la prueba de 60 min el puerto vecino `usb 3-4` del propio host volvió a registrar re-enumeraciones espontáneas (`dev 16..35` en `10:06` y `10:16–10:17`, al igual que en la sesión de E5 a las `22:52`), sin afectar al teléfono en `usb 3-3`.
+- **Decisión técnica final sobre `E7-U`:** **NO se crea ni aplica `E7-U` en esta misión** al no reproducirse el fallo en 60 minutos continuos. Sin atribuir causalidad individual a por qué E5 falló a `+21m 21s` y `E7-TI` superó los `60 min` (diferían batería inicial, temperatura ambiente, initramfs Dual-ACM e Interconnect habilitado), quedan documentadas las 3 diferencias reales frente a Stock (`qcom,param-override-seq` `0x6c/0x70/0x74`, `snps,disable-clk-gating`, voto bus USB) como referencia técnica si `EPROTO` reapareciera bajo carga de transferencia en futuras misiones.

@@ -2,12 +2,12 @@
 
 **Misión:** 7.28 — E6 Stability & SM6225 Core Hardware  
 **Dispositivo objetivo:** Samsung Galaxy A23 4G (`SM-A235M`, Qualcomm SM6225 / Khaje, `rev09`)  
-**Candidato integrado primario (estrategia actualizada):** **`E7-TI`** (`boot-e7ti-integrated-linux-6.6.img`, SHA256 `60ebdb890c3c5bd5c86e019ec3adf33339f4c04184657e83648067e01cbb667c` + `dtbo-control-e3-g.img` `2758b258...`, combinando E6 + `E7-T` TSENS + `E7-I` BIMC/CNOC/SNOC)  
+**Candidato integrado ejecutado:** **`E7-TI`** (`boot-e7ti-integrated-linux-6.6.img`, SHA256 `60ebdb890c3c5bd5c86e019ec3adf33339f4c04184657e83648067e01cbb667c` + `dtbo-control-e3-g.img` `2758b258...`, combinando E6 + `E7-T` TSENS + `E7-I` BIMC/CNOC/SNOC)  
 **Candidato base de aislamiento preservado:** E6 (`boot-e6-diag-linux-6.6.img`, SHA256 `b3fc0deb1ba151d17b80beef98a394fc434821bc785e66bc5528869b4f3bb9fe`)  
-**Estado:** **HARNESS INTEGRADO DE 60 MINUTOS AMPLIADO Y AUTOPROBADO (`E7TI_60MIN_HARNESS_SELF_TEST=PASS`) — PENDIENTE DE EJECUCIÓN FÍSICA AUTORIZADA**
+**Estado:** **PASS FÍSICO INTEGRADO — 60 MINUTOS COMPLETADOS (`UPTIME_LIVE = 3 710.09 s = 61m 50s`), `0` DESCONEXIONES USB, `0` ERRORES `EPROTO (-71)`, `16/16` SENSORES TSENS EN `32.8–36.6 °C`, `6/6` INTERCONNECTS ENLAZADOS, `E7-TI` CONSERVADO ACTIVO**
 
 > [!IMPORTANT]
-> Este informe documenta la línea base ya observada en M7.27, el protocolo exacto de supervisión de 60 minutos y la herramienta automatizada lista para ejecutarse en cuanto se autorice el arranque físico de E6. **Ningún dato de los minutos 10–60 se ha simulado ni fabricado.**
+> Todos los datos de la Sección 3 fueron capturados físicamente sobre el Samsung Galaxy A23 4G (`SM-A235M`, `rev09`) el `2026-12-06` (`15:54:17Z` → `16:56:08Z`). Conforme al rigor científico de la misión, este resultado se registra como **validación integrada inicial de los tres subsistemas**, sin atribuir causalidad individual a cada cambio ni asumir compatibilidad completa de Interconnect bajo carga.
 
 ---
 
@@ -42,19 +42,32 @@ python3 /home/denissierra/KhajeCore-A23/first-boot/mission-7.28/harness/e6_60min
 
 ---
 
-## 3. Tabla de hitos planificados (a completar tras ejecución física)
+## 3. Resultados físicos verificados de la corrida integrada de 60 minutos (`2026-12-06`, `15:54:17Z` → `16:56:08Z`)
 
-| Minuto | `UPTIME_LIVE` | CPUs online | `MemAvailable` | IRQs `dwc3` | Faults `SMMU` | Estado UDC | Errores `dmesg` | `devnum` / Host USB | Estado |
-|---:|---|---|---|---|---|---|---|---|---|
-| `0` | *pendiente* | *pendiente* | *pendiente* | *pendiente* | *pendiente* | *pendiente* | *pendiente* | *pendiente* | Por ejecutar |
-| `5` | *pendiente* | *pendiente* | *pendiente* | *pendiente* | *pendiente* | *pendiente* | *pendiente* | *pendiente* | Por ejecutar |
-| `10` | *pendiente* | *pendiente* | *pendiente* | *pendiente* | *pendiente* | *pendiente* | *pendiente* | *pendiente* | Por ejecutar |
-| `15` | *pendiente* | *pendiente* | *pendiente* | *pendiente* | *pendiente* | *pendiente* | *pendiente* | *pendiente* | Por ejecutar |
-| `18` | *pendiente* | *pendiente* | *pendiente* | *pendiente* | *pendiente* | *pendiente* | *pendiente* | *pendiente* | Ventana pre-anomalía E5 |
-| `19` | *pendiente* | *pendiente* | *pendiente* | *pendiente* | *pendiente* | *pendiente* | *pendiente* | *pendiente* | Ventana anomalía E5 (`19m26s`) |
-| `20` | *pendiente* | *pendiente* | *pendiente* | *pendiente* | *pendiente* | *pendiente* | *pendiente* | *pendiente* | Ventana re-enum E5 |
-| `21` | *pendiente* | *pendiente* | *pendiente* | *pendiente* | *pendiente* | *pendiente* | *pendiente* | *pendiente* | Ventana `EPROTO -71` E5 (`21m21s`) |
-| `25` | *pendiente* | *pendiente* | *pendiente* | *pendiente* | *pendiente* | *pendiente* | *pendiente* | *pendiente* | Post-ventana crítica |
-| `30` | *pendiente* | *pendiente* | *pendiente* | *pendiente* | *pendiente* | *pendiente* | *pendiente* | *pendiente* | Hito medio |
-| `45` | *pendiente* | *pendiente* | *pendiente* | *pendiente* | *pendiente* | *pendiente* | *pendiente* | *pendiente* | Estabilidad extendida |
-| `60` | *pendiente* | *pendiente* | *pendiente* | *pendiente* | *pendiente* | *pendiente* | *pendiente* | *pendiente* | Cierre 60 min |
+Fuentes primarias: [`stability-summary.csv`](file:///home/denissierra/KhajeCore-A23/first-boot/e7ti-linux-6.6-test-2026-12-06/e7ti-60min-run/stability-summary.csv), [`usb-events.log`](file:///home/denissierra/KhajeCore-A23/first-boot/e7ti-linux-6.6-test-2026-12-06/e7ti-60min-run/usb-events.log), [`host-usb33-complete-60min.log`](file:///home/denissierra/KhajeCore-A23/first-boot/e7ti-linux-6.6-test-2026-12-06/e7ti-60min-run/host-usb33-complete-60min.log), [`ttyACM0-stream.log`](file:///home/denissierra/KhajeCore-A23/first-boot/e7ti-linux-6.6-test-2026-12-06/e7ti-60min-run/ttyACM0-stream.log) (`478 146 B`, **`701` tramas dinámicas + `59` cabeceras estáticas**).
+
+- **Preflight vivo previo al flasheo (`15:53Z`):** Batería **`83 %`** (`Good`, `4.174 V`, `33.4 °C`), TSENS stock `38.2–40.9 °C`, `BOOT`/`DTBO` originales verificados byte-a-byte ([`preflight-live/`](file:///home/denissierra/KhajeCore-A23/first-boot/e7ti-linux-6.6-test-2026-12-06/preflight-live/hashes-pre.txt)).
+- **Flasheo exclusivo (`15:53:57Z` → `15:54:02Z`, `rc=0`) y arranque Dual-ACM (`15:54:17Z`, `+15 s`):** `Bus 003 Device 015` (`1d6b:0104`, `bcd=6.06`, `480 Mbps`, `/dev/ttyACM0` + `/dev/ttyACM1`).
+
+| Minuto | UTC | `UPTIME_LIVE` (s) | CPUs | `MemAvailable` | TSENS (`16` zonas, min–max / CPU max) | `ICC` | `Def` | IRQs `dwc3` | `RPM` | `SMMU` | `dmesg` err | `devnum` / Disc |
+|---:|---|---:|---|---:|---|---:|---:|---:|---:|---|---:|---|
+| `0` | `15:56:07Z` | `109.90` | `0-7 (8)` | `3 435 596 kB` | `34.7–36.6 °C` (`CPU 36.3 °C`) | `6` | `0` | `5 001` | `215` | `0+0` | `9`* | `15` / **`0`** |
+| `5` | `16:01:06Z` | `410.12` | `0-7 (8)` | `3 435 596 kB` | `33.9–35.5 °C` (`CPU 35.5 °C`) | `6` | `0` | `12 352` | `215` | `0+0` | `9`* | `15` / **`0`** |
+| `10` | `16:06:07Z` | `710.19` | `0-7 (8)` | `3 435 596 kB` | `33.6–35.5 °C` (`CPU 35.1 °C`) | `6` | `0` | `16 025` | `215` | `0+0` | `9`* | `15` / **`0`** |
+| `15` | `16:11:06Z` | `1 010.25` | `0-7 (8)` | `3 435 596 kB` | `32.8–34.7 °C` (`CPU 34.7 °C`) | `6` | `0` | `18 259` | `215` | `0+0` | `9`* | `15` / **`0`** |
+| **`18`** | `16:14:06Z` | `1 190.06` | `0-7 (8)` | `3 435 596 kB` | `32.8–34.7 °C` (`CPU 34.3 °C`) | `6` | `0` | `19 588` | `215` | `0+0` | `9`* | `15` / **`0`** |
+| **`19`** | `16:15:07Z` | `1 250.28` | `0-7 (8)` | `3 435 596 kB` | `33.2–34.7 °C` (`CPU 34.7 °C`) | `6` | `0` | `20 297` | `215` | `0+0` | `9`* | `15` / **`0`** |
+| **`20`** | `16:16:06Z` | `1 310.14` | `0-7 (8)` | `3 435 596 kB` | `33.2–34.7 °C` (`CPU 34.7 °C`) | `6` | `0` | `20 929` | `215` | `0+0` | `9`* | `15` / **`0`** |
+| **`21`** | `16:17:06Z` | `1 369.79` | `0-7 (8)` | `3 435 596 kB` | `33.2–34.7 °C` (`CPU 34.3 °C`) | `6` | `0` | `21 648` | `215` | `0+0` | `9`* | `15` / **`0`** |
+| `25` | `16:21:07Z` | `1 610.28` | `0-7 (8)` | `3 435 596 kB` | `33.2–35.1 °C` (`CPU 34.3 °C`) | `6` | `0` | `23 304` | `215` | `0+0` | `9`* | `15` / **`0`** |
+| `30` | `16:26:06Z` | `1 910.20` | `0-7 (8)` | `3 435 596 kB` | `33.2–34.7 °C` (`CPU 34.7 °C`) | `6` | `0` | `25 248` | `215` | `0+0` | `9`* | `15` / **`0`** |
+| `45` | `16:41:06Z` | `2 810.05` | `0-7 (8)` | `3 435 596 kB` | `34.3–36.3 °C` (`CPU 35.9 °C`) | `6` | `0` | `30 684` | `215` | `0+0` | `9`* | `15` / **`0`** |
+| **`60`** | `16:56:08Z` | **`3 710.09`** | `0-7 (8)` | `3 435 596 kB` | `34.7–36.3 °C` (`CPU 36.3 °C`) | `6` | `0` | `35 997` | `215` | `0+0` | `9`* | `15` / **`0`** |
+
+*\*Las 9 líneas reportadas por `dmesg errors` son exclusivamente benignas de arranque (`6` initcalls con `"panic"` en el nombre retornando `0`, `clk_ignore_unused`, `pd_ignore_unused` y `unable to open an initial console` por `console=null` de ABL). El diff completo entre `min-00/dmesg-full.txt` y `min-60/dmesg-full.txt` es de **`0` líneas**: el kernel no emitió ni un solo aviso ni error en 60 minutos.*
+
+### Observaciones clave de la corrida integrada
+1. **Estabilidad USB y memoria:** `Bus 003 Device 015` inmutable durante **`61 min 50 s`** de uptime real (`0` desconexiones, `0` errores `EPROTO -71`, `0` eventos de bus en `usb 3-3`, `35 997` IRQs `dwc3`, `0 B` de deriva en `MemAvailable`).
+2. **Evolución térmica TSENS (`16/16` zonas):** Completamente estable y fría entre **`32.8 °C` y `36.6 °C`** (`0` interrupciones térmicas en GICv3 `307`/`222`).
+3. **Interconnect y efecto visual del framebuffer ABL:** Los `6` proveedores (`BIMC`, `CNOC`, `SNOC`, `clk`, `mmrt`, `mmnrt`) enlazaron limpiamente (`glink-rpm = 215` IRQs vs `45` en E6). Se observó parpadeo visual entre pantalla gris y logo Samsung atribuible a `icc_sync_state` reduciendo el voto del bus `mmrt_virt` sobre el splash continuo de ABL (al estar `mdss` deshabilitado), sin impacto alguno en la estabilidad del kernel, USB o térmica.
+4. **Reguladores en `min 60`:** `l4 = 880 mV`, `l12 = 1704 mV`, `l15 = 3056 mV` sin cambios. **`E7-TI` permanece activo en el dispositivo.**
