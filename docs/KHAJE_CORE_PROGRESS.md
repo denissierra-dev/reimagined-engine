@@ -85,3 +85,11 @@ Estado global: **Experimental offline completado y compilado (pendiente de prueb
 - **Auditoría preventiva:** `93` nodos de `sm6225.c` cruzados contra `running.dts`; las 6 discrepancias heredadas de `sm6115.c` sin fallo físico quedan documentadas en `SM6225_RPM_RESOURCE_MATRIX.md` sin modificación.
 - **Compilación GitHub Actions (`47707565329`, `fccc4b48`):** `build` **PASS `9m16s`** (`ccache 7 815/8 968 = 87.14 %`), `devicetree` **PASS `3m32s`** (`8/8` `dt_binding_check`, `4/4` `dtbs_check`), `6.6.163-00039-g64cc3374f0ba`, `1 141` módulos, `19 398` símbolos (`0` cambio ABI), `5/5` DTBs idénticos.
 - **Candidatos offline:** `E8-BASE3` (`036c759e...`) y `E8-U3` (`e406dfe2...`), `BUILD-GO: GO` | `PHYSICAL-TEST-GO: GO (CONDICIONADO A AUTORIZACIÓN EXPRESA)`. Sin flasheo físico.
+
+
+---
+
+## Misión 7.33 — Validación física `E8-BASE3` y `E8-U3` (2026-12-06)
+
+- **`E8-BASE3`:** **PASS (`0` regresiones)** — `120 s` Dual-ACM (`uptime 172.57 s`), `6/6` `qnoc-sm6225` `rc=0`, `0` `-EEXIST`, `0` `-ENXIO`, `deferred=0`, restaurado y verificado vía KernelSU (`MPON`, `pstore=0`).
+- **`E8-U3`:** **U1 PASS**, **U2 PASS 100 %** (`6/6` proveedores `qnoc-sm6225` en `rc=0`, `0` `-EEXIST`, `0` `-ENXIO`, `sync_state()` completado, voting UFS exitoso), **U3 PARCIAL** (`4807000.phy` PASS `2 587 µs`, `0` Oops, **`scsi host0: ufshcd`**, **`probe of 4804000.ufs returned 0 after 33136 usecs`**, enlace UniPro levantado sin errores UIC; falla en primer UPIU `ufshcd_verify_dev_init: NOP OUT failed -11`), **U4/U5 NOT VERIFIED** (`0` fallos SMMU, `0` escrituras). Restauración Stock `4.19.157` verificada bit-a-bit vía KernelSU (`MPON`, `pstore=0`).

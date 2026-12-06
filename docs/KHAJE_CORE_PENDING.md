@@ -67,3 +67,11 @@ Khaje Core permanece estrictamente en **estado experimental offline**. Ningún c
 
 - **Cerrado:** Corrección `.mas_rpm_id = -1` (`xm_ufs_mem`) y `.slv_rpm_id = -1` (`qhs_ufs_mem_cfg`) en `sm6225.c` (`1203d7cf6`), auditoría completa de 93 nodos `ap-owned`, compilación CI `47707565329` y empaquetado de `E8-BASE3` (`036c759e...`) y `E8-U3` (`e406dfe2...`).
 - **Pendiente (requiere autorización expresa):** Validación física de `E8-BASE3` / `E8-U3` (Misión 7.33) para confirmar voting UFS sin `-ENXIO`, inicialización HCI/UniPro de `4804000.ufs`, enumeración de 6 LUNs (`sda–sdf`) y tablas GPT en modo solo lectura.
+
+
+---
+
+## Actualización Misión 7.33 (2026-12-06)
+
+- **Validado físicamente y cerrado:** Interconnect SM6225 Stage I2 (**U2 PASS 100 %**, `6/6` proveedores + voting UFS sin `-ENXIO`) y `probe of 4804000.ufs returned 0` (`scsi host0: ufshcd`, enlace UniPro levantado sin errores UIC).
+- **Siguiente auditoría focalizada (`NOP OUT failed -11`):** auditar `reset-gpios` (`tlmm 113`) vs `pinctrl` `dev-reset-assert`/`deassert` (`ufs_reset` dedicado en `running.dts`), `qcom,vddp-ref-clk-supply`, reguladores `vcc`/`vccq2` y ruta DMA de `4804000.ufs` para completar U4 (6 LUNs) y U5 (GPT).

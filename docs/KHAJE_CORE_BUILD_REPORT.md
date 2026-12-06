@@ -94,3 +94,12 @@ La compilación exitosa de `Image`, módulos y `sm6225-samsung-a235m.dtb` confir
 - **Kernel release / árbol:** `6.6.163-00039-g64cc3374f0ba` (tree `038d44a490bc6530021364fe7c7599b1f82840fa`, `39` commits sobre `v6.6.163`)
 - **Tiempos y `ccache`:** `build` `9m16s` (`ccache 7 815 / 8 968 = 87.14 %`), `devicetree` `3m32s` (`8/8` `dt_binding_check`, `4/4` `dtbs_check`).
 - **SHA-256:** `Image` `f5aaef15...`, `Image.gz` `1527a193...`, `vmlinux` `7d2668cd...`, `System.map` `5e0dc447...`, `boot-e8-base3-linux-6.6.img` `036c759e...`, `boot-e8-u3-linux-6.6.img` `e406dfe2...`.
+
+
+---
+
+## Validación física Misión 7.33 — Run `47707565329` (`E8-BASE3` / `E8-U3`, 2026-12-06)
+
+- Binarios del run `47707565329` (`6.6.163-00039-g64cc3374f0ba`) validados físicamente en `SM-A235M`:
+  - `E8-BASE3` (`036c759e...`): **PASS** (`uptime 172.57 s`, `0` regresiones).
+  - `E8-U3` (`e406dfe2...`): **U1 PASS**, **U2 PASS 100 %**, **U3 PARCIAL** (`scsi host0: ufshcd`, `probe=0`, enlace UniPro OK; `NOP OUT failed -11`), **U4/U5 NOT VERIFIED**.

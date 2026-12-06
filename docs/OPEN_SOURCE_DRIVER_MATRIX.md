@@ -64,3 +64,14 @@ Cada componente registra fuente original, licencia, commit fijado, compatibilida
 | Subsistema / Driver | Archivo | Estado tras Misión 7.32.1 |
 |---|---|---|
 | **Interconnect SM6225 Stage I2** | `drivers/interconnect/qcom/sm6225.c` | **CORREGIDO Y COMPILADO (`1203d7cf6`)** — `xm_ufs_mem.mas_rpm_id = -1`, `qhs_ufs_mem_cfg.slv_rpm_id = -1` verificado en `.data` de `vmlinux` (`ffffffff ffffffff`); pendiente validación física `E8-U3`. |
+
+
+---
+
+## Actualización Misión 7.33 (2026-12-06)
+
+| Subsistema / Driver | Archivo | Estado físico tras Misión 7.33 |
+|---|---|---|
+| **Interconnect SM6225 Stage I2** | `drivers/interconnect/qcom/sm6225.c` | **VALIDADO FÍSICAMENTE (`U2 PASS 100 %`)** — `6/6` proveedores `rc=0`, `0` `-EEXIST`, `0` `-ENXIO`, voting UFS exitoso. |
+| **Host UFS Qualcomm (`4804000.ufshc`)** | `drivers/ufs/host/ufs-qcom.c` | **PROBE + UNIPRO VALIDADO (`scsi host0: ufshcd`, `probe=0`, `0` Oops, `0` errores UIC)** — pendiente resolver `NOP OUT failed -11` (`ufs_reset` / `vddp-ref-clk` / DMA). |
+| **PHY UFS QMP (`4807000.phy`)** | `drivers/phy/qualcomm/phy-qcom-qmp-ufs.c` | **VALIDADO FÍSICAMENTE (`rc=0`, `2 587 µs`)**. |
