@@ -75,3 +75,12 @@ La compilación exitosa de `Image`, módulos y `sm6225-samsung-a235m.dtb` confir
   - `Module.symvers`: `69a87c071ab5b5a61ba11399c9363d1671edc1276f5355d339e744dd5c410375` (`19 398` símbolos, idéntico a E8)
   - `boot-e8-base2-linux-6.6.img`: `8243ff9fe30bd0ab7a21dedffbe1787134c949682a3ba599fbc659babe034de5`
   - `boot-e8-u2-linux-6.6.img`: `f26a4684cdd3ec086086211d4dc532eaa030b3965aa4d29baedf7faece76c3d2`
+
+
+---
+
+## Validación física Misión 7.32 — Run `47703172899` (`E8-BASE2` / `E8-U2`, 2026-12-06)
+
+- Sin recompilación; se validaron físicamente los binarios exactos del run `47703172899` (`6.6.163-00038-ga3d3f55a2373`):
+  - `E8-BASE2` (`8243ff9f...`): **PASS** (`uptime 199.01 s`, `6/6` `qnoc-sm6225` `rc=0`, `deferred=0`, `0` regresiones).
+  - `E8-U2` (`f26a4684...`): **U1 PASS**, **U2 PARCIAL** (`6/6` binding PASS; `-ENXIO` en `mas 167`/`slv 262` `ap-owned`), **U3 PARCIAL** (`4807000.phy` PASS + `0` Oops en `ufs_qcom_setup_clocks()`; `4804000.ufs` aborta por `-ENXIO`), **U4/U5 NOT VERIFIED**.

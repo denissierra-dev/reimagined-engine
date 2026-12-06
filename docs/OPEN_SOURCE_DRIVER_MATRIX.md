@@ -44,3 +44,14 @@ Cada componente registra fuente original, licencia, commit fijado, compatibilida
 | **Interconnect SM6225 Stage I2** | `drivers/interconnect/qcom/sm6225.c` | **CORREGIDO EN CÓDIGO Y COMPILADO (`990290ab0`)** — `.driver.name = "qnoc-sm6225"` coexiste con `qnoc-sm6115` en `Image`; pendiente validación física `E8-U2`. |
 | **Host UFS Qualcomm (`4804000.ufshc`)** | `drivers/ufs/host/ufs-qcom.c` | **CORREGIDO EN CÓDIGO Y COMPILADO (`be28eaf12`)** — `if (!host) return 0;` movido antes de `host->generic_phy` en `ufs_qcom_setup_clocks()`; pendiente validación física `E8-U2`. |
 | **PHY UFS QMP (`4807000.phy`)** | `drivers/phy/qualcomm/phy-qcom-qmp-ufs.c` | **VALIDADO FÍSICAMENTE (`M7.31`, `rc=0`, `2 552 µs`)** — intacto en `E8-U2`. |
+
+
+---
+
+## Actualización Misión 7.32 (2026-12-06)
+
+| Subsistema / Driver | Archivo | Estado físico tras Misión 7.32 |
+|---|---|---|
+| **Interconnect SM6225 Stage I2** | `drivers/interconnect/qcom/sm6225.c` | **BINDING `6/6` VALIDADO FÍSICAMENTE (`rc=0`, `deferred=0`)** — pendiente poner `mas_rpm_id=-1` en `xm_ufs_mem` y `slv_rpm_id=-1` en `qhs_ufs_mem_cfg` (`qcom,ap-owned;`) para eliminar `-ENXIO` en voting UFS. |
+| **Host UFS Qualcomm (`4804000.ufshc`)** | `drivers/ufs/host/ufs-qcom.c` | **FIX OOPS VALIDADO FÍSICAMENTE (`0` Oops)** — bloqueado temporalmente en `ufs_qcom_init()` por `-ENXIO` de U2. |
+| **PHY UFS QMP (`4807000.phy`)** | `drivers/phy/qualcomm/phy-qcom-qmp-ufs.c` | **VALIDADO FÍSICAMENTE (`rc=0`, `2 745 µs`)**. |

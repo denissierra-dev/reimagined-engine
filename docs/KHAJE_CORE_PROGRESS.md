@@ -62,3 +62,16 @@ Estado global: **Experimental offline completado y compilado (pendiente de prueb
   - `E8-BASE2` (`boot-e8-base2-linux-6.6.img`): `8243ff9fe30bd0ab7a21dedffbe1787134c949682a3ba599fbc659babe034de5`
   - `E8-U2` (`boot-e8-u2-linux-6.6.img`): `f26a4684cdd3ec086086211d4dc532eaa030b3965aa4d29baedf7faece76c3d2`
 - **Veredictos:** `BUILD-GO: GO` | `PHYSICAL-TEST-GO: GO (CONDICIONADO A AUTORIZACIÓN EXPRESA)`. No se realizó flasheo físico; baselines `E7-TI`, `E8-BASE`, `E8-U` y Stock `4.19.157` intactos.
+
+
+---
+
+## Misión 7.32 — Validación física escalonada de `E8-BASE2` y `E8-U2` (2026-12-06)
+
+- **`E8-BASE2` (control):** **PASS (`0` regresiones)** — `uptime 199.01 s`, `8/8 CPUs`, `3 536 152 kB RAM`, TSENS `36.6–38.2 °C`, `0` `-EEXIST`, **`6/6` proveedores `qnoc-sm6225` en `rc=0`**, `deferred: 0`, `0` Oops/panic/SMMU. Restaurado y verificado vía KernelSU (`boot` `fdf58351...`, `dtbo` `9d490f7e...`, `MPON`, `pstore=0`).
+- **`E8-U2` (Interconnect + OpenUFS):**
+  - **U1:** **PASS** (`Linux 6.6.163-00038-ga3d3f55a2373`, `120 s` Dual-ACM, `uptime 160.71 s`, `0` Oops/panic/SMMU).
+  - **U2:** **PARCIAL** — `6/6` proveedores `qnoc-sm6225` en `rc=0` (`0` `-EEXIST`), pero voting RPM-SMD devolvió `-ENXIO (-6)` en `mas 167` (`xm_ufs_mem`) y `slv 262` (`qhs_ufs_mem_cfg`) porque ambos nodos son `qcom,ap-owned;` en `running.dts` (deben llevar `mas_rpm_id = -1` / `slv_rpm_id = -1` como `xm_usb3_0`/`qhs_usb3` en `sm6115.c`).
+  - **U3:** **PARCIAL** — `4807000.phy` **PASS** (`rc=0`, `2 745 µs`) y **Oops de `ufs_qcom_setup_clocks()` eliminado (`0` Oops)**; `4804000.ufs` abortó limpiamente en `failed to set bandwidth request: -6 (-ENXIO)`.
+  - **U4 / U5:** **NOT VERIFIED** (bloqueados por `-ENXIO` en U2/U3; `0` escrituras, `0` fallos SMMU). Referencia UFS `4.19.157` (`KM5P9001DM-B424`, 6 LUNs `sda–sdf`, `4096 B`) capturada vía KernelSU.
+  - Restauración Stock `4.19.157` verificada bit-a-bit vía KernelSU (`MPON`, `pstore=0`).

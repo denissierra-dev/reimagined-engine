@@ -48,3 +48,14 @@ Khaje Core permanece estrictamente en **estado experimental offline**. Ningún c
 - **Pendiente (requiere autorización expresa del usuario):**
   - Validación física de `E8-U2` (y opcionalmente control `E8-BASE2`) en Misión 7.32 para confirmar binding físico de los 6 proveedores `qnoc-sm6225`, inicialización de `4804000.ufshc`, enlace UniPro/UFS, detección de 6 LUNs y tablas GPT en modo estrictamente solo lectura.
   - Mantener deshabilitados ICE, MDSS, Bluetooth y MPSS hasta completar validación física de UFS.
+
+
+---
+
+## Actualización Misión 7.32 (2026-12-06)
+
+- **Validado físicamente y cerrado:**
+  - Registro `qnoc-sm6225` (`0` `-EEXIST`) y binding de los `6/6` proveedores SM6225 en `rc=0` (`deferred: 0`).
+  - Eliminación total del Oops en `ufs_qcom_setup_clocks()` en silicio real.
+- **Siguiente corrección acotada (para `E8-U3`):**
+  - En `drivers/interconnect/qcom/sm6225.c`: cambiar `xm_ufs_mem.mas_rpm_id = 167 → -1` y `qhs_ufs_mem_cfg.slv_rpm_id = 262 → -1` (nodos `qcom,ap-owned;` en `running.dts`, igual que `xm_usb3_0`/`qhs_usb3` en `sm6115.c`), auditar `gpu_vert` (`165`/`266`) y validar físicamente U3–U5 (`4804000.ufs`, UniPro, 6 LUNs `sda–sdf`, GPT en solo lectura).
