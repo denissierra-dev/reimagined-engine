@@ -55,3 +55,12 @@ Cada componente registra fuente original, licencia, commit fijado, compatibilida
 | **Interconnect SM6225 Stage I2** | `drivers/interconnect/qcom/sm6225.c` | **BINDING `6/6` VALIDADO FÍSICAMENTE (`rc=0`, `deferred=0`)** — pendiente poner `mas_rpm_id=-1` en `xm_ufs_mem` y `slv_rpm_id=-1` en `qhs_ufs_mem_cfg` (`qcom,ap-owned;`) para eliminar `-ENXIO` en voting UFS. |
 | **Host UFS Qualcomm (`4804000.ufshc`)** | `drivers/ufs/host/ufs-qcom.c` | **FIX OOPS VALIDADO FÍSICAMENTE (`0` Oops)** — bloqueado temporalmente en `ufs_qcom_init()` por `-ENXIO` de U2. |
 | **PHY UFS QMP (`4807000.phy`)** | `drivers/phy/qualcomm/phy-qcom-qmp-ufs.c` | **VALIDADO FÍSICAMENTE (`rc=0`, `2 745 µs`)**. |
+
+
+---
+
+## Actualización Misión 7.32.1 (2026-12-06)
+
+| Subsistema / Driver | Archivo | Estado tras Misión 7.32.1 |
+|---|---|---|
+| **Interconnect SM6225 Stage I2** | `drivers/interconnect/qcom/sm6225.c` | **CORREGIDO Y COMPILADO (`1203d7cf6`)** — `xm_ufs_mem.mas_rpm_id = -1`, `qhs_ufs_mem_cfg.slv_rpm_id = -1` verificado en `.data` de `vmlinux` (`ffffffff ffffffff`); pendiente validación física `E8-U3`. |

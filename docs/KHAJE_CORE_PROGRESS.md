@@ -75,3 +75,13 @@ Estado global: **Experimental offline completado y compilado (pendiente de prueb
   - **U3:** **PARCIAL** — `4807000.phy` **PASS** (`rc=0`, `2 745 µs`) y **Oops de `ufs_qcom_setup_clocks()` eliminado (`0` Oops)**; `4804000.ufs` abortó limpiamente en `failed to set bandwidth request: -6 (-ENXIO)`.
   - **U4 / U5:** **NOT VERIFIED** (bloqueados por `-ENXIO` en U2/U3; `0` escrituras, `0` fallos SMMU). Referencia UFS `4.19.157` (`KM5P9001DM-B424`, 6 LUNs `sda–sdf`, `4096 B`) capturada vía KernelSU.
   - Restauración Stock `4.19.157` verificada bit-a-bit vía KernelSU (`MPON`, `pstore=0`).
+
+
+---
+
+## Misión 7.32.1 — Corrección AP/RPM Interconnect UFS y preparación `E8-BASE3` / `E8-U3` (2026-12-06)
+
+- **Commit independiente (`khaje-core/sm6225-6.6-e8`):** `1203d7cf6` (`interconnect: qcom: sm6225: mark AP-owned UFS nodes with -1 RPM IDs`, árbol `038d44a490bc6530021364fe7c7599b1f82840fa`, `+2/-2` líneas en `xm_ufs_mem` y `qhs_ufs_mem_cfg`).
+- **Auditoría preventiva:** `93` nodos de `sm6225.c` cruzados contra `running.dts`; las 6 discrepancias heredadas de `sm6115.c` sin fallo físico quedan documentadas en `SM6225_RPM_RESOURCE_MATRIX.md` sin modificación.
+- **Compilación GitHub Actions (`47707565329`, `fccc4b48`):** `build` **PASS `9m16s`** (`ccache 7 815/8 968 = 87.14 %`), `devicetree` **PASS `3m32s`** (`8/8` `dt_binding_check`, `4/4` `dtbs_check`), `6.6.163-00039-g64cc3374f0ba`, `1 141` módulos, `19 398` símbolos (`0` cambio ABI), `5/5` DTBs idénticos.
+- **Candidatos offline:** `E8-BASE3` (`036c759e...`) y `E8-U3` (`e406dfe2...`), `BUILD-GO: GO` | `PHYSICAL-TEST-GO: GO (CONDICIONADO A AUTORIZACIÓN EXPRESA)`. Sin flasheo físico.

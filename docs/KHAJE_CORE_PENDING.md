@@ -59,3 +59,11 @@ Khaje Core permanece estrictamente en **estado experimental offline**. Ningún c
   - Eliminación total del Oops en `ufs_qcom_setup_clocks()` en silicio real.
 - **Siguiente corrección acotada (para `E8-U3`):**
   - En `drivers/interconnect/qcom/sm6225.c`: cambiar `xm_ufs_mem.mas_rpm_id = 167 → -1` y `qhs_ufs_mem_cfg.slv_rpm_id = 262 → -1` (nodos `qcom,ap-owned;` en `running.dts`, igual que `xm_usb3_0`/`qhs_usb3` en `sm6115.c`), auditar `gpu_vert` (`165`/`266`) y validar físicamente U3–U5 (`4804000.ufs`, UniPro, 6 LUNs `sda–sdf`, GPT en solo lectura).
+
+
+---
+
+## Actualización Misión 7.32.1 (2026-12-06)
+
+- **Cerrado:** Corrección `.mas_rpm_id = -1` (`xm_ufs_mem`) y `.slv_rpm_id = -1` (`qhs_ufs_mem_cfg`) en `sm6225.c` (`1203d7cf6`), auditoría completa de 93 nodos `ap-owned`, compilación CI `47707565329` y empaquetado de `E8-BASE3` (`036c759e...`) y `E8-U3` (`e406dfe2...`).
+- **Pendiente (requiere autorización expresa):** Validación física de `E8-BASE3` / `E8-U3` (Misión 7.33) para confirmar voting UFS sin `-ENXIO`, inicialización HCI/UniPro de `4804000.ufs`, enumeración de 6 LUNs (`sda–sdf`) y tablas GPT en modo solo lectura.

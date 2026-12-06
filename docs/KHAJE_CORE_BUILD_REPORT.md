@@ -84,3 +84,13 @@ La compilación exitosa de `Image`, módulos y `sm6225-samsung-a235m.dtb` confir
 - Sin recompilación; se validaron físicamente los binarios exactos del run `47703172899` (`6.6.163-00038-ga3d3f55a2373`):
   - `E8-BASE2` (`8243ff9f...`): **PASS** (`uptime 199.01 s`, `6/6` `qnoc-sm6225` `rc=0`, `deferred=0`, `0` regresiones).
   - `E8-U2` (`f26a4684...`): **U1 PASS**, **U2 PARCIAL** (`6/6` binding PASS; `-ENXIO` en `mas 167`/`slv 262` `ap-owned`), **U3 PARCIAL** (`4807000.phy` PASS + `0` Oops en `ufs_qcom_setup_clocks()`; `4804000.ufs` aborta por `-ENXIO`), **U4/U5 NOT VERIFIED**.
+
+
+---
+
+## Compilación Misión 7.32.1 — `E8-BASE3` / `E8-U3` (Run `47707565329`, 2026-12-06)
+
+- **Commit CI:** `fccc4b48aa4eda3bc60cf52cf6109f869f52a13a` (`ci/a235m-e8-mission-7.29`)
+- **Kernel release / árbol:** `6.6.163-00039-g64cc3374f0ba` (tree `038d44a490bc6530021364fe7c7599b1f82840fa`, `39` commits sobre `v6.6.163`)
+- **Tiempos y `ccache`:** `build` `9m16s` (`ccache 7 815 / 8 968 = 87.14 %`), `devicetree` `3m32s` (`8/8` `dt_binding_check`, `4/4` `dtbs_check`).
+- **SHA-256:** `Image` `f5aaef15...`, `Image.gz` `1527a193...`, `vmlinux` `7d2668cd...`, `System.map` `5e0dc447...`, `boot-e8-base3-linux-6.6.img` `036c759e...`, `boot-e8-u3-linux-6.6.img` `e406dfe2...`.
