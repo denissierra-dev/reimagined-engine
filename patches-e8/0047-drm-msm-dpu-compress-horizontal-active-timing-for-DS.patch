@@ -1,0 +1,112 @@
+From 18540cb3932c7639b9ee82c0a54ae06b0e414706 Mon Sep 17 00:00:00 2001
+From: Codex Integration <codex-integration@localhost>
+Date: Sun, 6 Dec 2026 20:30:33 -0600
+Subject: [PATCH 47/48] drm/msm/dpu: compress horizontal active timing for DSI
+ DSC video mode
+
+In Linux 6.6, dsi_adjust_pclk_for_compression() and dsi_timing_setup()
+compress hdisplay (1080 -> 360 cycles for 3:1 DSC 8bpp) and htotal
+(1560 -> 840 cycles), programming pclk0 = 187.488 MHz for 1080x2408@90Hz.
+However, drm_mode_to_intf_timing_params() in dpu_encoder_phys_vid.c only
+handled INTF_DP widebus and left timing->width/xres uncompressed (1080)
+for INTF_DSI with DSC.
+
+As a result, DPU INTF_1 programmed hsync_period = 1560 instead of 840,
+yielding an actual vblank rate of 187.488 MHz / (1560 * 2480) = 48.46 Hz
+(measured 48.481 Hz on SM6225 hardware) and continuous DSI_ERR_STATE_FIFO
+(status=4) due to DPU/DSI line-timing mismatch.
+
+Compress timing->width and timing->xres using DIV_ROUND_UP(
+msm_dsc_get_bytes_per_line(dsc), wide_bus_en ? 6 : 3) strictly when
+INTF_DSI && timing->compression_en, matching dsi_timing_setup() and
+aligning INTF hsync_period = 840 (exact 90.00 Hz) and programmable fetch.
+---
+ drivers/gpu/drm/msm/disp/dpu1/dpu_encoder.c   |  2 +-
+ drivers/gpu/drm/msm/disp/dpu1/dpu_encoder.h   |  8 +++++++
+ .../drm/msm/disp/dpu1/dpu_encoder_phys_vid.c  | 24 +++++++++++++++++++
+ 3 files changed, 33 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/gpu/drm/msm/disp/dpu1/dpu_encoder.c b/drivers/gpu/drm/msm/disp/dpu1/dpu_encoder.c
+index 56c28f13b..efd31756d 100644
+--- a/drivers/gpu/drm/msm/disp/dpu1/dpu_encoder.c
++++ b/drivers/gpu/drm/msm/disp/dpu1/dpu_encoder.c
+@@ -560,7 +560,7 @@ bool dpu_encoder_use_dsc_merge(struct drm_encoder *drm_enc)
+ 	return (num_dsc > 0) && (num_dsc > intf_count);
+ }
+ 
+-static struct drm_dsc_config *dpu_encoder_get_dsc_config(struct drm_encoder *drm_enc)
++struct drm_dsc_config *dpu_encoder_get_dsc_config(struct drm_encoder *drm_enc)
+ {
+ 	struct msm_drm_private *priv = drm_enc->dev->dev_private;
+ 	struct dpu_encoder_virt *dpu_enc = to_dpu_encoder_virt(drm_enc);
+diff --git a/drivers/gpu/drm/msm/disp/dpu1/dpu_encoder.h b/drivers/gpu/drm/msm/disp/dpu1/dpu_encoder.h
+index 0c928d187..0513b27fc 100644
+--- a/drivers/gpu/drm/msm/disp/dpu1/dpu_encoder.h
++++ b/drivers/gpu/drm/msm/disp/dpu1/dpu_encoder.h
+@@ -12,6 +12,8 @@
+ #include <drm/drm_crtc.h>
+ #include "dpu_hw_mdss.h"
+ 
++struct drm_dsc_config;
++
+ #define DPU_ENCODER_FRAME_EVENT_DONE			BIT(0)
+ #define DPU_ENCODER_FRAME_EVENT_ERROR			BIT(1)
+ #define DPU_ENCODER_FRAME_EVENT_PANEL_DEAD		BIT(2)
+@@ -149,6 +151,12 @@ bool dpu_encoder_is_widebus_enabled(const struct drm_encoder *drm_enc);
+  */
+ bool dpu_encoder_is_dsc_enabled(const struct drm_encoder *drm_enc);
+ 
++/**
++ * dpu_encoder_get_dsc_config - return the DSC configuration for the encoder.
++ * @drm_enc:    Pointer to previously created drm encoder structure
++ */
++struct drm_dsc_config *dpu_encoder_get_dsc_config(struct drm_encoder *drm_enc);
++
+ /**
+  * dpu_encoder_get_crc_values_cnt - get number of physical encoders contained
+  *	in virtual encoder that can collect CRC values
+diff --git a/drivers/gpu/drm/msm/disp/dpu1/dpu_encoder_phys_vid.c b/drivers/gpu/drm/msm/disp/dpu1/dpu_encoder_phys_vid.c
+index da753f2db..fd5d28b04 100644
+--- a/drivers/gpu/drm/msm/disp/dpu1/dpu_encoder_phys_vid.c
++++ b/drivers/gpu/drm/msm/disp/dpu1/dpu_encoder_phys_vid.c
+@@ -10,6 +10,7 @@
+ #include "dpu_formats.h"
+ #include "dpu_trace.h"
+ #include "disp/msm_disp_snapshot.h"
++#include "msm_dsc_helper.h"
+ 
+ #include <drm/drm_managed.h>
+ 
+@@ -96,6 +97,29 @@ static void drm_mode_to_intf_timing_params(
+ 	timing->wide_bus_en = dpu_encoder_is_widebus_enabled(phys_enc->parent);
+ 	timing->compression_en = dpu_encoder_is_dsc_enabled(phys_enc->parent);
+ 
++	/*
++	 * For DSI video mode with DSC enabled, the DPU interface timing engine
++	 * must program compressed horizontal active cycles matching
++	 * dsi_timing_setup() and dsi_adjust_pclk_for_compression() (3 bytes per
++	 * pclk, or 6 with widebus). Porches and hsync pulse width are kept
++	 * uncompressed. Without this adjustment, INTF hsync_period stays at the
++	 * uncompressed htotal while pclk is scaled for DSC, halving the vblank
++	 * rate and triggering continuous DSI_ERR_STATE_FIFO.
++	 */
++	if (phys_enc->hw_intf->cap->type == INTF_DSI && timing->compression_en) {
++		struct drm_dsc_config *dsc =
++			dpu_encoder_get_dsc_config(phys_enc->parent);
++
++		if (dsc) {
++			u32 bytes_per_line = msm_dsc_get_bytes_per_line(dsc);
++			u32 bytes_per_pclk = timing->wide_bus_en ? 6 : 3;
++
++			timing->width = DIV_ROUND_UP(bytes_per_line,
++						     bytes_per_pclk);
++			timing->xres = timing->width;
++		}
++	}
++
+ 	/*
+ 	 *  For DP/EDP, Shift timings to align it to bottom right.
+ 	 *  wide_bus_en is set for everything excluding SDM845 &
+-- 
+2.56.1
+
