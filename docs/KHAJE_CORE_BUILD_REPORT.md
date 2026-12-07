@@ -183,3 +183,16 @@ La compilación exitosa de `Image`, módulos y `sm6225-samsung-a235m.dtb` confir
   - `initramfs-e6-drm-diag3.cpio.gz`: `b0bb12f47dbc959abda755ef5c54db53cd95f496c281a2843fe08a8328f7be8b`
   - `dtbo-control-e3-g.img`: `2758b258a3d342ec730f610f514eec66d94956fc86f2ff8087aa44e9c2b0af6a`
 - **Candidatos previos preservados intactos:** `E8-U5-RO` (`28c450c2...`), `E8-D-DRM-DIAG1..DIAG6`.
+
+
+---
+
+## Actualización Misión 7.38 — Candidato Congelado `E8-DU-STABLE` (2026-12-06)
+
+- **Artefactos congelados de `E8-DU-STABLE` (`OPENDISPLAY-OPENUFS-COEX-GO = GO`, `C1`–`C11` `PASS`):**
+  - `boot-e8-du-stable-linux-6.6.img`: `d3f1e6a37dc10429b54c7e0b67417a73b2d16d5e02bec67cc8ed380c6b124829`
+  - `Image.gz` (`6.6.163-00050-gaf82a779478f`): `23388d05541749a3c769b898a2fb379e2c0aaa536eb01e189e3ed872a015e354`
+  - `sm6225-samsung-a235m-e8-du-stable-symbols.dtb`: `c4d4a651b51e482aa3cbcb787469e5eb524481bb7399ac2cd8cc56ee3c12f0c9` (`fdtoverlay` + `libufdt` A12/A15 `PASS`)
+  - `initramfs-e6-drm-diag3.cpio.gz` (`6/6` cmds): `b0bb12f47dbc959abda755ef5c54db53cd95f496c281a2843fe08a8328f7be8b`
+  - `dtbo-control-e3-g.img`: `2758b258a3d342ec730f610f514eec66d94956fc86f2ff8087aa44e9c2b0af6a`
+- **Candidatos previos preservados intactos:** `E8-U5-RO` (`28c450c2...`), `E8-D-DRM-DIAG1..DIAG7` (`51c5f1e3...`).

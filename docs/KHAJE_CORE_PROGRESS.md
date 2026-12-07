@@ -188,3 +188,17 @@ Estado global: **Experimental offline completado y compilado (pendiente de prueb
   - **Estabilidad térmica `120 s`:** TSENS **`35.5 °C – 37.8 °C`** (estable en `37.0–37.4 °C`), `0` errores.
   - **Recuperación Stock `4.19.157-perf`:** `BOOT` (`fdf58351...`), `DTBO` (`9d490f7e...`) y **`6/6` regiones GPT `sda–sdf` idénticas bit-a-bit** verificadas vía KernelSU.
 - **Congelación:** **`E8-D-DRM-DIAG7` (`51c5f1e3...`) congelado como referencia oficial funcional de OpenDisplay-A23.**
+
+
+---
+
+## Misión 7.38 — Integración Física OpenDisplay + OpenUFS (**HITO HISTÓRICO: `OPENDISPLAY-OPENUFS-COEX-GO = GO (C1–C11 100 % PASS)`**, 2026-12-06)
+
+- **Candidato derivado limpio `E8-DU-STABLE` (`d3f1e6a3...`):** `Image.gz` `6.6.163-00050-gaf82a779478f` (50 parches: `0041` Hibern8 + `0042`–`0050` Display) + DTB `sm6225-samsung-a235m-e8-du-stable-symbols.dtb` (`c4d4a651...`, diff mínimo de 5 líneas sobre `DIAG7`, `fdtoverlay` + `libufdt` A12/A15 `PASS`) + `initramfs-e6-drm-diag3.cpio.gz` (`6/6` comandos) + `dtbo-control-e3-g.img` (`2758b258...`).
+- **Validación física completa `C1`–`C11` (`uptime = 907.44 s`, `723.50 s` de estabilidad continua):**
+  - **Reguladores compartidos confirmados en vivo:** `l4` (`use=2`, `880 mV`), `l18` (`use=2`, `1104 mV`), `l11` (`use=1`), `l24` (`use=0/1` en `auto_hibern8`), `lcd_vddi/vsp/vsn` (`use=1`).
+  - **OpenDisplay 90 Hz:** `drm_pattern` **`90.001 Hz`** (`C4`), **`89.960 Hz`** (`C9`), **`89.999 Hz`** (`C10 mid`), **`0` `DSI_ERR_STATE_FIFO`**; `drm_penguin` (`335` frames) **`14.992 fps`** (`C6`) y **`15.000 fps`** (`C10 mid`); barrido `bl_set 32→64→127→192→255→127` (`0` errores).
+  - **OpenUFS RO + Hibern8 simultáneo:** **`19` ciclos = `342/342` verificaciones SHA-256 `MATCH`** (objetivo `>= 252`), `0` `MISMATCH`, **`runtime_suspended_time = 869 205 ms` (`94.4 %` en Hibern8)**, latencia LUN 0 Pass 1 `29.064–46.147 ms`, **`0` UIC / `0` `host_reset` / `0` fallos SMMU**.
+  - **Térmica TSENS (`15 min`):** pico máximo **`35.1 °C`**, final **`32.4–33.6 °C`**.
+  - **Recuperación Stock `4.19.157-perf` (`C11`):** `BOOT`/`DTBO` **MATCH**, **`6/6` regiones GPT `sda–sdf` idénticas bit-a-bit**, `pstore = 0`.
+- **Congelación:** **`E8-DU-STABLE` (`d3f1e6a3...`) congelado como referencia oficial de coexistencia OpenDisplay-A23 + OpenUFS-A23 RO.**

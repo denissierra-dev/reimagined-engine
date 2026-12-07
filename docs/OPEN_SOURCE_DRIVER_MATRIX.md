@@ -157,3 +157,12 @@ Cada componente registra fuente original, licencia, commit fijado, compatibilida
 | **DPU `6.10.0` + DSI0 + PHY 7nm v4.1 (Parches `0046`, `0047`)** | **VALIDADO FÍSICAMENTE Y CONGELADO (`10/10 PASS`)** — topología 1-LM/1-DSC/1-INTF, compresión horizontal DSI DSC (`timing->width=360`, `hsync_period=840`), `90.000 Hz` exactos (`dt_us=1999982 / 180`), `0` `DSI_ERR_STATE_FIFO`, `0` fallos SMMU (`0x420`/`0x421`). |
 | **Panel `NT36672C` (`CSO_4bf240`, Parches `0048`–`0050`)** | **VALIDADO FÍSICAMENTE Y CONGELADO (`10/10 PASS`)** — `prepare_prev_first = true`, secuencia `396` líneas / `395` cmds / `Delay 105ms` / `PPS` / `DCS 0x11` / `DCS 0x29`, First Light (`8` Tux `fbcon`), `drm_pattern`, `drm_penguin` (`335` frames, `14.115 fps`), TSENS `35.5–37.8 °C` (`120 s`). |
 | **Backlight `nt36672c-backlight` (`DCS 0x51`) + `S2DPS01A01` (`0x66` en `&i2c2`)** | **VALIDADO FÍSICAMENTE Y CONGELADO (`10/10 PASS`)** — barrido `32→64→127→192→255→127` confirmado visualmente en pantalla física por Denis (`0` errores). |
+
+
+---
+
+## Actualización Misión 7.38 (2026-12-06)
+
+| Subsistema | Estado físico tras Misión 7.38 (`E8-DU-STABLE`) |
+|---|---|
+| **Coexistencia OpenDisplay-A23 90 Hz + OpenUFS-A23 RO (`E8-DU-STABLE`)** | **VALIDADA FÍSICAMENTE Y CONGELADA (`C1`–`C11` `100 % PASS`)** — `907.44 s` continuos (`723.50 s` bucle estabilidad), **`342/342` SHA-256 `MATCH`**, `869.21 s` (`94.4 %`) en Hibern8, `90.001 / 89.960 / 89.999 Hz`, `drm_penguin` `14.992 / 15.000 fps`, brillo `DCS 0x51 + S2DPS01A01`, reguladores compartidos `L4A` (`use=2`, `880 mV`) y `L18A` (`use=2`, `1104 mV`), SMMU (`0x100`, `0x420/0x421`, `0xf6`, `0xe3`, `0x120`), TSENS `32.4–35.1 °C`, `0` errores UIC/FIFO/SMMU/`host_reset`. |

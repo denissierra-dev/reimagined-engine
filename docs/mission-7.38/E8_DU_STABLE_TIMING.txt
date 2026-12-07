@@ -1,0 +1,279 @@
+[+   0.00s] START E8-DU-STABLE capture at 2026-12-06T22:24:25-0600, target=720s
+[+   1.90s] Dual-ACM detected: /dev/ttyACM0 & /dev/ttyACM1
+[+  49.48s] CMD [C1_UNAME]: uname
+[+  49.65s] CMD [C1_UPTIME]: uptime
+[+  49.81s] CMD [C1_THERMAL]: thermal
+[+  49.99s] THERMAL [C1]: min=33.2C max=35.1C peak_all=35.1C
+[+  49.99s] CMD [C1_REGULATORS]: regulators
+[+  50.16s] REG [l4]: l4                            2    2      0 unknown   880mV     0mA   880mV  1048mV
+[+  50.16s] REG [l11]: l11                           1    1      0 unknown  1704mV     0mA  1704mV  1944mV
+[+  50.16s] REG [l18]: l18                           2    2      0 unknown  1104mV     0mA  1104mV  1296mV
+[+  50.16s] REG [l24]: l24                           0    1      0 unknown  2704mV     0mA  2704mV  3544mV
+[+  50.16s] REG [lcd_vddi]: lcd_vddi                         1    1      0 unknown     0mV     0mA     0mV     0mV
+[+  50.17s] REG [lcd_vsp]: lcd_vsp                          1    1      0 unknown     0mV     0mA     0mV     0mV
+[+  50.17s] REG [lcd_vsn]: lcd_vsn                          1    1      0 unknown     0mV     0mA     0mV     0mV
+[+  50.17s] CMD [C1_DEFERRED]: deferred
+[+  50.33s] CMD [C2_DRM_INFO]: drm_info
+[+  50.50s] CMD [C2_NT36672C]: dmesg grep NT36672C
+[+  50.79s] CMD [C2_FB0]: dmesg grep msmdrmfb
+[+  51.09s] CMD [C2_BLIC]: dmesg grep s2dps01
+[+  51.38s] CMD [C2_DSI_ERR]: dmesg grep dsi_err
+[+  51.67s] CMD [C2_SMMU_FLT]: dmesg grep Unhandled
+[+  51.97s] CMD [C2_UFS_RST]: dmesg grep host_reset
+[+  52.26s] CMD [C2_UIC_ERR]: dmesg grep saved_uic_err
+[+  52.55s] CMD [C2_OOPS]: dmesg grep Oops
+[+  52.85s] DMESG_CHECK [C2]: DSI_ERR=0 SMMU_FLT=0 UFS_RST=0 UIC_ERR=0 OOPS=0
+[+  52.85s] CMD [C3_UFS_INFO]: ufs_ro_info
+[+  53.03s] UFS_C3: === UFS_RO_INFO (read-only sysfs inventory, allowlist LUN 0..5) ===
+[+  53.03s] UFS_C3: UFS_LUN lun=0 blk=sda vendor=SAMSUNG model=KM5P9001DM-B424 rev=0002 sz512=123838464 lbs=4096 sysfs_ro=0
+[+  53.03s] UFS_C3: UFS_LUN lun=1 blk=sdb vendor=SAMSUNG model=KM5P9001DM-B424 rev=0002 sz512=16384 lbs=4096 sysfs_ro=1
+[+  53.03s] UFS_C3: UFS_LUN lun=2 blk=sdc vendor=SAMSUNG model=KM5P9001DM-B424 rev=0002 sz512=16384 lbs=4096 sysfs_ro=1
+[+  53.03s] UFS_C3: UFS_LUN lun=3 blk=sdd vendor=SAMSUNG model=KM5P9001DM-B424 rev=0002 sz512=8192 lbs=4096 sysfs_ro=0
+[+  53.03s] UFS_C3: UFS_LUN lun=4 blk=sde vendor=SAMSUNG model=KM5P9001DM-B424 rev=0002 sz512=1048576 lbs=4096 sysfs_ro=1
+[+  53.03s] UFS_C3: UFS_LUN lun=5 blk=sdf vendor=SAMSUNG model=KM5P9001DM-B424 rev=0002 sz512=16384 lbs=4096 sysfs_ro=1
+[+  53.03s] CMD [C4_DRM_PATTERN]: drm_pattern
+[+  56.03s] C4: === DRM_PATTERN_START (Linux KMS dumb buffer + 90Hz vblank test) ===
+[+  56.03s] C4: DRM_VBLANK: intervals=180 ok=180 seq=20..200 dt_us=1999970 rate=90.001Hz
+[+  56.03s] C4: === DRM_PATTERN_END ===
+[+  56.03s] CMD [C4_DSI_ERR]: dmesg grep dsi_err
+[+  56.32s] CMD [C4_SMMU_FLT]: dmesg grep Unhandled
+[+  56.62s] CMD [C4_UFS_RST]: dmesg grep host_reset
+[+  56.91s] CMD [C4_UIC_ERR]: dmesg grep saved_uic_err
+[+  57.20s] CMD [C4_OOPS]: dmesg grep Oops
+[+  57.50s] DMESG_CHECK [C4]: DSI_ERR=0 SMMU_FLT=0 UFS_RST=0 UIC_ERR=0 OOPS=0
+[+  57.50s] CMD [C5_UFS_VERIFY_WITH_PATTERN]: ufs_ro_verify
+[+  57.81s] UFS_VERIFY [C5] cycle=1: match=6 mismatch=0 errs=0 cum_match=6
+[+   0.00s] START E8-DU-STABLE capture at 2026-12-06T22:26:11-0600, target=720s
+[+   0.00s] Dual-ACM detected: /dev/ttyACM0 & /dev/ttyACM1
+[+   2.66s] RESUME_C6: C1-C5 already PASS (cycle=1, cum_match=18). Continuing directly to C6-C10.
+[+   2.66s] CMD [C6_DRM_PENGUIN]: drm_penguin
+[+  26.64s] C6: === DRM_PENGUIN_START (Khaje Core - First Light, pure KMS/CPU 90Hz) ===
+[+  26.64s] C6: DRM_PENGUIN: PASS frames=335 dt_us=22344573 fps=14.992
+[+  26.64s] C6: === DRM_PENGUIN_END ===
+[+  26.64s] CMD [C6_UFS_VERIFY_WITH_TUX]: ufs_ro_verify
+[+  26.94s] UFS_VERIFY [C6] cycle=2: luns=6/6 reads=18/18 mismatch=0 errs=0 cum_match=36 lun0_lat_us=33538,182,261
+[+  26.94s] CMD [C6_DSI_ERR]: dmesg grep dsi_err
+[+  27.23s] CMD [C6_SMMU_FLT]: dmesg grep Unhandled
+[+  27.52s] CMD [C6_UFS_RST]: dmesg grep host_reset
+[+  27.82s] CMD [C6_UIC_ERR]: dmesg grep saved_uic_err
+[+  28.11s] CMD [C6_OOPS]: dmesg grep Oops
+[+  28.40s] DMESG_CHECK [C6]: DSI_ERR=0 SMMU_FLT=0 UFS_RST=0 UIC_ERR=0 OOPS=0
+[+  28.41s] CMD [C7_BL_32]: bl_set 32
+[+  30.59s] CMD [C7_BL_64]: bl_set 64
+[+  32.78s] CMD [C7_BL_127]: bl_set 127
+[+  34.96s] CMD [C7_BL_192]: bl_set 192
+[+  37.20s] CMD [C7_BL_255]: bl_set 255
+[+  39.38s] CMD [C7_BL_127]: bl_set 127
+[+  41.56s] CMD [C7_UFS_VERIFY_POST_BL]: ufs_ro_verify
+[+  41.88s] UFS_VERIFY [C7] cycle=3: luns=6/6 reads=18/18 mismatch=0 errs=0 cum_match=54 lun0_lat_us=39202,289,260
+[+  41.88s] CMD [C7_DSI_ERR]: dmesg grep dsi_err
+[+  42.16s] CMD [C7_SMMU_FLT]: dmesg grep Unhandled
+[+  42.46s] CMD [C7_UFS_RST]: dmesg grep host_reset
+[+  42.75s] CMD [C7_UIC_ERR]: dmesg grep saved_uic_err
+[+  43.04s] CMD [C7_OOPS]: dmesg grep Oops
+[+  43.34s] DMESG_CHECK [C7]: DSI_ERR=0 SMMU_FLT=0 UFS_RST=0 UIC_ERR=0 OOPS=0
+[+  43.34s] C8: Sleeping 8s to allow UFS auto_hibern8 / runtime_status=suspended
+[+  51.38s] CMD [C8_UFS_INFO_HIBERN8]: ufs_ro_info
+[+  51.56s] CMD [C8_UFS_VERIFY_WAKE]: ufs_ro_verify
+[+  51.87s] UFS_VERIFY [C8] cycle=4: luns=6/6 reads=18/18 mismatch=0 errs=0 cum_match=72 lun0_lat_us=42070,278,263
+[+  51.87s] CMD [C8_DSI_ERR]: dmesg grep dsi_err
+[+  52.15s] CMD [C8_SMMU_FLT]: dmesg grep Unhandled
+[+  52.45s] CMD [C8_UFS_RST]: dmesg grep host_reset
+[+  52.73s] CMD [C8_UIC_ERR]: dmesg grep saved_uic_err
+[+  53.03s] CMD [C8_OOPS]: dmesg grep Oops
+[+  53.32s] DMESG_CHECK [C8]: DSI_ERR=0 SMMU_FLT=0 UFS_RST=0 UIC_ERR=0 OOPS=0
+[+  53.32s] CMD [C9_DRM_PATTERN_ACTIVE]: drm_pattern
+[+  56.26s] C9_PAT: DRM_VBLANK: intervals=180 ok=180 seq=2220..2400 dt_us=2000878 rate=89.960Hz
+[+  56.26s] C9 loop #1: waiting 45.0s in Hibern8 (stab_elapsed=0.0s/720s, cum_match=72)
+[+ 101.27s] CMD [C9_C1_UFS_INFO]: ufs_ro_info
+[+ 101.45s] CMD [C9_C1_UFS_VERIFY]: ufs_ro_verify
+[+ 101.76s] UFS_VERIFY [C9_C1] cycle=5: luns=6/6 reads=18/18 mismatch=0 errs=0 cum_match=90 lun0_lat_us=43382,187,164
+[+ 101.77s] CMD [C9_C1_THERMAL]: thermal
+[+ 101.94s] THERMAL [C9_C1]: min=33.2C max=35.1C peak_all=35.1C
+[+ 101.94s] CMD [C9_C1_DSI_ERR]: dmesg grep dsi_err
+[+ 102.24s] CMD [C9_C1_SMMU_FLT]: dmesg grep Unhandled
+[+ 102.53s] CMD [C9_C1_UFS_RST]: dmesg grep host_reset
+[+ 102.82s] CMD [C9_C1_UIC_ERR]: dmesg grep saved_uic_err
+[+ 103.10s] CMD [C9_C1_OOPS]: dmesg grep Oops
+[+ 103.40s] DMESG_CHECK [C9_C1]: DSI_ERR=0 SMMU_FLT=0 UFS_RST=0 UIC_ERR=0 OOPS=0
+[+ 103.40s] C9 loop #2: waiting 45.0s in Hibern8 (stab_elapsed=47.1s/720s, cum_match=90)
+[+ 148.45s] CMD [C9_C2_UFS_INFO]: ufs_ro_info
+[+ 148.64s] CMD [C9_C2_UFS_VERIFY]: ufs_ro_verify
+[+ 148.96s] UFS_VERIFY [C9_C2] cycle=6: luns=6/6 reads=18/18 mismatch=0 errs=0 cum_match=108 lun0_lat_us=46147,287,259
+[+ 148.96s] CMD [C9_C2_THERMAL]: thermal
+[+ 149.14s] THERMAL [C9_C2]: min=32.8C max=35.1C peak_all=35.1C
+[+ 149.14s] CMD [C9_C2_DSI_ERR]: dmesg grep dsi_err
+[+ 149.43s] CMD [C9_C2_SMMU_FLT]: dmesg grep Unhandled
+[+ 149.72s] CMD [C9_C2_UFS_RST]: dmesg grep host_reset
+[+ 150.02s] CMD [C9_C2_UIC_ERR]: dmesg grep saved_uic_err
+[+ 150.31s] CMD [C9_C2_OOPS]: dmesg grep Oops
+[+ 150.61s] DMESG_CHECK [C9_C2]: DSI_ERR=0 SMMU_FLT=0 UFS_RST=0 UIC_ERR=0 OOPS=0
+[+ 150.61s] C9 loop #3: waiting 45.0s in Hibern8 (stab_elapsed=94.3s/720s, cum_match=108)
+[+ 195.61s] CMD [C9_C3_UFS_INFO]: ufs_ro_info
+[+ 195.80s] CMD [C9_C3_UFS_VERIFY]: ufs_ro_verify
+[+ 196.12s] UFS_VERIFY [C9_C3] cycle=7: luns=6/6 reads=18/18 mismatch=0 errs=0 cum_match=126 lun0_lat_us=43518,283,260
+[+ 196.12s] CMD [C9_C3_THERMAL]: thermal
+[+ 196.30s] THERMAL [C9_C3]: min=33.2C max=34.7C peak_all=35.1C
+[+ 196.30s] CMD [C9_C3_DSI_ERR]: dmesg grep dsi_err
+[+ 196.59s] CMD [C9_C3_SMMU_FLT]: dmesg grep Unhandled
+[+ 196.88s] CMD [C9_C3_UFS_RST]: dmesg grep host_reset
+[+ 197.15s] CMD [C9_C3_UIC_ERR]: dmesg grep saved_uic_err
+[+ 197.45s] CMD [C9_C3_OOPS]: dmesg grep Oops
+[+ 197.74s] DMESG_CHECK [C9_C3]: DSI_ERR=0 SMMU_FLT=0 UFS_RST=0 UIC_ERR=0 OOPS=0
+[+ 197.74s] C10 loop #4: waiting 45.0s in Hibern8 (stab_elapsed=141.5s/720s, cum_match=126)
+[+ 242.82s] CMD [C10_C4_UFS_INFO]: ufs_ro_info
+[+ 243.01s] CMD [C10_C4_UFS_VERIFY]: ufs_ro_verify
+[+ 243.32s] UFS_VERIFY [C10_C4] cycle=8: luns=6/6 reads=18/18 mismatch=0 errs=0 cum_match=144 lun0_lat_us=47721,283,259
+[+ 243.33s] CMD [C10_C4_THERMAL]: thermal
+[+ 243.50s] THERMAL [C10_C4]: min=32.4C max=34.7C peak_all=35.1C
+[+ 243.50s] CMD [C10_C4_DSI_ERR]: dmesg grep dsi_err
+[+ 243.80s] CMD [C10_C4_SMMU_FLT]: dmesg grep Unhandled
+[+ 244.09s] CMD [C10_C4_UFS_RST]: dmesg grep host_reset
+[+ 244.38s] CMD [C10_C4_UIC_ERR]: dmesg grep saved_uic_err
+[+ 244.67s] CMD [C10_C4_OOPS]: dmesg grep Oops
+[+ 244.96s] DMESG_CHECK [C10_C4]: DSI_ERR=0 SMMU_FLT=0 UFS_RST=0 UIC_ERR=0 OOPS=0
+[+ 244.96s] C10 loop #5: waiting 45.0s in Hibern8 (stab_elapsed=188.7s/720s, cum_match=144)
+[+ 289.96s] CMD [C10_C5_UFS_INFO]: ufs_ro_info
+[+ 290.14s] CMD [C10_C5_UFS_VERIFY]: ufs_ro_verify
+[+ 290.46s] UFS_VERIFY [C10_C5] cycle=9: luns=6/6 reads=18/18 mismatch=0 errs=0 cum_match=162 lun0_lat_us=42733,176,261
+[+ 290.46s] CMD [C10_C5_THERMAL]: thermal
+[+ 290.64s] THERMAL [C10_C5]: min=32.8C max=34.3C peak_all=35.1C
+[+ 290.64s] CMD [C10_C5_DSI_ERR]: dmesg grep dsi_err
+[+ 290.93s] CMD [C10_C5_SMMU_FLT]: dmesg grep Unhandled
+[+ 291.23s] CMD [C10_C5_UFS_RST]: dmesg grep host_reset
+[+ 291.51s] CMD [C10_C5_UIC_ERR]: dmesg grep saved_uic_err
+[+ 291.81s] CMD [C10_C5_OOPS]: dmesg grep Oops
+[+ 292.10s] DMESG_CHECK [C10_C5]: DSI_ERR=0 SMMU_FLT=0 UFS_RST=0 UIC_ERR=0 OOPS=0
+[+ 292.10s] C10 loop #6: waiting 45.0s in Hibern8 (stab_elapsed=235.8s/720s, cum_match=162)
+[+ 337.13s] CMD [C10_C6_UFS_INFO]: ufs_ro_info
+[+ 337.31s] CMD [C10_C6_UFS_VERIFY]: ufs_ro_verify
+[+ 337.61s] UFS_VERIFY [C10_C6] cycle=10: luns=6/6 reads=18/18 mismatch=0 errs=0 cum_match=180 lun0_lat_us=42120,179,161
+[+ 337.61s] CMD [C10_C6_THERMAL]: thermal
+[+ 337.79s] THERMAL [C10_C6]: min=32.4C max=34.3C peak_all=35.1C
+[+ 337.79s] CMD [C10_C6_DSI_ERR]: dmesg grep dsi_err
+[+ 338.08s] CMD [C10_C6_SMMU_FLT]: dmesg grep Unhandled
+[+ 338.37s] CMD [C10_C6_UFS_RST]: dmesg grep host_reset
+[+ 338.67s] CMD [C10_C6_UIC_ERR]: dmesg grep saved_uic_err
+[+ 338.96s] CMD [C10_C6_OOPS]: dmesg grep Oops
+[+ 339.25s] DMESG_CHECK [C10_C6]: DSI_ERR=0 SMMU_FLT=0 UFS_RST=0 UIC_ERR=0 OOPS=0
+[+ 339.25s] C10 loop #7: waiting 45.0s in Hibern8 (stab_elapsed=283.0s/720s, cum_match=180)
+[+ 384.33s] CMD [C10_C7_UFS_INFO]: ufs_ro_info
+[+ 384.51s] CMD [C10_C7_UFS_VERIFY]: ufs_ro_verify
+[+ 384.83s] UFS_VERIFY [C10_C7] cycle=11: luns=6/6 reads=18/18 mismatch=0 errs=0 cum_match=198 lun0_lat_us=39411,289,266
+[+ 384.83s] CMD [C10_C7_THERMAL]: thermal
+[+ 385.00s] THERMAL [C10_C7]: min=32.8C max=34.3C peak_all=35.1C
+[+ 385.00s] CMD [C10_C7_DSI_ERR]: dmesg grep dsi_err
+[+ 385.30s] CMD [C10_C7_SMMU_FLT]: dmesg grep Unhandled
+[+ 385.59s] CMD [C10_C7_UFS_RST]: dmesg grep host_reset
+[+ 385.89s] CMD [C10_C7_UIC_ERR]: dmesg grep saved_uic_err
+[+ 386.18s] CMD [C10_C7_OOPS]: dmesg grep Oops
+[+ 386.47s] DMESG_CHECK [C10_C7]: DSI_ERR=0 SMMU_FLT=0 UFS_RST=0 UIC_ERR=0 OOPS=0
+[+ 386.47s] C10 loop #8: waiting 45.0s in Hibern8 (stab_elapsed=330.2s/720s, cum_match=198)
+[+ 431.53s] CMD [C10_C8_UFS_INFO]: ufs_ro_info
+[+ 431.79s] CMD [C10_C8_UFS_VERIFY]: ufs_ro_verify
+[+ 432.11s] UFS_VERIFY [C10_C8] cycle=12: luns=6/6 reads=18/18 mismatch=0 errs=0 cum_match=216 lun0_lat_us=47447,350,264
+[+ 432.12s] CMD [C10_C8_THERMAL]: thermal
+[+ 432.29s] THERMAL [C10_C8]: min=32.8C max=34.3C peak_all=35.1C
+[+ 432.29s] CMD [C10_C8_DSI_ERR]: dmesg grep dsi_err
+[+ 432.59s] CMD [C10_C8_SMMU_FLT]: dmesg grep Unhandled
+[+ 432.88s] CMD [C10_C8_UFS_RST]: dmesg grep host_reset
+[+ 433.17s] CMD [C10_C8_UIC_ERR]: dmesg grep saved_uic_err
+[+ 433.46s] CMD [C10_C8_OOPS]: dmesg grep Oops
+[+ 433.76s] DMESG_CHECK [C10_C8]: DSI_ERR=0 SMMU_FLT=0 UFS_RST=0 UIC_ERR=0 OOPS=0
+[+ 433.76s] CMD [C10_MID_DRM_PENGUIN]: drm_penguin
+[+ 457.65s] C10_MID_TUX: === DRM_PENGUIN_START (Khaje Core - First Light, pure KMS/CPU 90Hz) ===
+[+ 457.65s] C10_MID_TUX: DRM_PENGUIN: PASS frames=335 dt_us=22333192 fps=15.000
+[+ 457.65s] C10_MID_TUX: === DRM_PENGUIN_END ===
+[+ 457.65s] CMD [C10_MID_DRM_PATTERN]: drm_pattern
+[+ 460.63s] C10_MID_PAT: DRM_VBLANK: intervals=180 ok=180 seq=4419..4599 dt_us=2000001 rate=89.999Hz
+[+ 460.63s] C10 loop #9: waiting 45.0s in Hibern8 (stab_elapsed=404.4s/720s, cum_match=216)
+[+ 505.63s] CMD [C10_C9_UFS_INFO]: ufs_ro_info
+[+ 505.81s] CMD [C10_C9_UFS_VERIFY]: ufs_ro_verify
+[+ 506.13s] UFS_VERIFY [C10_C9] cycle=13: luns=6/6 reads=18/18 mismatch=0 errs=0 cum_match=234 lun0_lat_us=44917,283,263
+[+ 506.13s] CMD [C10_C9_THERMAL]: thermal
+[+ 506.31s] THERMAL [C10_C9]: min=32.4C max=34.3C peak_all=35.1C
+[+ 506.31s] CMD [C10_C9_DSI_ERR]: dmesg grep dsi_err
+[+ 506.60s] CMD [C10_C9_SMMU_FLT]: dmesg grep Unhandled
+[+ 506.90s] CMD [C10_C9_UFS_RST]: dmesg grep host_reset
+[+ 507.18s] CMD [C10_C9_UIC_ERR]: dmesg grep saved_uic_err
+[+ 507.47s] CMD [C10_C9_OOPS]: dmesg grep Oops
+[+ 507.76s] DMESG_CHECK [C10_C9]: DSI_ERR=0 SMMU_FLT=0 UFS_RST=0 UIC_ERR=0 OOPS=0
+[+ 507.77s] C10 loop #10: waiting 45.0s in Hibern8 (stab_elapsed=451.5s/720s, cum_match=234)
+[+ 552.77s] CMD [C10_C10_UFS_INFO]: ufs_ro_info
+[+ 552.95s] CMD [C10_C10_UFS_VERIFY]: ufs_ro_verify
+[+ 553.27s] UFS_VERIFY [C10_C10] cycle=14: luns=6/6 reads=18/18 mismatch=0 errs=0 cum_match=252 lun0_lat_us=44887,286,258
+[+ 553.27s] CMD [C10_C10_THERMAL]: thermal
+[+ 553.45s] THERMAL [C10_C10]: min=32.4C max=33.9C peak_all=35.1C
+[+ 553.45s] CMD [C10_C10_DSI_ERR]: dmesg grep dsi_err
+[+ 553.74s] CMD [C10_C10_SMMU_FLT]: dmesg grep Unhandled
+[+ 554.03s] CMD [C10_C10_UFS_RST]: dmesg grep host_reset
+[+ 554.32s] CMD [C10_C10_UIC_ERR]: dmesg grep saved_uic_err
+[+ 554.62s] CMD [C10_C10_OOPS]: dmesg grep Oops
+[+ 554.91s] DMESG_CHECK [C10_C10]: DSI_ERR=0 SMMU_FLT=0 UFS_RST=0 UIC_ERR=0 OOPS=0
+[+ 554.91s] C10 loop #11: waiting 45.0s in Hibern8 (stab_elapsed=498.7s/720s, cum_match=252)
+[+ 599.97s] CMD [C10_C11_UFS_INFO]: ufs_ro_info
+[+ 600.15s] CMD [C10_C11_UFS_VERIFY]: ufs_ro_verify
+[+ 600.44s] UFS_VERIFY [C10_C11] cycle=15: luns=6/6 reads=18/18 mismatch=0 errs=0 cum_match=270 lun0_lat_us=29064,237,215
+[+ 600.44s] CMD [C10_C11_THERMAL]: thermal
+[+ 600.62s] THERMAL [C10_C11]: min=32.4C max=33.9C peak_all=35.1C
+[+ 600.62s] CMD [C10_C11_DSI_ERR]: dmesg grep dsi_err
+[+ 600.91s] CMD [C10_C11_SMMU_FLT]: dmesg grep Unhandled
+[+ 601.21s] CMD [C10_C11_UFS_RST]: dmesg grep host_reset
+[+ 601.50s] CMD [C10_C11_UIC_ERR]: dmesg grep saved_uic_err
+[+ 601.79s] CMD [C10_C11_OOPS]: dmesg grep Oops
+[+ 602.08s] DMESG_CHECK [C10_C11]: DSI_ERR=0 SMMU_FLT=0 UFS_RST=0 UIC_ERR=0 OOPS=0
+[+ 602.08s] C10 loop #12: waiting 45.0s in Hibern8 (stab_elapsed=545.8s/720s, cum_match=270)
+[+ 647.14s] CMD [C10_C12_UFS_INFO]: ufs_ro_info
+[+ 647.32s] CMD [C10_C12_UFS_VERIFY]: ufs_ro_verify
+[+ 647.64s] UFS_VERIFY [C10_C12] cycle=16: luns=6/6 reads=18/18 mismatch=0 errs=0 cum_match=288 lun0_lat_us=44644,286,261
+[+ 647.64s] CMD [C10_C12_THERMAL]: thermal
+[+ 647.82s] THERMAL [C10_C12]: min=32.4C max=33.9C peak_all=35.1C
+[+ 647.82s] CMD [C10_C12_DSI_ERR]: dmesg grep dsi_err
+[+ 648.11s] CMD [C10_C12_SMMU_FLT]: dmesg grep Unhandled
+[+ 648.40s] CMD [C10_C12_UFS_RST]: dmesg grep host_reset
+[+ 648.69s] CMD [C10_C12_UIC_ERR]: dmesg grep saved_uic_err
+[+ 648.99s] CMD [C10_C12_OOPS]: dmesg grep Oops
+[+ 649.28s] DMESG_CHECK [C10_C12]: DSI_ERR=0 SMMU_FLT=0 UFS_RST=0 UIC_ERR=0 OOPS=0
+[+ 649.28s] C10 loop #13: waiting 45.0s in Hibern8 (stab_elapsed=593.0s/720s, cum_match=288)
+[+ 694.38s] CMD [C10_C13_UFS_INFO]: ufs_ro_info
+[+ 694.56s] CMD [C10_C13_UFS_VERIFY]: ufs_ro_verify
+[+ 694.88s] UFS_VERIFY [C10_C13] cycle=17: luns=6/6 reads=18/18 mismatch=0 errs=0 cum_match=306 lun0_lat_us=43366,282,260
+[+ 694.88s] CMD [C10_C13_THERMAL]: thermal
+[+ 695.06s] THERMAL [C10_C13]: min=32.4C max=33.9C peak_all=35.1C
+[+ 695.06s] CMD [C10_C13_DSI_ERR]: dmesg grep dsi_err
+[+ 695.35s] CMD [C10_C13_SMMU_FLT]: dmesg grep Unhandled
+[+ 695.64s] CMD [C10_C13_UFS_RST]: dmesg grep host_reset
+[+ 695.94s] CMD [C10_C13_UIC_ERR]: dmesg grep saved_uic_err
+[+ 696.23s] CMD [C10_C13_OOPS]: dmesg grep Oops
+[+ 696.52s] DMESG_CHECK [C10_C13]: DSI_ERR=0 SMMU_FLT=0 UFS_RST=0 UIC_ERR=0 OOPS=0
+[+ 696.52s] C10 loop #14: waiting 45.0s in Hibern8 (stab_elapsed=640.3s/720s, cum_match=306)
+[+ 741.57s] CMD [C10_C14_UFS_INFO]: ufs_ro_info
+[+ 741.75s] CMD [C10_C14_UFS_VERIFY]: ufs_ro_verify
+[+ 742.07s] UFS_VERIFY [C10_C14] cycle=18: luns=6/6 reads=18/18 mismatch=0 errs=0 cum_match=324 lun0_lat_us=40399,289,259
+[+ 742.07s] CMD [C10_C14_THERMAL]: thermal
+[+ 742.25s] THERMAL [C10_C14]: min=32.0C max=33.9C peak_all=35.1C
+[+ 742.25s] CMD [C10_C14_DSI_ERR]: dmesg grep dsi_err
+[+ 742.54s] CMD [C10_C14_SMMU_FLT]: dmesg grep Unhandled
+[+ 742.83s] CMD [C10_C14_UFS_RST]: dmesg grep host_reset
+[+ 743.12s] CMD [C10_C14_UIC_ERR]: dmesg grep saved_uic_err
+[+ 743.41s] CMD [C10_C14_OOPS]: dmesg grep Oops
+[+ 743.71s] DMESG_CHECK [C10_C14]: DSI_ERR=0 SMMU_FLT=0 UFS_RST=0 UIC_ERR=0 OOPS=0
+[+ 743.71s] C10 loop #15: waiting 32.6s in Hibern8 (stab_elapsed=687.4s/720s, cum_match=324)
+[+ 776.30s] CMD [C10_C15_UFS_INFO]: ufs_ro_info
+[+ 776.48s] CMD [C10_C15_UFS_VERIFY]: ufs_ro_verify
+[+ 776.81s] UFS_VERIFY [C10_C15] cycle=19: luns=6/6 reads=18/18 mismatch=0 errs=0 cum_match=342 lun0_lat_us=44292,207,262
+[+ 776.81s] CMD [C10_C15_THERMAL]: thermal
+[+ 776.98s] THERMAL [C10_C15]: min=32.0C max=33.9C peak_all=35.1C
+[+ 776.98s] CMD [C10_C15_DSI_ERR]: dmesg grep dsi_err
+[+ 777.28s] CMD [C10_C15_SMMU_FLT]: dmesg grep Unhandled
+[+ 777.57s] CMD [C10_C15_UFS_RST]: dmesg grep host_reset
+[+ 777.86s] CMD [C10_C15_UIC_ERR]: dmesg grep saved_uic_err
+[+ 778.15s] CMD [C10_C15_OOPS]: dmesg grep Oops
+[+ 778.44s] DMESG_CHECK [C10_C15]: DSI_ERR=0 SMMU_FLT=0 UFS_RST=0 UIC_ERR=0 OOPS=0
+[+ 778.45s] CMD [FINAL_REGULATORS]: regulators
+[+ 778.61s] CMD [FINAL_UFS_INFO]: ufs_ro_info
+[+ 778.79s] CMD [FINAL_DRM_INFO]: drm_info
+[+ 778.96s] CMD [FINAL_THERMAL]: thermal
+[+ 779.14s] THERMAL [FINAL]: min=32.4C max=33.6C peak_all=35.1C
+[+ 779.14s] CMD [FINAL_DMESG_FULL]: dmesg
+[+ 779.76s] DONE E8-DU-STABLE: stab_s=723.50 cycles=19 sha_match=342 sha_mismatch=0 max_tsens=35.1C acm0=103933B acm1=199430B abort=None

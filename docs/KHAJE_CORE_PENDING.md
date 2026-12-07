@@ -150,3 +150,14 @@ Khaje Core permanece estrictamente en **estado experimental offline**. Ningún c
 - **Resuelto y congelado:** OpenDisplay-A23 (`E8-D-DRM-DIAG7`, `10/10 PASS`: First Light, `90.000 Hz`, `0` FIFO/DSI/SMMU, `335` fotogramas Tux, brillo físico `DCS 0x51 + S2DPS01A01` confirmado visualmente, `120 s` estabilidad térmica `35.5–37.8 °C`).
 - **Siguiente hito activo (Misión 7.38):** Integración física conjunta **OpenDisplay-A23 + OpenUFS-A23 RO** (`E8-DU-STABLE`), auditoría de reguladores compartidos (`L4A`/`L18A`), SMMU (`0x100`, `0x420`, `0x421`, GPI DMA), interconnect SM6225 y runtime PM/Hibern8.
 - **Subsistemas todavía deshabilitados y fuera de alcance:** OpenTouch, OpenGPU (Adreno 610), ICE, Bluetooth, MPSS/OpenModem, audio, cámara.
+
+
+---
+
+## Actualización Misión 7.38 (2026-12-06)
+
+- **Resuelto y congelado:** Integración física conjunta **OpenDisplay-A23 90 Hz + OpenUFS-A23 RO** (`E8-DU-STABLE`, `C1`–`C11` `100 % PASS`, `342/342` SHA-256 `MATCH`, `869.21 s` Hibern8, `90.000 Hz`, `0` errores, TSENS `32.4–35.1 °C`).
+- **Pendiente de siguiente decisión técnica (requiere autorización expresa):**
+  - Integrar los cambios mínimos del DTB de `E8-DU-STABLE` (`&dispcc`, `&qupv3_id_0`, `&gpi_dma0` en in-tree `sm6225-samsung-a235m-e8-du.dts`).
+  - Evaluar siguiente subsistema (p. ej. OpenTouch / entrada táctil, o arranque de userspace mínimo sobre UFS RO).
+- **Subsistemas todavía deshabilitados y fuera de alcance:** OpenTouch, OpenGPU (Adreno 610), ICE, Bluetooth, MPSS/OpenModem, audio, cámara.

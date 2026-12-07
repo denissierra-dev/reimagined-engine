@@ -1,0 +1,22 @@
+# MISSION_7_38_SHA256SUMS.txt — E8-DU-STABLE & Frozen References (2026-12-06)
+
+# === E8-DU-STABLE (Candidato experimental listo para validación física C1-C11) ===
+d3f1e6a37dc10429b54c7e0b67417a73b2d16d5e02bec67cc8ed380c6b124829  boot-e8-du-stable-linux-6.6.img
+2758b258a3d342ec730f610f514eec66d94956fc86f2ff8087aa44e9c2b0af6a  dtbo-control-e3-g.img
+23388d05541749a3c769b898a2fb379e2c0aaa536eb01e189e3ed872a015e354  Image.gz (6.6.163-00050-gaf82a779478f)
+c4d4a651b51e482aa3cbcb787469e5eb524481bb7399ac2cd8cc56ee3c12f0c9  sm6225-samsung-a235m-e8-du-stable-symbols.dtb
+b0bb12f47dbc959abda755ef5c54db53cd95f496c281a2843fe08a8328f7be8b  initramfs-e6-drm-diag3.cpio.gz
+
+# === Referencias oficiales congeladas (preservadas intactas) ===
+51c5f1e3e2ed247bea02179b76eb61f0b7bac4167a0628bcda0edf272967c1ef  boot-e8-d-drm-diag7-linux-6.6.img (OpenDisplay-A23 10/10 PASS)
+28c450c2124670dbfe80577fb706ad716819d312d57b4fa9ab3254d68e45973a  boot-e8-u5-ro-linux-6.6.img (OpenUFS-A23 RO 252/252 PASS)
+
+# === Stock 4.19.157-perf verificado en dispositivo R58T43LK9LJ vía KernelSU ===
+fdf5835166de0260fe6d7b4ee54fdb82544dda6202a6de43b9444ba52f88274f  /dev/block/by-name/boot
+9d490f7e2d69d87ed84a59f6d53437a8bc685bfde4f6a822d057af6bfcf98a8b  /dev/block/by-name/dtbo
+2edd20bf7a6d9eabd8e275c99a9e7cb1347e64df3f65c57eb8ce79cfaec8b964  gpt-sda (dd bs=4096 count=6)
+90334e8f28e83fb2d84ddf81a5ce8f636df3a7dc9b0009a6b3fdb9410a50a702  gpt-sdb (dd bs=4096 count=6)
+90334e8f28e83fb2d84ddf81a5ce8f636df3a7dc9b0009a6b3fdb9410a50a702  gpt-sdc (dd bs=4096 count=6)
+7e8bd3780da67273d20d4d40366568b449f08995b8f866a58f3a65ad2fa28cfc  gpt-sdd (dd bs=4096 count=6)
+14523e4e97bd6f146c655ad795a32938e06133c1fec93a7e31a96d1235d6439c  gpt-sde (dd bs=4096 count=6)
+2da58a6756457ecda2c6c7938ca91b0480240dbf6773ba3c5d30826ffaa10dc3  gpt-sdf (dd bs=4096 count=6)
