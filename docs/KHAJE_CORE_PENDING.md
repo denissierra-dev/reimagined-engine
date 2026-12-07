@@ -112,3 +112,12 @@ Khaje Core permanece estrictamente en **estado experimental offline**. Ningún c
 - **Pendiente (optimización UFS / siguientes subsistemas):**
   - Evaluar en misión dedicada la eliminación del evento UIC `0x42` recurrente en salida de Hibern8 (`limit-hs-gear = <3>;` / configuración Hibern8/clk-gating).
   - Siguientes subsistemas aún aislados (OpenDisplay/MDSS, Bluetooth, MPSS, ICE) solo bajo autorización expresa.
+
+
+---
+
+## Actualización Misión 7.35.2 (2026-12-06)
+
+- **Cerrado:** Auditoría forense completa de M7.35.1, descarte de `limit-hs-gear` (inexistente en `6.6.163`), demostración de causa raíz H2/H7 (`phy_power_off()` en `ufs_qcom_setup_clocks()` durante `UIC_LINK_HIBERN8_STATE`), parche `0041`, CI `47720357934` (`6.6.163-00041-g660740a487d2`) y empaquetado/validación de `boot-e8-u5-ro-linux-6.6.img` (`28c450c2...`).
+- **Pendiente (requiere autorización expresa):** Validación física de `E8-U5-RO` (`OPENUFS_STABILIZATION_TEST_PLAN.md`) con umbral estricto de aborto UIC / `host_reset` y monitoreo continuo de TSENS para confirmar `OPENUFS-STABLE-GO` (`0` `saved_uic_err=0x42`, `0` `host_reset`, `hibern8_exit_cnt > 1`, `100 %` SHA-256 `MATCH`).
+- **Subsistemas aún aislados:** OpenDisplay/MDSS, Bluetooth, MPSS e ICE permanecen fuera de alcance hasta completar la estabilización física de OpenUFS y recibir autorización expresa.

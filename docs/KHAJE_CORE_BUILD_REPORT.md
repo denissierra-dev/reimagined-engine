@@ -137,3 +137,15 @@ La compilación exitosa de `Image`, módulos y `sm6225-samsung-a235m.dtb` confir
 ## Validación física Misión 7.35.1 — `E8-U4-RO` (`12 min`, 2026-12-06)
 
 - Validado físicamente `boot-e8-u4-ro-linux-6.6.img` (`67acb25f...`) sobre kernel `6.6.163-00040-g63ab7e50eab6` (`47711774512`): **R1 PASS**, **R2 PASS (`216/216` SHA-256 `MATCH`)**, **R3 PARCIAL** (estabilidad `720.54 s` / `32.8–42.0 °C` PASS + hallazgo UIC `0x42` recurrente en salida de Hibern8), **R4 PASS** (`6/6` GPT post-restauración idénticos).
+
+
+---
+
+## Compilación y Empaquetado Misión 7.35.2 — `E8-U5-RO` (2026-12-06)
+
+- **CI run `47720357934`** (`ci_commit=e5cfc7085198692e27290b4aaad6903e18d28d79`, `kernel_tree=335eb37c0a94c5db2d81e3d3b8c728da31d91273`, 41 parches sobre `v6.6.163`):
+  - `kernel_release=6.6.163-00041-g660740a487d2`, `1 141` módulos, `19 398` símbolos exportados.
+  - `Image` (`4c321804...`), `Image.gz` (`6db03809...`), `vmlinux` (`86e7767c...`), `System.map` (`d6dd8c0e...`), `Module.symvers` (`69a87c07...`), `.config` (`545e9c9d...`).
+  - **5/5 DTBs idénticos byte a byte** a M7.33.1 (`E8-U4`), `8/8` `dt_binding_check` (`rc=0`), `4/4` `dtbs_check` (`rc=0`).
+- **Empaquetado `E8-U5-RO`:** reutiliza exactamente `sm6225-samsung-a235m-e8-u4-symbols.dtb` (`7e9f0e20...`), `initramfs-e6-ufs-ro.cpio.gz` (`05b01782...`) y `dtbo-control-e3-g.img` (`2758b258...`).
+  - `boot-e8-u5-ro-linux-6.6.img`: `28c450c2124670dbfe80577fb706ad716819d312d57b4fa9ab3254d68e45973a` (`unpack_bootimg` + `cmp` + `fdtoverlay` + `libufdt` A12/A15 `rc=0`).

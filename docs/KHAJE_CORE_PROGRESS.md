@@ -136,3 +136,12 @@ Estado global: **Experimental offline completado y compilado (pendiente de prueb
 - **R2 (Integridad `O_RDONLY`, `ro=1`):** **PASS (`100 %`)** — **`216/216` lecturas SHA-256 (`12` ciclos × `6` LUNs × `3` pasadas) idénticas bit-a-bit** a Samsung `4.19.157` (`0` `MISMATCH`, `0` errores).
 - **R3 (Estabilidad `12 min`):** **PARCIAL** — TSENS `32.8–42.0 °C` (`851` muestras), `0` fallos SMMU/DMA, `0` corrupción; confirmado que el evento UIC no fatal `0x42` (`pa_err`/`dl_err` → `host_reset`) es recurrente en cada salida de Hibern8/clock-gating (`~726 ms` pasada 1 vs `166–281 µs` pasadas 2–3), recuperándose al 100 % sin pérdida de datos.
 - **R4 (Recuperación):** **PASS** — Stock `4.19.157-perf`, `boot`/`dtbo` exactos vía KernelSU, `MPON`, `pstore=0`, y **6/6 regiones GPT post-restauración idénticas bit-a-bit** a la referencia previa.
+
+
+---
+
+## Misión 7.35.2 — Causa Raíz Hibern8/UIC y Estabilización `E8-U5-RO` (2026-12-06)
+
+- **Causa raíz demostrada (H2/H7):** En Misión 7.35.1 (`720.54 s`), los `13` ciclos `saved_err=0x4 saved_uic_err=0x42`, `hibern8 exit failed -110`, `pa_err=84`, `dl_err=70`, `host_reset=26` y `hibern8_exit_cnt=1` (0 salidas limpias de Hibern8 tras probe) provenían de la llamada incondicional a `phy_power_off(phy)` en `ufs_qcom_setup_clocks()` (`drivers/ufs/host/ufs-qcom.c`) durante clock-gating en `UIC_LINK_HIBERN8_STATE`, lo que invocaba `qmp_ufs_disable()` (`SW_RESET` + corte de `vdda-phy`/`vdda-pll`) y al volver `qmp_ufs_init()` (`reset_control_assert(qmp->ufs_reset)`). También se confirmó que `limit-hs-gear` no existe en Linux `6.6.163`.
+- **Corrección mínima de una sola variable (Parche `0041`):** Commit `42ea7f40d` en `drivers/ufs/host/ufs-qcom.c` restringe `phy_power_off()` / `phy_power_on()` a `UIC_LINK_OFF_STATE` y lo balancea en `ufs_qcom_suspend()`, preservando `CLK_GATING`, `HIBERN8_WITH_CLK_GATING`, `RPM_AUTOSUSPEND`, SMMU (`SID 0x100`), Interconnect, DTB y DTBO.
+- **Compilación y candidato `E8-U5-RO`:** CI run `47720357934` (`6.6.163-00041-g660740a487d2`, `1 141` módulos, `5/5` DTBs idénticos a `E8-U4`, `8/8` bindings, `4/4` `dtbs_check`), `boot-e8-u5-ro-linux-6.6.img` (`28c450c2...`) validado con `unpack_bootimg` + `fdtoverlay` + `libufdt` A12/A15. Veredictos: `ROOT-CAUSE-GO: GO`, `FIX-GO: GO`, `BUILD-GO: GO`, `PHYSICAL-TEST-GO: GO (CONDICIONADO A AUTORIZACIÓN EXPRESA)`, `OPENUFS-STABLE-GO: NOT VERIFIED`. Sin flasheo físico.
