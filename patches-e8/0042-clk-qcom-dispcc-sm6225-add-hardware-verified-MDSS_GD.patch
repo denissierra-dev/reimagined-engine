@@ -1,0 +1,88 @@
+From 53f60e7dd5246cade03b9989ea8d6cb44b92a147 Mon Sep 17 00:00:00 2001
+From: Codex Integration <codex-integration@localhost>
+Date: Sun, 6 Dec 2026 19:04:50 -0600
+Subject: [PATCH 42/45] clk: qcom: dispcc-sm6225: add hardware-verified
+ MDSS_GDSC at 0x1004
+
+---
+ arch/arm64/boot/dts/qcom/sm6225.dtsi           |  5 ++---
+ drivers/clk/qcom/dispcc-sm6225.c               | 16 ++++++++++++++++
+ include/dt-bindings/clock/qcom,sm6225-dispcc.h |  3 +++
+ 3 files changed, 21 insertions(+), 3 deletions(-)
+
+diff --git a/arch/arm64/boot/dts/qcom/sm6225.dtsi b/arch/arm64/boot/dts/qcom/sm6225.dtsi
+index 1c9fd7986..82a4a7d0d 100644
+--- a/arch/arm64/boot/dts/qcom/sm6225.dtsi
++++ b/arch/arm64/boot/dts/qcom/sm6225.dtsi
+@@ -205,7 +205,6 @@ &gcc {
+ &dispcc {
+ 	compatible = "qcom,sm6225-dispcc";
+ 	/delete-property/ #reset-cells;
+-	/delete-property/ #power-domain-cells;
+ };
+ 
+ &gpucc {
+@@ -310,8 +309,8 @@ &ufs_mem_phy {
+ /* MDSS requires DISP_CC_MDSS_AHB_CLK across power cycles for UBWC init */
+ &mdss {
+ 	compatible = "qcom,sm6225-mdss", "qcom,sm6115-mdss";
+-	/* The 4.19 Khaje DISPCC has no GDSC provider; DPU/DSI use RPMPD. */
+-	/delete-property/ power-domains;
++	/* Hardware-verified MDSS GDSC at dispcc offset 0x1004 (running.dts reg 0x5f01004). */
++	power-domains = <&dispcc SM6225_MDSS_GDSC>;
+ 	clocks = <&gcc GCC_DISP_AHB_CLK>,
+ 		 <&dispcc SM6225_DISP_CC_MDSS_AHB_CLK>,
+ 		 <&gcc GCC_DISP_HF_AXI_CLK>,
+diff --git a/drivers/clk/qcom/dispcc-sm6225.c b/drivers/clk/qcom/dispcc-sm6225.c
+index ebe612268..fb7ff9825 100644
+--- a/drivers/clk/qcom/dispcc-sm6225.c
++++ b/drivers/clk/qcom/dispcc-sm6225.c
+@@ -17,6 +17,7 @@
+ #include "clk-regmap.h"
+ #include "clk-regmap-divider.h"
+ #include "common.h"
++#include "gdsc.h"
+ 
+ enum {
+ 	DT_BI_TCXO,
+@@ -532,10 +533,25 @@ static const struct regmap_config disp_cc_sm6225_regmap_config = {
+ 	.fast_io = true,
+ };
+ 
++static struct gdsc mdss_gdsc = {
++	.gdscr = 0x1004,
++	.pd = {
++		.name = "mdss_gdsc",
++	},
++	.pwrsts = PWRSTS_OFF_ON,
++	.flags = HW_CTRL | RETAIN_FF_ENABLE,
++};
++
++static struct gdsc *disp_cc_sm6225_gdscs[] = {
++	[SM6225_MDSS_GDSC] = &mdss_gdsc,
++};
++
+ static const struct qcom_cc_desc disp_cc_sm6225_desc = {
+ 	.config = &disp_cc_sm6225_regmap_config,
+ 	.clks = disp_cc_sm6225_clocks,
+ 	.num_clks = ARRAY_SIZE(disp_cc_sm6225_clocks),
++	.gdscs = disp_cc_sm6225_gdscs,
++	.num_gdscs = ARRAY_SIZE(disp_cc_sm6225_gdscs),
+ };
+ 
+ static const struct of_device_id disp_cc_sm6225_match_table[] = {
+diff --git a/include/dt-bindings/clock/qcom,sm6225-dispcc.h b/include/dt-bindings/clock/qcom,sm6225-dispcc.h
+index 6f5c7e351..147701546 100644
+--- a/include/dt-bindings/clock/qcom,sm6225-dispcc.h
++++ b/include/dt-bindings/clock/qcom,sm6225-dispcc.h
+@@ -56,4 +56,7 @@
+ #define SM6225_DISP_CC_MDSS_VSYNC_CLK         19
+ #define SM6225_DISP_CC_MDSS_VSYNC_CLK_SRC     20
+ 
++/* GDSCs */
++#define SM6225_MDSS_GDSC                      0
++
+ #endif
+-- 
+2.56.1
+
