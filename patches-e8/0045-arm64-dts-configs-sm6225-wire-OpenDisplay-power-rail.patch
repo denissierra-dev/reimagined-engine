@@ -1,16 +1,16 @@
-From 8af4bedecf12c7903f3ff37403089dfcb3ce247c Mon Sep 17 00:00:00 2001
+From 4722c8fa11b6b03056c805aac24f8914eea3faaa Mon Sep 17 00:00:00 2001
 From: Codex Integration <codex-integration@localhost>
 Date: Sun, 6 Dec 2026 19:06:05 -0600
-Subject: [PATCH 45/45] arm64: dts/configs: sm6225: wire OpenDisplay power
- rails, built-in DRM/KMS, and E8-D/E8-DU candidates
+Subject: [PATCH] arm64: dts/configs: sm6225: wire OpenDisplay power rails,
+ built-in DRM/KMS, and E8-D/E8-DU candidates
 
 ---
  arch/arm64/boot/dts/qcom/Makefile             |  2 +
  .../dts/qcom/sm6225-samsung-a235m-e8-d.dts    | 87 +++++++++++++++++++
  .../dts/qcom/sm6225-samsung-a235m-e8-du.dts   | 60 +++++++++++++
  .../boot/dts/qcom/sm6225-samsung-a235m.dts    | 10 ++-
- arch/arm64/configs/khaje-core-a235m.config    | 10 +--
- 5 files changed, 163 insertions(+), 6 deletions(-)
+ arch/arm64/configs/khaje-core-a235m.config    | 12 +--
+ 5 files changed, 165 insertions(+), 6 deletions(-)
  create mode 100644 arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-e8-d.dts
  create mode 100644 arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-e8-du.dts
 
@@ -235,10 +235,10 @@ index a4b2312e8..706019151 100644
  	status = "disabled";
  };
 diff --git a/arch/arm64/configs/khaje-core-a235m.config b/arch/arm64/configs/khaje-core-a235m.config
-index 85b657401..a41aff8ef 100644
+index 85b657401..9ee433ea7 100644
 --- a/arch/arm64/configs/khaje-core-a235m.config
 +++ b/arch/arm64/configs/khaje-core-a235m.config
-@@ -15,19 +15,19 @@ CONFIG_COMMON_CLK_QCOM=y
+@@ -15,19 +15,21 @@ CONFIG_COMMON_CLK_QCOM=y
  CONFIG_QCOM_CLK_SMD_RPM=y
  CONFIG_QCOM_GDSC=y
  CONFIG_SM_GCC_6225=y
@@ -248,6 +248,8 @@ index 85b657401..a41aff8ef 100644
  
 -# OpenDisplay DRM/KMS staging (drivers are present; DT display path remains disabled)
 +# OpenDisplay DRM/KMS (built-in for initramfs-only E8-D / E8-DU bring-up)
++CONFIG_QCOM_OCMEM=y
++CONFIG_QCOM_LLCC=y
  CONFIG_DRM=y
  CONFIG_DRM_MIPI_DSI=y
 -CONFIG_DRM_MSM=m
