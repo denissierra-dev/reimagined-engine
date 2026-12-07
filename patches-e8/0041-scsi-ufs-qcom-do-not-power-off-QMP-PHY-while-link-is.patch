@@ -1,0 +1,109 @@
+From 42ea7f40dd097ca142382246f13650626c2c9464 Mon Sep 17 00:00:00 2001
+From: Codex Integration <codex-integration@localhost>
+Date: Sun, 6 Dec 2026 18:07:46 -0600
+Subject: [PATCH] scsi: ufs: qcom: do not power off QMP PHY while link is in
+ Hibern8
+
+In Linux 6.6.163, ufs_qcom_setup_clocks() unconditionally calls
+phy_power_off(phy) when gating clocks during Hibern8 (with
+UFSHCD_CAP_HIBERN8_WITH_CLK_GATING enabled). Because phy-qcom-qmp-ufs.c
+binds .power_off to qmp_ufs_disable() (which asserts SW_RESET, clears
+SERDES_START/SW_PWRDN, and disables PHY regulators/clocks) and .power_on
+to qmp_ufs_enable() (which asserts qmp->ufs_reset and cold-reinitializes
+the SerDes), every clock-gating/Hibern8 wakeup destroys the Hibern8 link
+state and triggers recurring PA/DL UIC errors (saved_err=0x4,
+saved_uic_err=0x42) and host_reset recovery (26 resets over 720s on
+SM6225 / SM-A235M).
+
+Restrict phy_power_off() to link-OFF states (ufs_qcom_is_link_off()) in
+ufs_qcom_setup_clocks() and ufs_qcom_suspend(), keeping the QMP PHY
+powered across Hibern8 clock-gating while preserving full clock gating,
+Hibern8, runtime PM, and deep-suspend PHY power-off.
+---
+ drivers/ufs/host/ufs-qcom.c | 58 +++++++++++++++++++++++--------------
+ 1 file changed, 36 insertions(+), 22 deletions(-)
+
+diff --git a/drivers/ufs/host/ufs-qcom.c b/drivers/ufs/host/ufs-qcom.c
+index 76f30e7b2..8e44644c1 100644
+--- a/drivers/ufs/host/ufs-qcom.c
++++ b/drivers/ufs/host/ufs-qcom.c
+@@ -740,20 +740,24 @@ static int ufs_qcom_suspend(struct ufs_hba *hba, enum ufs_pm_op pm_op,
+ 
+ 
+ 	/* reset the connected UFS device during power down */
+-	if (ufs_qcom_is_link_off(hba) && host->device_reset) {
+-		ufs_qcom_device_reset_ctrl(hba, true);
+-		/*
+-		 * After sending the SSU command, asserting the rst_n
+-		 * line causes the device firmware to wake up and
+-		 * execute its reset routine.
+-		 *
+-		 * During this process, the device may draw current
+-		 * beyond the permissible limit for low-power mode (LPM).
+-		 * A 10ms delay, based on experimental observations,
+-		 * allows the UFS device to complete its hardware reset
+-		 * before transitioning the power rail to LPM.
+-		 */
+-		usleep_range(10000, 11000);
++	if (ufs_qcom_is_link_off(hba)) {
++		if (host->device_reset) {
++			ufs_qcom_device_reset_ctrl(hba, true);
++			/*
++			 * After sending the SSU command, asserting the rst_n
++			 * line causes the device firmware to wake up and
++			 * execute its reset routine.
++			 *
++			 * During this process, the device may draw current
++			 * beyond the permissible limit for low-power mode (LPM).
++			 * A 10ms delay, based on experimental observations,
++			 * allows the UFS device to complete its hardware reset
++			 * before transitioning the power rail to LPM.
++			 */
++			usleep_range(10000, 11000);
++		}
++		if (host->generic_phy && host->generic_phy->power_count)
++			phy_power_off(host->generic_phy);
+ 	}
+ 
+ 	return ufs_qcom_ice_suspend(host);
+@@ -1089,19 +1093,29 @@ static int ufs_qcom_setup_clocks(struct ufs_hba *hba, bool on,
+ 				ufs_qcom_dev_ref_clk_ctrl(host, false);
+ 			}
+ 
+-			err = phy_power_off(phy);
+-			if (err) {
+-				dev_err(hba->dev, "phy power off failed, ret=%d\n", err);
+-				return err;
++			/*
++			 * Do not power off the QMP UFS PHY while the link is in
++			 * Hibern8: qmp_ufs_disable() asserts SW_RESET/SW_PWRDN
++			 * and cuts PHY supplies, causing PA/DL UIC errors (0x42)
++			 * on Hibern8 exit. Only power off when the link is OFF.
++			 */
++			if (ufs_qcom_is_link_off(hba) && phy && phy->power_count) {
++				err = phy_power_off(phy);
++				if (err) {
++					dev_err(hba->dev, "phy power off failed, ret=%d\n", err);
++					return err;
++				}
+ 			}
+ 		}
+ 		break;
+ 	case POST_CHANGE:
+ 		if (on) {
+-			err = phy_power_on(phy);
+-			if (err) {
+-				dev_err(hba->dev, "phy power on failed, ret = %d\n", err);
+-				return err;
++			if (phy && !phy->power_count && !ufs_qcom_is_link_hibern8(hba)) {
++				err = phy_power_on(phy);
++				if (err) {
++					dev_err(hba->dev, "phy power on failed, ret = %d\n", err);
++					return err;
++				}
+ 			}
+ 
+ 			/* enable the device ref clock for HS mode*/
+-- 
+2.56.1
+
