@@ -130,3 +130,10 @@ La compilación exitosa de `Image`, módulos y `sm6225-samsung-a235m.dtb` confir
 
 - Reutiliza **exactamente** el kernel `6.6.163-00040-g63ab7e50eab6` (`1d20502b...`), DTB `E8-U4` (`7e9f0e20...`) y DTBO `E3-G` (`2758b258...`) del run `47711774512`, cambiando únicamente el initramfs a `initramfs-e6-ufs-ro.cpio.gz` (`05b01782...`).
 - `boot-e8-u4-ro-linux-6.6.img`: `67acb25fa613bc3fb2fab8b59974610d6265f2af831227debb7b4323fc311134` (`14 970 880 B`, `libufdt` PASS).
+
+
+---
+
+## Validación física Misión 7.35.1 — `E8-U4-RO` (`12 min`, 2026-12-06)
+
+- Validado físicamente `boot-e8-u4-ro-linux-6.6.img` (`67acb25f...`) sobre kernel `6.6.163-00040-g63ab7e50eab6` (`47711774512`): **R1 PASS**, **R2 PASS (`216/216` SHA-256 `MATCH`)**, **R3 PARCIAL** (estabilidad `720.54 s` / `32.8–42.0 °C` PASS + hallazgo UIC `0x42` recurrente en salida de Hibern8), **R4 PASS** (`6/6` GPT post-restauración idénticos).

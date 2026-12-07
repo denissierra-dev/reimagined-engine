@@ -105,3 +105,12 @@ Cada componente registra fuente original, licencia, commit fijado, compatibilida
 |---|---|
 | **Initramfs `E6-UFS-RO` (`ufs_ro.c`)** | **COMPILADO Y AUDITADO (`49/49` host tests PASS, SHA-256 FIPS 180-4 verificado)** — `O_RDONLY`, `BLKROSET`/`BLKROGET`, manifiesto inmutable de 6 regiones GPT `4.19.157`. |
 | **Evento UIC `0x42` (`E8-U4` `t=3.80 s`)** | **DECODIFICADO** — evento PA/DL transitorio no fatal en primera transición `Clk gate`/`Hibern8`; a monitorizar en ventana prolongada R3 (10 min). |
+
+
+---
+
+## Actualización Misión 7.35.1 (2026-12-06)
+
+| Subsistema | Estado físico tras Misión 7.35.1 |
+|---|---|
+| **OpenUFS Solo Lectura (`E8-U4-RO`)** | **INTEGRIDAD BIT-A-BIT VALIDADA (`216/216` SHA-256 `MATCH` en `12 min`, `0` escrituras, `32.8–42.0 °C`)** — pendiente optimizar evento UIC `0x42` en salida de Hibern8 (`limit-hs-gear = <3>;`). |

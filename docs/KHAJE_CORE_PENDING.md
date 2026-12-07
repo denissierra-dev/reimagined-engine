@@ -102,3 +102,13 @@ Khaje Core permanece estrictamente en **estado experimental offline**. Ningún c
 
 - **Cerrado:** Captura de referencia `4.19.157` (`6/6` LUNs `3x` SHA-256), análisis del evento UIC `t=3.80 s`, compilación/auditoría del initramfs `E6-UFS-RO` (`05b01782...`) y empaquetado de `boot-e8-u4-ro-linux-6.6.img` (`67acb25f...`).
 - **Pendiente (requiere autorización expresa):** Ejecución del plan R1–R4 (`OPENUFS_EXTENDED_TEST_PLAN.md`) sobre `E8-U4-RO` (integridad `3x` SHA-256 en las 6 LUNs + estabilidad prolongada `120 s` → `10 min` + restauración Stock `4.19.157`).
+
+
+---
+
+## Actualización Misión 7.35.1 (2026-12-06)
+
+- **Validado físicamente y cerrado:** Integridad bit-a-bit de lectura OpenUFS en Linux `6.6.163` vs Samsung `4.19.157` (**`216/216` lecturas SHA-256 `MATCH`** en las 6 LUNs durante `12 min` continuos, `32.8–42.0 °C`, `0` escrituras, `6/6` GPT post-restauración intactos).
+- **Pendiente (optimización UFS / siguientes subsistemas):**
+  - Evaluar en misión dedicada la eliminación del evento UIC `0x42` recurrente en salida de Hibern8 (`limit-hs-gear = <3>;` / configuración Hibern8/clk-gating).
+  - Siguientes subsistemas aún aislados (OpenDisplay/MDSS, Bluetooth, MPSS, ICE) solo bajo autorización expresa.

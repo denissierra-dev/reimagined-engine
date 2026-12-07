@@ -126,3 +126,13 @@ Estado global: **Experimental offline completado y compilado (pendiente de prueb
 - **Evento UIC (`t=3.80 s` en `E8-U4`):** decodificado como evento PA/DL transitorio no fatal (`saved_err=0x4`, `saved_uic_err=0x42`, `pa_err=0x80000010`, `dl_err=0x80008008/0x80000001`) en la primera transición `Clk gate`/`Hibern8`, recuperado en `184 ms` sin recurrencia en `140 s`.
 - **Initramfs `E6-UFS-RO`:** módulo freestanding AArch64 `ufs_ro.c` (`O_RDONLY | O_NOFOLLOW`, `BLKROSET`/`BLKROGET`/`BLKSSZGET`/`BLKGETSIZE64`, SHA-256 FIPS 180-4 propio, tabla inmutable, `49/49` host tests PASS) → `initramfs-e6-ufs-ro.cpio.gz` (`05b01782...`).
 - **Candidato `E8-U4-RO`:** `boot-e8-u4-ro-linux-6.6.img` (`67acb25f...`) con `kernel` y `dtb` idénticos byte-a-byte a `E8-U4`, validado en `libufdt` (`fdtoverlay` + A12 + A15). Veredicto: **`GO (CONDICIONADO A AUTORIZACIÓN EXPRESA)`**. Sin flasheo físico.
+
+
+---
+
+## Misión 7.35.1 — Validación física prolongada `E8-U4-RO` (`12 min`, `216/216` SHA-256 `MATCH`, 2026-12-06)
+
+- **R1 (Arranque):** **PASS** (`6.6.163-00040-g63ab7e50eab6`, `720.54 s` Dual-ACM, `6/6` `qnoc-sm6225`, `iommu group 1` SID `0x100`, `6/6` LUNs + `78` GPT, `0` Oops/panic/SMMU).
+- **R2 (Integridad `O_RDONLY`, `ro=1`):** **PASS (`100 %`)** — **`216/216` lecturas SHA-256 (`12` ciclos × `6` LUNs × `3` pasadas) idénticas bit-a-bit** a Samsung `4.19.157` (`0` `MISMATCH`, `0` errores).
+- **R3 (Estabilidad `12 min`):** **PARCIAL** — TSENS `32.8–42.0 °C` (`851` muestras), `0` fallos SMMU/DMA, `0` corrupción; confirmado que el evento UIC no fatal `0x42` (`pa_err`/`dl_err` → `host_reset`) es recurrente en cada salida de Hibern8/clock-gating (`~726 ms` pasada 1 vs `166–281 µs` pasadas 2–3), recuperándose al 100 % sin pérdida de datos.
+- **R4 (Recuperación):** **PASS** — Stock `4.19.157-perf`, `boot`/`dtbo` exactos vía KernelSU, `MPON`, `pstore=0`, y **6/6 regiones GPT post-restauración idénticas bit-a-bit** a la referencia previa.
