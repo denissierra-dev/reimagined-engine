@@ -1,0 +1,35 @@
+From c6269aa19ccb3a84b72feb605b55a5c1c58ad104 Mon Sep 17 00:00:00 2001
+From: Codex Integration <codex-integration@localhost>
+Date: Sun, 6 Dec 2026 21:32:49 -0600
+Subject: [PATCH] drm/panel: nt36672c-pm6585jb3: set prepare_prev_first so DSI
+ host powers on before prepare()
+
+In Linux 6.6, drm_panel_bridge only pre-enables the upstream DSI host
+bridge before drm_panel_prepare() when panel->prepare_prev_first is set.
+Without it, nt36672c_prepare() ran while msm_host->power_on was false,
+causing dsi_host_transfer() to return -EINVAL (-22) on line 1 (cmd #0
+0xff) and aborting panel power-up.
+
+Set ctx->panel.prepare_prev_first = true so msm_dsi_manager_bridge_pre_enable()
+powers on the DSI host and PHY (LP11) before nt36672c_prepare() transmits
+the vendor init sequence, while preserving symmetric post_disable order
+(DCS 0x28/0x10 in unprepare() before DSI host power-down).
+---
+ drivers/gpu/drm/panel/panel-novatek-nt36672c-pm6585jb3.c | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/drivers/gpu/drm/panel/panel-novatek-nt36672c-pm6585jb3.c b/drivers/gpu/drm/panel/panel-novatek-nt36672c-pm6585jb3.c
+index 3f2cbe620..b37dac42e 100644
+--- a/drivers/gpu/drm/panel/panel-novatek-nt36672c-pm6585jb3.c
++++ b/drivers/gpu/drm/panel/panel-novatek-nt36672c-pm6585jb3.c
+@@ -436,6 +436,7 @@ static int nt36672c_probe(struct mipi_dsi_device *dsi)
+ 
+ 	drm_panel_init(&ctx->panel, &dsi->dev, &nt36672c_funcs,
+ 			       DRM_MODE_CONNECTOR_DSI);
++	ctx->panel.prepare_prev_first = true;
+ 	ctx->blic = devm_of_find_backlight(&dsi->dev);
+ 	if (IS_ERR(ctx->blic))
+ 		return dev_err_probe(&dsi->dev, PTR_ERR(ctx->blic),
+-- 
+2.56.1
+
