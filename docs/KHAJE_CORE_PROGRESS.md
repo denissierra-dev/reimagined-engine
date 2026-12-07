@@ -156,3 +156,15 @@ Estado global: **Experimental offline completado y compilado (pendiente de prueb
 - **S3 (`+600 s`, total `734.91 s`):** **PASS** — **`14/14` ciclos (`252/252` lecturas SHA-256 `MATCH`)**, **`runtime_suspended_time = 695 439 ms` (`695.44 s` en `HIBERN8`)**, **`0` errores UIC/PA/DL**, **`0` `host_reset`**, **`0` fallos SMMU/DMA**, latencia LUN 0 Pass 1 **`51.6–85.9 ms`** (vs `113.8–726.9 ms` en `E8-U4-RO`, **-88.2 % pico**), TSENS **`30.8–35.9 °C`** (final `31.2–32.0 °C`, **-6.1 °C** vs `E8-U4-RO`).
 - **S4 (Recuperación Stock):** **PASS** (`4.19.157-perf` en `18 s`, `sys.boot_completed=1`, `BOOT`/`DTBO` exactos, `MPON`, `pstore=0`, **`6/6` regiones GPT idénticas bit-a-bit**).
 - **Congelación:** **`E8-U5-RO` (`28c450c2...`) congelado como primera referencia estable oficial de OpenUFS en modo solo lectura**; redactado `OPENDISPLAY_HANDOFF_REPORT.md` (sin iniciar OpenDisplay automáticamente).
+
+
+---
+
+## Misión 7.36 — Integración OpenDisplay-A23 90 Hz sobre `E8-U5-RO` (2026-12-06)
+
+- **Auditoría D1–D6 y 4 commits independientes (`0042`–`0045`):**
+  - `0042` (`53f60e7dd`): `mdss_gdsc` en offset `0x1004` (`running.dts` `reg = <0x5f01004 0x04>`, distinto de SM6115 `0x3000`) en `dispcc-sm6225.c` + `power-domains = <&dispcc SM6225_MDSS_GDSC>`.
+  - `0043` (`71249f8b2`): `DPU_SSPP_SCALER_QSEED3LITE` en `dpu_6_10_sm6225.h` (todos los offsets 1:1 con `running.dts`).
+  - `0044` (`b51e7d249`): corregidos nombres de reguladores (`vddi`/`vsp`/`vsn`) y recorte de espacios antes de `W 0x11` en `panel-novatek-nt36672c-pm6585jb3.c` (panel físico `CSO_4bf240`, exclusivamente 90 Hz).
+  - `0045`: demostrado en vivo que `i2c-35` (`35-0066`) == `&i2c2` (`4a88000.i2c`, `gpio6`/`gpio7`, `qup2`); cableados `vdda-supply = <&vreg_l18a>`, `vdds-supply = <&vreg_l4a>`, `enable-active-high` + `regulator-boot-on` en `lcd_vddi/vsp/vsn`, `interconnects` MDSS, `DRM_MSM`/`DISPCC`/`NT36672C`/`S2DPS01A01` built-in (`=y`), `SIMPLEDRM`/`FB_SIMPLE` deshabilitados, GPU `&gpu` deshabilitada, y candidatos DTS `E8-D` y `E8-DU`.
+- **CI y empaquetado:** Run `47727170811` `success` (`6.6.163-00045-g4e1d0d8663f9`, `1 130` módulos, `8/8` bindings, `6/6` `dtbs_check` `rc=0`), `boot-e8-d-linux-6.6.img` (`6a438032...`) y `boot-e8-du-ro-linux-6.6.img` (`0a6e7461...`) validados offline (`unpack_bootimg` + `fdtoverlay` + `libufdt` A12/A15). Sin flasheo físico.

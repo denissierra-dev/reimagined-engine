@@ -130,3 +130,14 @@ Khaje Core permanece estrictamente en **estado experimental offline**. Ningún c
 - **Cerrado y congelado:** OpenUFS en modo solo lectura estabilizado y validado físicamente durante `734.91 s` (`E8-U5-RO`, `6.6.163-00041-g660740a487d2`, `252/252` SHA-256 `MATCH`, `695.44 s` en `HIBERN8`, `0` errores UIC, `0` `host_reset`, `30.8–35.9 °C`, `6/6` GPT post-restauración intactos). Veredicto: **`OPENUFS-STABLE-GO = GO (MODO SOLO LECTURA)`**.
 - **Siguiente frente preparado (NO iniciado automáticamente):** **OpenDisplay (MDSS/DSI/panel)** sobre la base congelada `E8-U5-RO` (`OPENDISPLAY_HANDOFF_REPORT.md`), sujeto a auditoría previa de relojes/reguladores/GPIOs/SMMU y autorización expresa del usuario.
 - **Fuera de alcance actual:** escritura UFS, rendimiento máximo, ICE, Bluetooth y MPSS.
+
+
+---
+
+## Actualización Misión 7.36 (2026-12-06)
+
+- **Cerrado (estático + CI + offline):** Auditoría e integración D1–D6 de OpenDisplay-A23 90 Hz (`45` parches, `6.6.163-00045-g4e1d0d8663f9`, CI `47727170811`), resolución `i2c-35 == &i2c2`, `mdss_gdsc @ 0x1004`, corrección de 2 bugs bloqueantes en `NT36672C` y empaquetado offline de `E8-D` (`6a438032...`) y `E8-DU` (`0a6e7461...`).
+- **Pendiente (requiere autorización expresa independiente):**
+  1. Validación física de **`E8-D`** (OpenDisplay aislado, 120 s Dual-ACM + TSENS + verificación `/dev/dri/card0` 90 Hz + restauración Stock).
+  2. Validación física de **`E8-DU`** (solo si `E8-D` pasa: OpenDisplay + OpenUFS RO sin regresiones de Hibern8 en `vreg_l4a`/`vreg_l18a`).
+- **Fuera de alcance actual:** modo 60 Hz, GPU Adreno 610, escritura UFS, ICE, Bluetooth y MPSS.

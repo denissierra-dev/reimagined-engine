@@ -134,3 +134,14 @@ Cada componente registra fuente original, licencia, commit fijado, compatibilida
 |---|---|
 | **OpenUFS Solo Lectura (`E8-U5-RO`, parche `0041`)** | **ESTABLE Y CONGELADO (`OPENUFS-STABLE-GO = GO`)** — `734.91 s`, `252/252` SHA-256 `MATCH`, `695.44 s` en `HIBERN8` (`runtime_status=suspended`), `0` errores UIC, `0` `host_reset`, `51.6–85.9 ms` despertar (-88.2 % pico), `30.8–35.9 °C`, `0` regresiones. |
 | **OpenDisplay (MDSS/DSI/Panel)** | **HANDOFF PREPARADO (`OPENDISPLAY_HANDOFF_REPORT.md`)** — no iniciado; pendiente autorización expresa. |
+
+
+---
+
+## Actualización Misión 7.36 (2026-12-06)
+
+| Subsistema | Estado tras Misión 7.36 |
+|---|---|
+| **`dispcc-sm6225` + `MDSS_GDSC` (`0x1004`)** | **INTEGRADO Y COMPILADO BUILT-IN (`=y`, CI `47727170811`)** — `mdss_gdsc` en offset `0x1004` verificado en `running.dts`; validación física pendiente en `E8-D`. |
+| **DPU `6.10.0` + DSI0 + PHY 7nm v4.1 + `NT36672C` 90 Hz** | **INTEGRADO Y COMPILADO BUILT-IN (`=y`)** — `QSEED3LITE`, reguladores `vddi/vsp/vsn` + `vreg_l18a`/`vreg_l4a`, trim de `W 0x11`, SMMU `0x420/0x421`, GPU deshabilitada; validación física pendiente en `E8-D`. |
+| **Backlight `S2DPS01A01` (`0x66` en `&i2c2`)** | **BUS DEMOSTRADO EN VIVO (`i2c-35 == 4a88000.i2c == &i2c2`) Y COMPILADO BUILT-IN (`=y`)** — validación física en 6.6 pendiente en `E8-D`. |

@@ -156,3 +156,16 @@ La compilación exitosa de `Image`, módulos y `sm6225-samsung-a235m.dtb` confir
 ## Validación Física Misión 7.35.3 — `E8-U5-RO` (`734.91 s`, `OPENUFS-STABLE-GO = GO`, 2026-12-06)
 
 - Validado físicamente `boot-e8-u5-ro-linux-6.6.img` (`28c450c2124670dbfe80577fb706ad716819d312d57b4fa9ab3254d68e45973a`) + `dtbo-control-e3-g.img` (`2758b258...`) sobre kernel `6.6.163-00041-g660740a487d2` (run `47720357934`): **S1 PASS**, **S2 PASS**, **S3 PASS (`252/252` SHA-256 `MATCH`, `695.44 s` en `HIBERN8`, `0` UIC, `0` `host_reset`, `30.8–35.9 °C`)**, **S4 PASS (`6/6` GPT post-restauración idénticos)**. Congelado como primera referencia estable OpenUFS RO.
+
+
+---
+
+## Compilación y Empaquetado Misión 7.36 — `E8-D` y `E8-DU` (2026-12-06)
+
+- **CI run `47727170811`** (`ci_commit=cc5dbfc1f8b5e1b002f265d2d9e3b8ca0da18263`, `kernel_tree=1fb96c29128703eced648c20d21ef4f60ed9cd28`, `45` parches sobre `v6.6.163`):
+  - `kernel_release=6.6.163-00045-g4e1d0d8663f9`, `1 130` módulos, `19 398` símbolos exportados.
+  - `Image` (`451cbe00...`), `Image.gz` (`6503f5fd...`), `vmlinux` (`e1dd270d...`), `System.map` (`5fd7c5bc...`), `Module.symvers` (`3b41e4b9...`), `.config` (`8791f207...`).
+  - `8/8` `dt_binding_check` (`rc=0`), `6/6` `dtbs_check` (`rc=0`, `e8-d` y `e8-du` con `diag:2`, cero diagnósticos nuevos).
+- **Candidatos offline (`unpack_bootimg` + `cmp` + `fdtoverlay` + `libufdt` A12/A15 = `rc=0`):**
+  - `boot-e8-d-linux-6.6.img`: `6a4380321e7b8cf24698a1b23113b93a8255a09295c65284ab5fa262511c1cb5`
+  - `boot-e8-du-ro-linux-6.6.img`: `0a6e74611b00df3241cec4b7a2bf7f187fadc0d70297a2cb7e306fa434d0b76f`
