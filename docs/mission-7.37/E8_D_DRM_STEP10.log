@@ -1,0 +1,312 @@
+
+=== CMD: bl_set 32 ===
+
+
+=== CMD: bl_set 64 ===
+bl_set 32
+BL_SET: brightness=32 rc=3
+khaje66-e6> bl_set 64
+BL_SET: brightness=64 rc=3
+khaje66-e6> 
+
+=== CMD: bl_set 127 ===
+
+
+=== CMD: bl_set 192 ===
+bl_set 127
+BL_SET: brightness=127 rc=4
+khaje66-e6> bl_set 192
+BL_SET: brightness=1
+
+=== CMD: bl_set 255 ===
+92 rc=4
+khaje66-e6> bl_set 255
+BL_SET: brightness=255 rc=4
+khaje66-e6> 
+
+=== CMD: bl_set 127 ===
+
+
+=== CMD: drm_info ===
+bl_set 127
+BL_SET: brightness=127 rc=4
+khaje66-e6> drm_info
+=== DRM_INFO (Mission 7.37 OpenDisplay Diagnostics) ===
+  card0-DSI-1/status = connected
+  card0-DSI-1/enabled = enabled
+  card0-DSI-1/modes = 1080x2408
+  bl/brightness = 127
+  bl/max_brightness = 255
+  bl/actual_brightness = 127
+  blic/brightness = 255
+  blic/bl_power = 0
+DRM_DRIVER: name=msm ver=1.10.0 desc=MSM Snapdragon DRM
+DRM_RES: crtcs=1 encoders=1 connectors=1 max=4096x4096
+  CONN id=32 type=16 state=CONNECTED modes=1 mm=68x152
+    MODE[0]: 1080x2408@90Hz clk=348192kHz htot=1560 vtot=2480
+=== DRM_INFO_END ===
+khaje66-e6> 
+
+=== CMD: thermal ===
+thermal
+  thermal_zone2 [wlan-thermal]: 36300 mC
+  thermal_zone0 [mapss-thermal]: 36600 mC
+  thermal_zone14 [display-thermal]: 37800 mC
+  thermal_zone9 [cpu7-thermal]: 35900 mC
+  thermal_zone12 [cpu0123-thermal]: 37000 mC
+  thermal_zone7 [cpu5-thermal]: 36300 mC
+  thermal_zone10 [cpu45-thermal]: 36600 mC
+  thermal_zone5 [modem1-thermal]: 35500 mC
+  thermal_zone3 [camera-thermal]: 37000 mC
+  thermal_zone1 [cdsp-hvx-thermal]: 36600 mC
+  thermal_zone15 [gpu-thermal]: 36600 mC
+  thermal_zone13 [modem0-thermal]: 35900 mC
+  thermal_zone8 [cpu6-thermal]: 36300 mC
+  thermal_zone11 [cpu67-thermal]: 35900 mC
+  thermal_zone6 [cpu4-thermal]: 36600 mC
+  thermal_zone4 [video-thermal]: 36300 mC
+khaje66-e6> 
+
+=== CMD: thermal ===
+thermal
+  thermal_zone2 [wlan-thermal]: 36300 mC
+  thermal_zone0 [mapss-thermal]: 36300 mC
+  thermal_zone14 [display-thermal]: 37400 mC
+  thermal_zone9 [cpu7-thermal]: 36300 mC
+  thermal_zone12 [cpu0123-thermal]: 36600 mC
+  thermal_zone7 [cpu5-thermal]: 36300 mC
+  thermal_zone10 [cpu45-thermal]: 36600 mC
+  thermal_zone5 [modem1-thermal]: 35500 mC
+  thermal_zone3 [camera-thermal]: 37000 mC
+  thermal_zone1 [cdsp-hvx-thermal]: 37000 mC
+  thermal_zone15 [gpu-thermal]: 37000 mC
+  thermal_zone13 [modem0-thermal]: 36300 mC
+  thermal_zone8 [cpu6-thermal]: 36300 mC
+  thermal_zone11 [cpu67-thermal]: 36300 mC
+  thermal_zone6 [cpu4-thermal]: 36600 mC
+  thermal_zone4 [video-thermal]: 37000 mC
+khaje66-e6> 
+
+=== CMD: thermal ===
+thermal
+  thermal_zone2 [wlan-thermal]: 35900 mC
+  thermal_zone0 [mapss-thermal]: 36300 mC
+  thermal_zone14 [display-thermal]: 37400 mC
+  thermal_zone9 [cpu7-thermal]: 36600 mC
+  thermal_zone12 [cpu0123-thermal]: 36600 mC
+  thermal_zone7 [cpu5-thermal]: 35900 mC
+  thermal_zone10 [cpu45-thermal]: 36300 mC
+  thermal_zone5 [modem1-thermal]: 35500 mC
+  thermal_zone3 [camera-thermal]: 36600 mC
+  thermal_zone1 [cdsp-hvx-thermal]: 36600 mC
+  thermal_zone15 [gpu-thermal]: 37000 mC
+  thermal_zone13 [modem0-thermal]: 35900 mC
+  thermal_zone8 [cpu6-thermal]: 36600 mC
+  thermal_zone11 [cpu67-thermal]: 35900 mC
+  thermal_zone6 [cpu4-thermal]: 36300 mC
+  thermal_zone4 [video-thermal]: 36600 mC
+khaje66-e6> 
+
+=== CMD: thermal ===
+thermal
+  thermal_zone2 [wlan-thermal]: 35900 mC
+  thermal_zone0 [mapss-thermal]: 36300 mC
+  thermal_zone14 [display-thermal]: 37400 mC
+  thermal_zone9 [cpu7-thermal]: 35900 mC
+  thermal_zone12 [cpu0123-thermal]: 37000 mC
+  thermal_zone7 [cpu5-thermal]: 36300 mC
+  thermal_zone10 [cpu45-thermal]: 36600 mC
+  thermal_zone5 [modem1-thermal]: 35900 mC
+  thermal_zone3 [camera-thermal]: 36600 mC
+  thermal_zone1 [cdsp-hvx-thermal]: 36600 mC
+  thermal_zone15 [gpu-thermal]: 36600 mC
+  thermal_zone13 [modem0-thermal]: 35900 mC
+  thermal_zone8 [cpu6-thermal]: 36300 mC
+  thermal_zone11 [cpu67-thermal]: 36300 mC
+  thermal_zone6 [cpu4-thermal]: 36600 mC
+  thermal_zone4 [video-thermal]: 36600 mC
+khaje66-e6> 
+
+=== CMD: thermal ===
+
+
+=== CMD: thermal ===
+thermal
+  thermal_zone2 [wlan-thermal]: 35900 mC
+  thermal_zone0 [mapss-thermal]: 36300 mC
+  thermal_zone14 [display-thermal]: 37400 mC
+  thermal_zone9 [cpu7-thermal]: 36300 mC
+  thermal_zone12 [cpu0123-thermal]: 37000 mC
+  thermal_zone7 [cpu5-thermal]: 36300 mC
+  thermal_zone10 [cpu45-thermal]: 36300 mC
+  thermal_zone5 [modem1-thermal]: 35900 mC
+  thermal_zone3 [camera-thermal]: 36600 mC
+  thermal_zone1 [cdsp-hvx-thermal]: 37400 mC
+  thermal_zone15 [gpu-thermal]: 37000 mC
+  thermal_zone13 [modem0-thermal]: 35900 mC
+  thermal_zone8 [cpu6-thermal]: 36300 mC
+  thermal_zone11 [cpu67-thermal]: 36300 mC
+  thermal_zone6 [cpu4-thermal]: 36300 mC
+  thermal_zone4 [video-thermal]: 37000 mC
+khaje66-e6> 
+
+=== CMD: thermal ===
+thermal
+  thermal_zone2 [wlan-thermal]: 36300 mC
+  thermal_zone0 [mapss-thermal]: 36300 mC
+  thermal_zone14 [display-thermal]: 37800 mC
+  thermal_zone9 [cpu7-thermal]: 36300 mC
+  thermal_zone12 [cpu0123-thermal]: 37000 mC
+  thermal_zone7 [cpu5-thermal]: 35900 mC
+  thermal_zone10 [cpu45-thermal]: 36300 mC
+  thermal_zone5 [modem1-thermal]: 35500 mC
+  thermal_zone3 [camera-thermal]: 37000 mC
+  thermal_zone1 [cdsp-hvx-thermal]: 36600 mC
+  thermal_zone15 [gpu-thermal]: 36600 mC
+  thermal_zone13 [modem0-thermal]: 35900 mC
+  thermal_zone8 [cpu6-thermal]: 36300 mC
+  thermal_zone11 [cpu67-thermal]: 36300 mC
+  thermal_zone6 [cpu4-thermal]: 36300 mC
+  thermal_zone4 [video-thermal]: 36600 mC
+khaje66-e6> thermal
+  thermal_zone2 [wlan-thermal]: 36300 mC
+  thermal_zone0 [mapss-thermal]: 36300 mC
+  thermal_zone14 [display-thermal]: 37400 mC
+  thermal_zone9 [cpu7-thermal]: 36300 mC
+  thermal_zone12 [cpu0123-thermal]: 36600 mC
+  thermal_zone7 [cpu5-thermal]: 36300 mC
+  thermal_zone10 [cpu45-thermal]: 36300 mC
+  thermal_zone5 [modem1-thermal]: 35500 mC
+  thermal_zone3 [camera-thermal]: 36600 mC
+  thermal_zone1 [cdsp-hvx-thermal]: 36600 mC
+  thermal_zone15 [gpu-thermal]: 36600 mC
+  thermal_zone13 [modem0-thermal]: 35900 mC
+  thermal_zone8 [cpu6-thermal]: 36600 mC
+  thermal_zone11 [cpu67-thermal]: 36300 mC
+  thermal_zone6 [cpu4-thermal]: 36300 mC
+  thermal_zone4 [video-thermal]: 36600 mC
+khaje66-e6> 
+
+=== CMD: thermal ===
+thermal
+  thermal_zone2 [wlan-thermal]: 36300 mC
+  thermal_zone0 [mapss-thermal]: 36600 mC
+  thermal_zone14 [display-thermal]: 37800 mC
+  thermal_zone9 [cpu7-thermal]: 36300 mC
+  thermal_zone12 [cpu0123-thermal]: 37000 mC
+  thermal_zone7 [cpu5-thermal]: 36300 mC
+  thermal_zone10 [cpu45-thermal]: 36600 mC
+  thermal_zone5 [modem1-thermal]: 35500 mC
+  thermal_zone3 [camera-thermal]: 37000 mC
+  thermal_zone1 [cdsp-hvx-thermal]: 37000 mC
+  thermal_zone15 [gpu-thermal]: 37000 mC
+  thermal_zone13 [modem0-thermal]: 35900 mC
+  thermal_zone8 [cpu6-thermal]: 36300 mC
+  thermal_zone11 [cpu67-thermal]: 36300 mC
+  thermal_zone6 [cpu4-thermal]: 37000 mC
+  thermal_zone4 [video-thermal]: 36600 mC
+khaje66-e6> 
+
+=== CMD: thermal ===
+thermal
+  thermal_zone2 [wlan-thermal]: 36300 mC
+  thermal_zone0 [mapss-thermal]: 35900 mC
+  thermal_zone14 [display-thermal]: 37400 mC
+  thermal_zone9 [cpu7-thermal]: 36300 mC
+  thermal_zone12 [cpu0123-thermal]: 37000 mC
+  thermal_zone7 [cpu5-thermal]: 36300 mC
+  thermal_zone10 [cpu45-thermal]: 36300 mC
+  thermal_zone5 [modem1-thermal]: 35500 mC
+  thermal_zone3 [camera-thermal]: 37000 mC
+  thermal_zone1 [cdsp-hvx-thermal]: 37000 mC
+  thermal_zone15 [gpu-thermal]: 37000 mC
+  thermal_zone13 [modem0-thermal]: 35900 mC
+  thermal_zone8 [cpu6-thermal]: 36600 mC
+  thermal_zone11 [cpu67-thermal]: 36600 mC
+  thermal_zone6 [cpu4-thermal]: 36600 mC
+  thermal_zone4 [video-thermal]: 36600 mC
+khaje66-e6> 
+
+=== CMD: thermal ===
+thermal
+  thermal_zone2 [wlan-thermal]: 36300 mC
+  thermal_zone0 [mapss-thermal]: 36300 mC
+  thermal_zone14 [display-thermal]: 37400 mC
+  thermal_zone9 [cpu7-thermal]: 35900 mC
+  thermal_zone12 [cpu0123-thermal]: 37000 mC
+  thermal_zone7 [cpu5-thermal]: 35900 mC
+  thermal_zone10 [cpu45-thermal]: 36300 mC
+  thermal_zone5 [modem1-thermal]: 35500 mC
+  thermal_zone3 [camera-thermal]: 36600 mC
+  thermal_zone1 [cdsp-hvx-thermal]: 36600 mC
+  thermal_zone15 [gpu-thermal]: 37000 mC
+  thermal_zone13 [modem0-thermal]: 35900 mC
+  thermal_zone8 [cpu6-thermal]: 36300 mC
+  thermal_zone11 [cpu67-thermal]: 36300 mC
+  thermal_zone6 [cpu4-thermal]: 36600 mC
+  thermal_zone4 [video-thermal]: 36600 mC
+khaje66-e6> 
+
+=== CMD: thermal ===
+thermal
+  thermal_zone2 [wlan-thermal]: 35900 mC
+  thermal_zone0 [mapss-thermal]: 36300 mC
+  thermal_zone14 [display-thermal]: 37400 mC
+  thermal_zone9 [cpu7-thermal]: 36300 mC
+  thermal_zone12 [cpu0123-thermal]: 37000 mC
+  thermal_zone7 [cpu5-thermal]: 35900 mC
+  thermal_zone10 [cpu45-thermal]: 36300 mC
+  thermal_zone5 [modem1-thermal]: 35500 mC
+  thermal_zone3 [camera-thermal]: 37000 mC
+  thermal_zone1 [cdsp-hvx-thermal]: 37000 mC
+  thermal_zone15 [gpu-thermal]: 36600 mC
+  thermal_zone13 [modem0-thermal]: 36300 mC
+  thermal_zone8 [cpu6-thermal]: 36300 mC
+  thermal_zone11 [cpu67-thermal]: 35900 mC
+  thermal_zone6 [cpu4-thermal]: 36600 mC
+  thermal_zone4 [video-thermal]: 36300 mC
+khaje66-e6> 
+
+=== CMD: thermal ===
+
+
+=== CMD: dmesg grep dsi_err ===
+thermal
+  thermal_zone2 [wlan-thermal]: 36300 mC
+  thermal_zone0 [mapss-thermal]: 36300 mC
+  thermal_zone14 [display-thermal]: 37000 mC
+  thermal_zone9 [cpu7-thermal]: 36300 mC
+  thermal_zone12 [cpu0123-thermal]: 36600 mC
+  thermal_zone7 [cpu5-thermal]: 36300 mC
+  thermal_zone10 [cpu45-thermal]: 36300 mC
+  thermal_zone5 [modem1-thermal]: 35500 mC
+  thermal_zone3 [camera-thermal]: 36600 mC
+  thermal_zone1 [cdsp-hvx-thermal]: 36600 mC
+  thermal_zone15 [gpu-thermal]: 36600 mC
+  thermal_zone13 [modem0-thermal]: 36300 mC
+  thermal_zone8 [cpu6-thermal]: 36300 mC
+  thermal_zone11 [cpu67-thermal]: 36300 mC
+  thermal_zone6 [cpu4-thermal]: 36300 mC
+  thermal_zone4 [video-thermal]: 36600 mC
+khaje66-e6> 
+
+=== CMD: dmesg grep DCS ===
+
+
+=== CMD: dmesg grep fault ===
+dmesg grep dsi_err
+[dmesg bytes=138707 total_lines=1990 err_warn=255 shown=0]
+khaje66-e6> dmesg grep DCS
+<6>[    1.529910] panel-novatek-nt36672c-pm6585jb3 5e94000.dsi.0: NT36672C vendor init complete: lines=396 cmds=395 delay_ms=105 pps=1 dcs11=1 dcs29=1
+[dmesg bytes=138707 total_lines=1990 err_warn=255 shown=1]
+khaje66-e6> dmesg grep fault
+<7>[    0.672104] calling  swiotlb_create_default_debugfs+0x0/0x30 @ 1
+<7>[    0.672231] initcall swiotlb_create_default_debugfs+0x0/0x30 returned 0 after 71 usecs
+<7>[    0.675149] calling  fault_around_debugfs+0x0/0x3c @ 1
+<7>[    0.675247] initcall fault_around_debugfs+0x0/0x3c returned 0 after 30 usecs
+<6>[    0.810936] geni_i2c 4a88000.i2c: Bus frequency not specified, default to 100kHz.
+<7>[    1.672210] calling  tcp_congestion_default+0x0/0x2c @ 1
+<7>[    1.672289] initcall tcp_congestion_default+0x0/0x2c returned 0 after 7 usecs
+<12>[    1.835982] console=null initcall_debug clk_ignore_unused pd_ignore_unused printk.devkmsg=on ignore_loglevel androidboot.hardware=qcom androidboot.usbcontroller=4e00000.dwc3 swiotlb=2048 androidboot.verifiedbootstate=orange androidboot.keymaster=1  androidboot.ulcnt=2  androidboot.bootdevice=4804000.ufshc androidboot.fstab_suffix=default androidboot.boot_devices=soc/4804000.ufshc androidboot.serialno=R58T43LK9LJ androidboot.baseband=msm msm_drm.dsi_display0=ss_dsi_panel_NT36672C_PM6585JB3_FHD: lcd_id=0x4BF240 androidb
+[dmesg bytes=138707 total_lines=1990 err_warn=255 shown=8]
+khaje66-e6> 

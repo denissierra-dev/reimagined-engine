@@ -1,0 +1,15 @@
+[+  0.00s] START E8-D-DRM-DIAG Phase 2 capture at 2026-12-06T21:48:55-0600
+[+ 21.64s] Dual-ACM detected: /dev/ttyACM0 & /dev/ttyACM1
+[+134.51s] Sending [P2_BOOT] uname
+[+135.61s] Sending [P2_BOOT] uptime
+[+136.62s] Sending [P2_TSENS_INIT] thermal
+[+137.85s] Sending [P2_DEFERRED] deferred
+[+139.46s] Sending [P2_REGULATORS] regulators
+[+141.63s] Sending [P2_CLKS_DISP] clks disp
+[+143.66s] Sending [P2_DRM_INFO] drm_info
+[+145.69s] Sending [P2_DRM_PATTERN] drm_pattern
+[+150.87s] Sending [P2_TSENS_POST] thermal
+[+152.10s] Sending [P2_DMESG_ERR] dmesg errors
+[+154.16s] Sending [P2_DMESG_FULL] dmesg
+[+158.80s] Phase 2 complete cleanly! max_tsens=37.0C pattern_done=True
+[+158.80s] DONE E8-D-DRM-DIAG: acm0=12359B acm1=167371B max_tsens=37.0C abort=None

@@ -141,3 +141,12 @@ Khaje Core permanece estrictamente en **estado experimental offline**. Ningún c
   1. Validación física de **`E8-D`** (OpenDisplay aislado, 120 s Dual-ACM + TSENS + verificación `/dev/dri/card0` 90 Hz + restauración Stock).
   2. Validación física de **`E8-DU`** (solo si `E8-D` pasa: OpenDisplay + OpenUFS RO sin regresiones de Hibern8 en `vreg_l4a`/`vreg_l18a`).
 - **Fuera de alcance actual:** modo 60 Hz, GPU Adreno 610, escritura UFS, ICE, Bluetooth y MPSS.
+
+
+---
+
+## Actualización Misión 7.37 (2026-12-06)
+
+- **Resuelto y congelado:** OpenDisplay-A23 (`E8-D-DRM-DIAG7`, `10/10 PASS`: First Light, `90.000 Hz`, `0` FIFO/DSI/SMMU, `335` fotogramas Tux, brillo físico `DCS 0x51 + S2DPS01A01` confirmado visualmente, `120 s` estabilidad térmica `35.5–37.8 °C`).
+- **Siguiente hito activo (Misión 7.38):** Integración física conjunta **OpenDisplay-A23 + OpenUFS-A23 RO** (`E8-DU-STABLE`), auditoría de reguladores compartidos (`L4A`/`L18A`), SMMU (`0x100`, `0x420`, `0x421`, GPI DMA), interconnect SM6225 y runtime PM/Hibern8.
+- **Subsistemas todavía deshabilitados y fuera de alcance:** OpenTouch, OpenGPU (Adreno 610), ICE, Bluetooth, MPSS/OpenModem, audio, cámara.

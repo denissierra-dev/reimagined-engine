@@ -168,3 +168,23 @@ Estado global: **Experimental offline completado y compilado (pendiente de prueb
   - `0044` (`b51e7d249`): corregidos nombres de reguladores (`vddi`/`vsp`/`vsn`) y recorte de espacios antes de `W 0x11` en `panel-novatek-nt36672c-pm6585jb3.c` (panel físico `CSO_4bf240`, exclusivamente 90 Hz).
   - `0045`: demostrado en vivo que `i2c-35` (`35-0066`) == `&i2c2` (`4a88000.i2c`, `gpio6`/`gpio7`, `qup2`); cableados `vdda-supply = <&vreg_l18a>`, `vdds-supply = <&vreg_l4a>`, `enable-active-high` + `regulator-boot-on` en `lcd_vddi/vsp/vsn`, `interconnects` MDSS, `DRM_MSM`/`DISPCC`/`NT36672C`/`S2DPS01A01` built-in (`=y`), `SIMPLEDRM`/`FB_SIMPLE` deshabilitados, GPU `&gpu` deshabilitada, y candidatos DTS `E8-D` y `E8-DU`.
 - **CI y empaquetado:** Run `47727170811` `success` (`6.6.163-00045-g4e1d0d8663f9`, `1 130` módulos, `8/8` bindings, `6/6` `dtbs_check` `rc=0`), `boot-e8-d-linux-6.6.img` (`6a438032...`) y `boot-e8-du-ro-linux-6.6.img` (`0a6e7461...`) validados offline (`unpack_bootimg` + `fdtoverlay` + `libufdt` A12/A15). Sin flasheo físico.
+
+
+---
+
+## Misión 7.37 — Validación Física OpenDisplay-A23 (**HITO HISTÓRICO: `OPENDISPLAY-A23-FIRST-LIGHT-GO = GO (10/10 PASS)`**, 2026-12-06)
+
+- **Parches `0046`–`0050` (`6.6.163-00050-gaf82a779478f`, CI run `47743130230`):**
+  - `0046` (`87ce3dbb2`): topología 1-LM/1-DSC/1-INTF en DPU `6.10.0` (resolvió `SETCRTC -119`).
+  - `0047` (`18540cb39`): compresión horizontal DSI DSC video mode (`timing->width`/`xres` `1080 → 360`, `hsync_period = 840`) — llevó el refresco de `48.481 Hz` a **`90.000 Hz`** exactos y `DSI_ERR_STATE_FIFO` a **`0`**.
+  - `0048` (`198e87189`): backlight `nt36672c-backlight` (`DCS 0x51` LPM) coordinado con `S2DPS01A01` (`0x66` en `&i2c2`).
+  - `0049` (`0ce0aad88`): parser de `Delay <N>ms` con sufijo `"ms"` y reporte por línea/comando (`396` líneas, `395` cmds, `105 ms`, `pps=1`, `dcs11=1`, `dcs29=1`).
+  - `0050` (`c6269aa19`): `ctx->panel.prepare_prev_first = true;` para encender el host DSI (PHY + LP11) antes del comando `#0` de `nt36672c_prepare()`.
+- **Resultados físicos `10/10 PASS` en `E8-D-DRM-DIAG7` (`51c5f1e3...`):**
+  - **First Light (`1.66 s`):** `fb0: msmdrmfb` + `fbcon` mostrando los **8 Tux** (confirmado y fotografiado).
+  - **`drm_pattern`:** `1080 × 2408 @ 90.000 Hz` (`intervals=180`, `dt_us=1999982`, `0` errores FIFO/DSI/SMMU), barras RGB + ajedrezado + retícula verde confirmados visualmente.
+  - **`drm_penguin`:** `335` fotogramas, `dt_us=23733452`, `14.115 fps` (pure KMS/CPU double-buffered a 90 Hz físicos), confirmado y fotografiado.
+  - **Brillo físico (`bl_set`):** barrido `32 → 64 → 127 → 192 → 255 → 127` (`0` errores) **confirmado visualmente por Denis** (cambios físicos de intensidad visibles).
+  - **Estabilidad térmica `120 s`:** TSENS **`35.5 °C – 37.8 °C`** (estable en `37.0–37.4 °C`), `0` errores.
+  - **Recuperación Stock `4.19.157-perf`:** `BOOT` (`fdf58351...`), `DTBO` (`9d490f7e...`) y **`6/6` regiones GPT `sda–sdf` idénticas bit-a-bit** verificadas vía KernelSU.
+- **Congelación:** **`E8-D-DRM-DIAG7` (`51c5f1e3...`) congelado como referencia oficial funcional de OpenDisplay-A23.**

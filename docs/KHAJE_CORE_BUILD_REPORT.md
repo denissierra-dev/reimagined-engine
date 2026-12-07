@@ -169,3 +169,17 @@ La compilación exitosa de `Image`, módulos y `sm6225-samsung-a235m.dtb` confir
 - **Candidatos offline (`unpack_bootimg` + `cmp` + `fdtoverlay` + `libufdt` A12/A15 = `rc=0`):**
   - `boot-e8-d-linux-6.6.img`: `6a4380321e7b8cf24698a1b23113b93a8255a09295c65284ab5fa262511c1cb5`
   - `boot-e8-du-ro-linux-6.6.img`: `0a6e74611b00df3241cec4b7a2bf7f187fadc0d70297a2cb7e306fa434d0b76f`
+
+
+---
+
+## Actualización Misión 7.37 — Compilación CI y Candidato Congelado `E8-D-DRM-DIAG7` (2026-12-06)
+
+- **CI run `47743130230`** (`ci/a235m-e8-mission-7.29`, HEAD `d2fe976`, `50` parches sobre `6.6.163`): `build: success` (`6m35s`), `devicetree: success` (`3m9s`, `8/8` `dt_binding_check`, `6/6` `dtbs_check`, `0` warnings `W=1`).
+- **Artefactos congelados de `E8-D-DRM-DIAG7` (`OPENDISPLAY-A23-FIRST-LIGHT-GO = GO`):**
+  - `boot-e8-d-drm-diag7-linux-6.6.img`: `51c5f1e3e2ed247bea02179b76eb61f0b7bac4167a0628bcda0edf272967c1ef`
+  - `Image.gz` (`6.6.163-00050-gaf82a779478f`): `23388d05541749a3c769b898a2fb379e2c0aaa536eb01e189e3ed872a015e354`
+  - `sm6225-samsung-a235m-e8-d-drm-diag3-symbols.dtb`: `3fea0c11f3c36be6ec4fddf037683321e9c8e205242a82d7721334c5f04ee261`
+  - `initramfs-e6-drm-diag3.cpio.gz`: `b0bb12f47dbc959abda755ef5c54db53cd95f496c281a2843fe08a8328f7be8b`
+  - `dtbo-control-e3-g.img`: `2758b258a3d342ec730f610f514eec66d94956fc86f2ff8087aa44e9c2b0af6a`
+- **Candidatos previos preservados intactos:** `E8-U5-RO` (`28c450c2...`), `E8-D-DRM-DIAG1..DIAG6`.

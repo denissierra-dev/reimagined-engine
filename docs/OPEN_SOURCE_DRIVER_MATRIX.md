@@ -145,3 +145,15 @@ Cada componente registra fuente original, licencia, commit fijado, compatibilida
 | **`dispcc-sm6225` + `MDSS_GDSC` (`0x1004`)** | **INTEGRADO Y COMPILADO BUILT-IN (`=y`, CI `47727170811`)** — `mdss_gdsc` en offset `0x1004` verificado en `running.dts`; validación física pendiente en `E8-D`. |
 | **DPU `6.10.0` + DSI0 + PHY 7nm v4.1 + `NT36672C` 90 Hz** | **INTEGRADO Y COMPILADO BUILT-IN (`=y`)** — `QSEED3LITE`, reguladores `vddi/vsp/vsn` + `vreg_l18a`/`vreg_l4a`, trim de `W 0x11`, SMMU `0x420/0x421`, GPU deshabilitada; validación física pendiente en `E8-D`. |
 | **Backlight `S2DPS01A01` (`0x66` en `&i2c2`)** | **BUS DEMOSTRADO EN VIVO (`i2c-35 == 4a88000.i2c == &i2c2`) Y COMPILADO BUILT-IN (`=y`)** — validación física en 6.6 pendiente en `E8-D`. |
+
+
+---
+
+## Actualización Misión 7.37 (2026-12-06)
+
+| Subsistema | Estado físico tras Misión 7.37 (`E8-D-DRM-DIAG7`) |
+|---|---|
+| **`dispcc-sm6225` + `MDSS_GDSC` (`0x1004`)** | **VALIDADO FÍSICAMENTE Y CONGELADO (`10/10 PASS`)** — encendido limpio de dominio y relojes de vídeo `90.000 Hz` (`pclk0 = 187.488 MHz`). |
+| **DPU `6.10.0` + DSI0 + PHY 7nm v4.1 (Parches `0046`, `0047`)** | **VALIDADO FÍSICAMENTE Y CONGELADO (`10/10 PASS`)** — topología 1-LM/1-DSC/1-INTF, compresión horizontal DSI DSC (`timing->width=360`, `hsync_period=840`), `90.000 Hz` exactos (`dt_us=1999982 / 180`), `0` `DSI_ERR_STATE_FIFO`, `0` fallos SMMU (`0x420`/`0x421`). |
+| **Panel `NT36672C` (`CSO_4bf240`, Parches `0048`–`0050`)** | **VALIDADO FÍSICAMENTE Y CONGELADO (`10/10 PASS`)** — `prepare_prev_first = true`, secuencia `396` líneas / `395` cmds / `Delay 105ms` / `PPS` / `DCS 0x11` / `DCS 0x29`, First Light (`8` Tux `fbcon`), `drm_pattern`, `drm_penguin` (`335` frames, `14.115 fps`), TSENS `35.5–37.8 °C` (`120 s`). |
+| **Backlight `nt36672c-backlight` (`DCS 0x51`) + `S2DPS01A01` (`0x66` en `&i2c2`)** | **VALIDADO FÍSICAMENTE Y CONGELADO (`10/10 PASS`)** — barrido `32→64→127→192→255→127` confirmado visualmente en pantalla física por Denis (`0` errores). |

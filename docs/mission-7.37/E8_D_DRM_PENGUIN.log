@@ -1,0 +1,4 @@
+drm_penguin
+=== DRM_PENGUIN_START (Khaje Core - First Light, pure KMS/CPU 90Hz) ===
+DRM_PENGUIN: PASS frames=335 dt_us=23733452 fps=14.115
+=== DRM_PENGUIN_END ===
