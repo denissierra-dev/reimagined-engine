@@ -1,0 +1,112 @@
+From 726c87decd0ec16440f9eae9116a93ef00445e40 Mon Sep 17 00:00:00 2001
+From: Codex Integration <codex-integration@localhost>
+Date: Sun, 6 Dec 2026 21:08:37 -0600
+Subject: [PATCH] drm/panel: nt36672c-pm6585jb3: parse 'Delay <N>ms' suffix and
+ log vendor init errors
+
+In samsung,mdss_dsi_on_tx_cmds_revA, the delay between W 0x11 (Sleep Out)
+and W 0x29 (Display On) is encoded as 'Delay 105ms'. Previously,
+nt36672c_send_vendor_on() passed '105ms' directly to kstrtouint(), which
+always returned -EINVAL, aborting nt36672c_prepare() silently before
+W 0x29, powering off vddi/vsp/vsn/reset via err_power, and leaving
+ctx->prepared=false (preventing backlight activation).
+
+Strip optional 'ms' suffix after trimming whitespace on Delay lines and
+log explicit dev_err() diagnostics on parse/transfer failures plus a
+dev_info() completion summary.
+---
+ .../panel/panel-novatek-nt36672c-pm6585jb3.c  | 43 ++++++++++++++++---
+ 1 file changed, 36 insertions(+), 7 deletions(-)
+
+diff --git a/drivers/gpu/drm/panel/panel-novatek-nt36672c-pm6585jb3.c b/drivers/gpu/drm/panel/panel-novatek-nt36672c-pm6585jb3.c
+index 2a57e096b..792fb32c0 100644
+--- a/drivers/gpu/drm/panel/panel-novatek-nt36672c-pm6585jb3.c
++++ b/drivers/gpu/drm/panel/panel-novatek-nt36672c-pm6585jb3.c
+@@ -53,6 +53,7 @@ static int nt36672c_send_vendor_on(struct nt36672c_pm6585jb3 *ctx)
+ {
+ 	char *copy, *cursor, *line;
+ 	bool pps_sent = false;
++	unsigned int cmd_count = 0;
+ 	int ret = 0;
+ 
+ 	copy = kstrdup(ctx->vendor_on, GFP_KERNEL);
+@@ -70,9 +71,18 @@ static int nt36672c_send_vendor_on(struct nt36672c_pm6585jb3 *ctx)
+ 		if (!*line)
+ 			continue;
+ 		if (!strncmp(line, "Delay ", 6)) {
+-			ret = kstrtouint(line + 6, 0, &delay);
+-			if (ret)
++			char *arg = strim(line + 6);
++			size_t alen = strlen(arg);
++
++			if (alen > 2 && !strcmp(arg + alen - 2, "ms"))
++				arg[alen - 2] = '\0';
++			ret = kstrtouint(arg, 0, &delay);
++			if (ret) {
++				dev_err(&ctx->dsi->dev,
++					"invalid Delay token '%s': %d\n",
++					arg, ret);
+ 				break;
++			}
+ 			msleep(delay);
+ 			continue;
+ 		}
+@@ -92,8 +102,12 @@ static int nt36672c_send_vendor_on(struct nt36672c_pm6585jb3 *ctx)
+ 				break;
+ 			len++;
+ 		}
+-		if (ret)
++		if (ret) {
++			dev_err(&ctx->dsi->dev,
++				"failed parsing vendor cmd #%u: %d\n",
++				cmd_count, ret);
+ 			break;
++		}
+ 		if (!len)
+ 			continue;
+ 
+@@ -103,8 +117,11 @@ static int nt36672c_send_vendor_on(struct nt36672c_pm6585jb3 *ctx)
+ 
+ 			drm_dsc_pps_payload_pack(&pps, &ctx->dsc);
+ 			ret = mipi_dsi_picture_parameter_set(ctx->dsi, &pps);
+-			if (ret < 0)
++			if (ret < 0) {
++				dev_err(&ctx->dsi->dev,
++					"DSC PPS transfer failed: %d\n", ret);
+ 				break;
++			}
+ 			pps_sent = true;
+ 		}
+ 
+@@ -130,13 +147,25 @@ static int nt36672c_send_vendor_on(struct nt36672c_pm6585jb3 *ctx)
+ 
+ 			ret = nt36672c_dsi_transfer(ctx->dsi, &msg);
+ 		}
+-		if (ret < 0)
++		if (ret < 0) {
++			dev_err(&ctx->dsi->dev,
++				"vendor cmd #%u (0x%02x, len=%d) failed: %d\n",
++				cmd_count, payload[0], len, ret);
+ 			break;
++		}
++		cmd_count++;
+ 	}
+ 	kfree(copy);
+-	if (!ret && !pps_sent)
++	if (!ret && !pps_sent) {
++		dev_err(&ctx->dsi->dev, "vendor init ended without DSC PPS\n");
+ 		ret = -EINVAL;
+-	return ret < 0 ? ret : 0;
++	}
++	if (ret < 0)
++		return ret;
++	dev_info(&ctx->dsi->dev,
++		 "NT36672C vendor init complete (%u cmds, PPS sent)\n",
++		 cmd_count);
++	return 0;
+ }
+ 
+ static int nt36672c_prepare(struct drm_panel *panel)
+-- 
+2.56.1
+
