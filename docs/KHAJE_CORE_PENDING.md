@@ -121,3 +121,12 @@ Khaje Core permanece estrictamente en **estado experimental offline**. Ningún c
 - **Cerrado:** Auditoría forense completa de M7.35.1, descarte de `limit-hs-gear` (inexistente en `6.6.163`), demostración de causa raíz H2/H7 (`phy_power_off()` en `ufs_qcom_setup_clocks()` durante `UIC_LINK_HIBERN8_STATE`), parche `0041`, CI `47720357934` (`6.6.163-00041-g660740a487d2`) y empaquetado/validación de `boot-e8-u5-ro-linux-6.6.img` (`28c450c2...`).
 - **Pendiente (requiere autorización expresa):** Validación física de `E8-U5-RO` (`OPENUFS_STABILIZATION_TEST_PLAN.md`) con umbral estricto de aborto UIC / `host_reset` y monitoreo continuo de TSENS para confirmar `OPENUFS-STABLE-GO` (`0` `saved_uic_err=0x42`, `0` `host_reset`, `hibern8_exit_cnt > 1`, `100 %` SHA-256 `MATCH`).
 - **Subsistemas aún aislados:** OpenDisplay/MDSS, Bluetooth, MPSS e ICE permanecen fuera de alcance hasta completar la estabilización física de OpenUFS y recibir autorización expresa.
+
+
+---
+
+## Actualización Misión 7.35.3 (2026-12-06)
+
+- **Cerrado y congelado:** OpenUFS en modo solo lectura estabilizado y validado físicamente durante `734.91 s` (`E8-U5-RO`, `6.6.163-00041-g660740a487d2`, `252/252` SHA-256 `MATCH`, `695.44 s` en `HIBERN8`, `0` errores UIC, `0` `host_reset`, `30.8–35.9 °C`, `6/6` GPT post-restauración intactos). Veredicto: **`OPENUFS-STABLE-GO = GO (MODO SOLO LECTURA)`**.
+- **Siguiente frente preparado (NO iniciado automáticamente):** **OpenDisplay (MDSS/DSI/panel)** sobre la base congelada `E8-U5-RO` (`OPENDISPLAY_HANDOFF_REPORT.md`), sujeto a auditoría previa de relojes/reguladores/GPIOs/SMMU y autorización expresa del usuario.
+- **Fuera de alcance actual:** escritura UFS, rendimiento máximo, ICE, Bluetooth y MPSS.

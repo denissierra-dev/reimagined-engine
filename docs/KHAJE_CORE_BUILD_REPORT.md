@@ -149,3 +149,10 @@ La compilación exitosa de `Image`, módulos y `sm6225-samsung-a235m.dtb` confir
   - **5/5 DTBs idénticos byte a byte** a M7.33.1 (`E8-U4`), `8/8` `dt_binding_check` (`rc=0`), `4/4` `dtbs_check` (`rc=0`).
 - **Empaquetado `E8-U5-RO`:** reutiliza exactamente `sm6225-samsung-a235m-e8-u4-symbols.dtb` (`7e9f0e20...`), `initramfs-e6-ufs-ro.cpio.gz` (`05b01782...`) y `dtbo-control-e3-g.img` (`2758b258...`).
   - `boot-e8-u5-ro-linux-6.6.img`: `28c450c2124670dbfe80577fb706ad716819d312d57b4fa9ab3254d68e45973a` (`unpack_bootimg` + `cmp` + `fdtoverlay` + `libufdt` A12/A15 `rc=0`).
+
+
+---
+
+## Validación Física Misión 7.35.3 — `E8-U5-RO` (`734.91 s`, `OPENUFS-STABLE-GO = GO`, 2026-12-06)
+
+- Validado físicamente `boot-e8-u5-ro-linux-6.6.img` (`28c450c2124670dbfe80577fb706ad716819d312d57b4fa9ab3254d68e45973a`) + `dtbo-control-e3-g.img` (`2758b258...`) sobre kernel `6.6.163-00041-g660740a487d2` (run `47720357934`): **S1 PASS**, **S2 PASS**, **S3 PASS (`252/252` SHA-256 `MATCH`, `695.44 s` en `HIBERN8`, `0` UIC, `0` `host_reset`, `30.8–35.9 °C`)**, **S4 PASS (`6/6` GPT post-restauración idénticos)**. Congelado como primera referencia estable OpenUFS RO.

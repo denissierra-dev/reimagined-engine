@@ -124,3 +124,13 @@ Cada componente registra fuente original, licencia, commit fijado, compatibilida
 |---|---|
 | **`ufs-qcom` Hibern8 / Clock-Gating (Parche `0041`)** | **CAUSA RAÍZ DEMOSTRADA Y CORREGIDA EN CI (`6.6.163-00041-g660740a487d2`)** — `ufs_qcom_setup_clocks()` ya no invoca `phy_power_off(phy)` en `UIC_LINK_HIBERN8_STATE`; candidato `E8-U5-RO` (`28c450c2...`) empaquetado y validado en host (`OPENUFS-STABLE-GO: NOT VERIFIED` hasta prueba física autorizada). |
 | **`phy-qcom-qmp-ufs` (`sm6225_ufsphy_cfg`)** | **AUDITADO SIN CAMBIOS** — tablas TX/RX/PCS QMP v4 sanas (`QPHY_V4_PCS_UFS_RX_MIN_HIBERN8_TIME = 0xff`); el defecto residía en la llamada impropia a `.power_off = qmp_ufs_disable` desde `ufs-qcom.c` durante Hibern8. |
+
+
+---
+
+## Actualización Misión 7.35.3 (2026-12-06)
+
+| Subsistema | Estado físico tras Misión 7.35.3 |
+|---|---|
+| **OpenUFS Solo Lectura (`E8-U5-RO`, parche `0041`)** | **ESTABLE Y CONGELADO (`OPENUFS-STABLE-GO = GO`)** — `734.91 s`, `252/252` SHA-256 `MATCH`, `695.44 s` en `HIBERN8` (`runtime_status=suspended`), `0` errores UIC, `0` `host_reset`, `51.6–85.9 ms` despertar (-88.2 % pico), `30.8–35.9 °C`, `0` regresiones. |
+| **OpenDisplay (MDSS/DSI/Panel)** | **HANDOFF PREPARADO (`OPENDISPLAY_HANDOFF_REPORT.md`)** — no iniciado; pendiente autorización expresa. |
