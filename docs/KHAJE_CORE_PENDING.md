@@ -176,3 +176,15 @@ Khaje Core permanece estrictamente en **estado experimental offline**. Ningún c
   2. Autorizar la ejecución local de `stage_private_fw_initramfs.sh --authorized` dentro de `/mnt/khaje-linux` para incorporar `/lib/firmware/tsp_novatek/nt36672_a23_csot.bin` (`3f5b36e3...`) exclusivamente en el initramfs privado `boot-e8-dut-ft1-private-linux-6.6.img` (nunca en Git/GitHub).
   3. Ejecutar la validación física controlada **T6 (`FT1`–`FT12`)** flasheando exclusivamente `--BOOT` y `--DTBO` (`dtbo-control-e3-g.img`), incluyendo confirmación empírica FIFO vs GPI DMA en GENI SE0 y captura de eventos reales en Linux 6.6.
 - **Subsistemas todavía deshabilitados y fuera de alcance:** OpenGPU (Adreno 610 / `adreno_smmu` / `gpucc`), `i2c0`, ICE, escritura UFS, Bluetooth, MPSS/OpenModem, audio, cámara.
+
+
+---
+
+## Actualización Misión 7.39.1 (2026-12-11)
+
+- **Validado físicamente en `E8-DUT-FT1` (`309.83 s`, `6.6.163-00055-g68b2673f4f0e`):**
+  - Arranque Linux 6.6 + Dual-ACM (`FT1`), OpenDisplay `89.958 Hz` (`FT2`), GENI SPI0 + GPI DMA (`FT3`, `633` IRQs en `gpi-dma` GPII0, `0` SMMU), lectura real del trim ID `0c0000726603 @ 0x1f64e -> NT36672C/NT36675` (`FT4`), descarga SRAM de 18 particiones + `nvt_check_reset_state() == 0` `6/6` veces (`FT5`), `/dev/input/event0` (`FT7`), ciclo `panel_cycle 1` (`OFF→ON`), coexistencia UFS RO `6/6` (`18/18` `MATCH`), y recuperación Stock `4.19.157-perf` (`BOOT`/`DTBO`/`6/6` GPT `MATCH`, `pstore=0`).
+- **Bloqueo aislado en `FT6` (próximo parche `0056` / candidato `E8-DUT-FT2`, pendiente de autorización):**
+  - Corregir `novatek-nt36672c-spi.c:400-407` para alinear con Samsung `nt36xxx_fw_update.c:954-972`: tras `nvt_check_reset_state() == 0`, validar `nvt_log_fw_info()` (`0x22D78`) y habilitar IRQ 89 (`GPIO34`), reservando `nvt_dump_bld_hw_crc()` (`0x3F133`/`0x3F120`/`0x3F124`) solo para la rama de fallo cuando `nvt_check_reset_state()` falle.
+  - Ejecutar `FT6–FT12` completos (incluyendo prueba visual `touch_test` con Denis, `3` ciclos `panel_cycle` y estabilidad `120 s + 600 s`) una vez compilado y autorizado `E8-DUT-FT2`.
+- **Subsistemas todavía deshabilitados y fuera de alcance:** OpenGPU (Adreno 610 / `adreno_smmu` / `gpucc`), `i2c0`, ICE, escritura UFS, Bluetooth, MPSS/OpenModem, audio, cámara.

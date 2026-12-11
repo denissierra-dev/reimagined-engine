@@ -218,3 +218,15 @@ Estado global: **Experimental offline completado y compilado (pendiente de prueb
 - **Initramfs First Touch (`E6-DRM-TOUCH-DIAG4`, sin firmware privado):** `initramfs-e6-drm-touch-diag4-nofw.cpio.gz` (`ebe9c70c...`), **`62/62` tests host `PASS`**, **`9/9` comandos allowlisted** (`touch_info`, `touch_events`, `touch_test` sobre DRM/KMS+CPU con fondo Khaje Core, Tux saludando, 10 contactos simultáneos, trazos y contadores IRQ/EV/SYN, más todos los comandos Display y UFS RO).
 - **Validación offline `boot-e8-dut-ft1-nofw-linux-6.6.img` (`bf5c4fc1...`):** `unpack_bootimg` 3/3 `MATCH`, `fdtoverlay` + `libufdt` A12/A15 + Samsung-legacy `repro_harness_dbg`/`ubsan_mem` **`PASS` (`slack = +3 870 B`)**, **`25/25` SHA-256 verificados**, `6/6` referencias congeladas `MATCH`.
 - **Estado físico:** **NO VALIDADO FÍSICAMENTE TODAVÍA.** No se flasheó ni reinició el dispositivo; el firmware privado `nt36672_a23_csot.bin` permanece exclusivamente local y pendiente de autorización expresa para staging privado y pruebas `FT1`–`FT12`.
+
+
+---
+
+## Misión 7.39.1 — Primera Prueba Física OpenTouch-A23 (`E8-DUT-FT1`, 2026-12-11 — **ÉXITO PARCIAL `FT1–FT5`/`FT7` + CAUSA RAÍZ `FT6` AISLADA**)
+
+- **Preflight (`100 % PASS`):** `25/25` SHA-256 M7.39, Stock `4.19.157-perf` en vivo (`BOOT`/`DTBO`/`6/6` GPT `MATCH`), prueba empírica KernelSU de GENI SE0 en GPI DMA (`40 644` IRQs) y `GPIO34` (`38 999` IRQs), staging privado local de `nt36672_a23_csot.bin` (`3f5b36e3aeac67a0b3bc89bd7120b28e0f904faf3df2821131606a23b88064ee`) en `boot-e8-dut-ft1-private-linux-6.6.img` (`2404db61...`), `4/4` motores overlay `PASS` (`slack=+3 870 B`).
+- **Resultados físicos reales en `SM-A235M` (`uptime = 309.83 s`, `0` SMMU / `0` DSI_ERR / `0` UIC, TSENS `33.2–35.5 °C`):**
+  - **`FT1–FT5` y `FT7` `PASS`:** Linux `6.6.163-00055-g68b2673f4f0e` arrancó al primer intento, Display `89.958 Hz`, GENI SPI0 + GPI DMA (`633` IRQs), **trim ID real `0c0000726603 @ 0x1f64e -> NT36672C/NT36675 (0x22d00, hw_crc=2)` leído en silicio**, 18 particiones cargadas a SRAM y **`nvt_check_reset_state()` retornó `0` (`0xA0..0xAF` en `0x22D60`) `6/6` veces** (arranque + `panel_cycle 1`), `/dev/input/event0` registrado (`MT_SLOT 0..9`, `irq=89`).
+  - **`FT6` `FAIL` (causa raíz 100 % aislada):** `novatek-nt36672c-spi.c:403` llamó a `nvt_verify_hw_crc()` sobre registros solo-bootloader `0x3F133`/`0x3F120`/`0x3F124` **después** de que el MCU ya había arrancado el firmware en SRAM (donde devuelven `0xFF`), provocando `-84` (`-EILSEQ`) y dejando IRQ 89 enmascarada (`FT8–FT10` bloqueadas). Contrastado línea a línea con Samsung `nt36xxx_fw_update.c:954-972`.
+  - **Coexistencia y recuperación (`PASS`):** `ufs_ro_verify` `6/6` (`18/18` `MATCH`), `panel_cycle 1` (`OFF→ON`) `PASS` sin cuelgues; Stock `4.19.157-perf` restaurado y verificado vía KernelSU (`BOOT`/`DTBO`/`6/6` GPT `MATCH`, `sys.boot_completed=1`, `pstore=0`, `reset_reason=MPON`).
+- **Estado:** OpenTouch-A23 **todavía NO se declara funcional** hasta capturar eventos táctiles físicos reales en `E8-DUT-FT2`.

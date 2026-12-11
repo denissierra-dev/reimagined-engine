@@ -213,3 +213,16 @@ La compilación exitosa de `Image`, módulos y `sm6225-samsung-a235m.dtb` confir
   - `dtbo-control-e3-g.img`: `2758b258a3d342ec730f610f514eec66d94956fc86f2ff8087aa44e9c2b0af6a` (`4 096 B`)
 - **Staging privado local (pendiente de autorización expresa):** `stage_private_fw_initramfs.sh` validado en dry-run contra `/mnt/khaje-linux/home/kernel-4.19.157/firmware/tsp_novatek/nt36672_a23_csot.bin` (`139 264 B`, `3f5b36e3aeac67a0a3bc89bd7120b28e0f904faf3df2821131606a23b88064ee`).
 - **Referencias congeladas verificadas bit-a-bit (`6/6 EXACT MATCH`):** `E8-DU-STABLE` (`d3f1e6a3...`), `E8-D-DRM-DIAG7` (`51c5f1e3...`), `E8-U5-RO` (`28c450c2...`), Stock `boot.img` (`fdf58351...`), Stock `dtbo.img` (`9d490f7e...`), `dtbo-control-e3-g.img` (`2758b258...`).
+
+
+---
+
+## Actualización Misión 7.39.1 — Prueba Física Controlada `E8-DUT-FT1` (2026-12-11)
+
+- **Candidato privado local probado (`1` único flasheo autorizado, nunca subido a Git/GitHub):**
+  - `boot-e8-dut-ft1-private-linux-6.6.img` (`15 458 304 B`): `2404db61566fa7122682ac694168cd353a0bd9de48ae4d38298d2ea273bb6562`
+  - `initramfs-e6-drm-touch-diag4-private.cpio.gz` (`99 616 B`, `E6-DRM-TOUCH-DIAG4.1` con DRM master compartido y `panel_cycle`, `62/62` host tests `PASS`): `3f62727c8e1ef80f9b3a364da9f51ef28477f64a46b099ebbe94ee5db9928ad2`
+  - Firmware local verificado: `/mnt/khaje-linux/home/kernel-4.19.157/firmware/tsp_novatek/nt36672_a23_csot.bin` (`139 264 B`, SHA-256 auténtico `3f5b36e3aeac67a0b3bc89bd7120b28e0f904faf3df2821131606a23b88064ee`)
+  - `dtbo-control-e3-g.img` (`4 096 B`): `2758b258a3d342ec730f610f514eec66d94956fc86f2ff8087aa44e9c2b0af6a`
+  - Validaciones preflight sobre el DTB desempaquetado: `unpack_bootimg` `3/3` `MATCH`, `fdtoverlay` + `libufdt` A12/A15 + Samsung-legacy `repro_harness_dbg`/`ubsan_mem` `PASS` (`slack = +3 870 B`), `28/28` SHA-256 verificados.
+- **Resultado físico:** `FT1–FT5`, `FT7`, `panel_cycle 1`, coexistencia Display `89.958 Hz` + UFS RO `6/6` (`18/18` `MATCH`) y recuperación Stock `4.19.157-perf` (`BOOT`/`DTBO`/`6/6` GPT `MATCH`) = **`PASS`**; **`FT6` = `FAIL`** con causa raíz 100 % aislada en `novatek-nt36672c-spi.c:403` (`nvt_verify_hw_crc()` leyendo registros solo-bootloader `0x3F1xx` después de que `nvt_check_reset_state()` ya había arrancado el firmware en SRAM).

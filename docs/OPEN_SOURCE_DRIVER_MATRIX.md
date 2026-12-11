@@ -177,3 +177,14 @@ Cada componente registra fuente original, licencia, commit fijado, compatibilida
 | **Notificador panel→touch `nt36672c-panel-touch.h` (`panel-novatek-nt36672c-pm6585jb3.c`, Parche `0051`)** | OpenTouch-A23 (`b57fa0e94` / `09e583c77`), auditado y reconciliado en `e4f1fac44` (GPL-2.0) | **COMPILADO CI `48714636088` (`W=1` `0` warnings) — VALIDACIÓN FÍSICA PENDIENTE (`FT1`–`FT12`)**; replay dirigido a único `nb` para evitar re-invocar clientes previos. |
 | **Controlador táctil `novatek-nt36672c-spi.c` + binding `novatek,nt36672c-spi.yaml` (Parches `0052`–`0055`)** | OpenTouch-A23 (`b57fa0e94` / `09e583c77`), corregido con 7 fixes T5 en `5ee078ded`–`ce4e22f82` (GPL-2.0) | **COMPILADO CI `48714636088` (`W=1` `0` warnings, `dt_binding_check` `9/9`, `dtbs_check` `7/7`, `nt36672c-core-test` `PASS` contra `nt36672_a23_csot.bin` real) — VALIDACIÓN FÍSICA PENDIENTE (`FT1`–`FT12`)**; descarga exclusiva a SRAM (sin operaciones flash/NVM). |
 | **OpenGPU G4 (`2339640b6`, `adreno_smmu` / `gpucc` / Adreno 610)** | Auditoría de solo lectura de `integration/a23-6.6-opengpu-g4` (`48aee3683^..2339640b6`) | **DESHABILITADO DELIBERADAMENTE** — adoptado únicamente `&adreno_smmu { status = "disabled"; };` (`53d699ce4`) como medida defensiva; GPU y `gpucc` inactivos. |
+
+
+---
+
+## Actualización Misión 7.39.1 (2026-12-11)
+
+| Subsistema | Resultado físico en `E8-DUT-FT1` (`6.6.163-00055-g68b2673f4f0e`) |
+|---|---|
+| **`spi-geni-qcom` (`4a80000.spi`, QUPv3 SE0) + `gpi-dma` (`4a00000.dma-controller`, `SID 0xf6`)** | **VALIDADO FÍSICAMENTE (`FT3–FT5 PASS`)** — `633` transferencias GPI DMA (GPII0) sin errores SPI ni fallos SMMU, lectura real de trim ID `0c0000726603` y transferencia SRAM de `128 KiB` (`18` particiones). |
+| **Notificador panel→touch `nt36672c-panel-touch.h` (`0051`)** | **VALIDADO FÍSICAMENTE PARCIAL (`FT11` 1 ciclo `PASS`)** — `panel_cycle 1` disparó `NT36672C_PANEL_POWERING_OFF` y `NT36672C_PANEL_POWERED` ordenadamente sin deadlocks ni fallos SMMU. |
+| **`novatek-nt36672c-spi.c` (`0053`)** | **VALIDACIÓN PARCIAL (`FT4`/`FT5`/`FT7 PASS`, `FT6 FAIL` — NO FUNCIONAL TODAVÍA)** — Trim ID `0c0000726603` + descarga SRAM + `nvt_check_reset_state()==0` (`6/6`) confirmados en silicio; bloqueado en `FT6` por lectura post-boot de registros solo-bootloader `0x3F1xx` (`0xFF`). Pendiente parche `0056` (`E8-DUT-FT2`) para habilitar `FT8–FT12`. |

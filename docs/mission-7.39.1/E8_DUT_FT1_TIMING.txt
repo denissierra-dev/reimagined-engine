@@ -1,0 +1,66 @@
+[+   0.00s] START E8-DUT-FT1 Dual-ACM daemon at 2026-12-10T23:52:54-0600
+[+  53.43s] Dual-ACM detected: /dev/ttyACM0 & /dev/ttyACM1
+[+  95.38s] READY ok=True acm0_bytes=1740 acm1_bytes=93 sock=/tmp/khaje_ft391.sock
+[+ 217.67s] EXEC: uname -a (timeout=15.0s)
+[+ 217.95s] DONE: uname -a ok=True len=109 acm0_bytes=17473
+[+ 218.01s] EXEC: uptime (timeout=15.0s)
+[+ 218.29s] DONE: uptime ok=True len=84 acm0_bytes=17473
+[+ 218.36s] EXEC: thermal (timeout=15.0s)
+[+ 218.66s] DONE: thermal ok=True len=718 acm0_bytes=17473
+[+ 218.71s] EXEC: touch_info (timeout=20.0s)
+[+ 219.09s] DONE: touch_info ok=True len=1319 acm0_bytes=18055
+[+ 219.15s] EXEC: dmesg grep nt36672 (timeout=20.0s)
+[+ 219.56s] DONE: dmesg grep nt36672 ok=True len=2148 acm0_bytes=18055
+[+ 219.62s] EXEC: dmesg grep novatek (timeout=20.0s)
+[+ 220.02s] DONE: dmesg grep novatek ok=True len=1404 acm0_bytes=18055
+[+ 220.07s] EXEC: dmesg grep spi (timeout=20.0s)
+[+ 220.48s] DONE: dmesg grep spi ok=True len=4064 acm0_bytes=18055
+[+ 220.55s] EXEC: dmesg grep gpi (timeout=20.0s)
+[+ 220.96s] DONE: dmesg grep gpi ok=True len=772 acm0_bytes=18055
+[+ 221.00s] EXEC: dmesg grep 4a80000 (timeout=20.0s)
+[+ 221.39s] DONE: dmesg grep 4a80000 ok=True len=307 acm0_bytes=18055
+[+ 221.43s] EXEC: interrupts (timeout=20.0s)
+[+ 221.71s] DONE: interrupts ok=True len=4069 acm0_bytes=18055
+[+ 221.79s] EXEC: dmesg errors (timeout=20.0s)
+[+ 222.31s] DONE: dmesg errors ok=True len=15917 acm0_bytes=18055
+[+ 222.35s] EXEC: drm_info (timeout=20.0s)
+[+ 222.64s] DONE: drm_info ok=True len=545 acm0_bytes=18055
+[+ 222.70s] EXEC: drm_pattern (timeout=30.0s)
+[+ 225.81s] DONE: drm_pattern ok=True len=251 acm0_bytes=18637
+[+ 250.68s] EXEC: dmesg (timeout=30.0s)
+[+ 251.09s] DONE: dmesg ok=True len=140859 acm0_bytes=22151
+[+ 251.13s] EXEC: regulators (timeout=20.0s)
+[+ 251.49s] DONE: regulators ok=True len=2802 acm0_bytes=22733
+[+ 251.53s] EXEC: clks spi (timeout=20.0s)
+[+ 251.83s] DONE: clks spi ok=True len=372 acm0_bytes=22733
+[+ 251.90s] EXEC: clks qup (timeout=20.0s)
+[+ 252.20s] DONE: clks qup ok=True len=2785 acm0_bytes=22733
+[+ 252.24s] EXEC: deferred (timeout=20.0s)
+[+ 252.52s] DONE: deferred ok=True len=22 acm0_bytes=22733
+[+ 252.59s] EXEC: ufs_ro_info (timeout=20.0s)
+[+ 252.90s] DONE: ufs_ro_info ok=True len=698 acm0_bytes=22733
+[+ 252.94s] EXEC: ufs_ro_verify (timeout=45.0s)
+[+ 253.38s] DONE: ufs_ro_verify ok=True len=1234 acm0_bytes=22733
+[+ 253.42s] EXEC: panel_cycle 1 (timeout=30.0s)
+[+ 265.51s] DONE: panel_cycle 1 ok=True len=172 acm0_bytes=22733
+[+ 265.57s] EXEC: dmesg tail 35 (timeout=20.0s)
+[+ 265.98s] DONE: dmesg tail 35 ok=True len=1916 acm0_bytes=23315
+[+ 266.05s] EXEC: interrupts (timeout=20.0s)
+[+ 266.34s] DONE: interrupts ok=True len=4069 acm0_bytes=23315
+[+ 266.38s] EXEC: thermal (timeout=15.0s)
+[+ 266.69s] DONE: thermal ok=True len=718 acm0_bytes=23315
+[+ 359.75s] EXEC: uptime (timeout=20.0s)
+[+ 360.03s] DONE: uptime ok=True len=84 acm0_bytes=34977
+[+ 360.08s] EXEC: thermal (timeout=20.0s)
+[+ 360.38s] DONE: thermal ok=True len=718 acm0_bytes=34977
+[+ 360.44s] EXEC: interrupts (timeout=20.0s)
+[+ 360.72s] DONE: interrupts ok=True len=4069 acm0_bytes=34977
+[+ 360.78s] EXEC: touch_info (timeout=20.0s)
+[+ 361.09s] DONE: touch_info ok=True len=1319 acm0_bytes=34977
+[+ 361.14s] EXEC: dmesg grep DSI_ERR (timeout=20.0s)
+[+ 361.55s] DONE: dmesg grep DSI_ERR ok=True len=92 acm0_bytes=34977
+[+ 361.59s] EXEC: dmesg grep fault (timeout=20.0s)
+[+ 362.00s] DONE: dmesg grep fault ok=True len=1172 acm0_bytes=34977
+[+ 362.05s] EXEC: dmesg grep uic (timeout=20.0s)
+[+ 362.46s] DONE: dmesg grep uic ok=True len=88 acm0_bytes=34977
+[+ 362.57s] EXIT daemon acm0_bytes=34977 acm1_bytes=194989
