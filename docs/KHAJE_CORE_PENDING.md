@@ -188,3 +188,16 @@ Khaje Core permanece estrictamente en **estado experimental offline**. Ningún c
   - Corregir `novatek-nt36672c-spi.c:400-407` para alinear con Samsung `nt36xxx_fw_update.c:954-972`: tras `nvt_check_reset_state() == 0`, validar `nvt_log_fw_info()` (`0x22D78`) y habilitar IRQ 89 (`GPIO34`), reservando `nvt_dump_bld_hw_crc()` (`0x3F133`/`0x3F120`/`0x3F124`) solo para la rama de fallo cuando `nvt_check_reset_state()` falle.
   - Ejecutar `FT6–FT12` completos (incluyendo prueba visual `touch_test` con Denis, `3` ciclos `panel_cycle` y estabilidad `120 s + 600 s`) una vez compilado y autorizado `E8-DUT-FT2`.
 - **Subsistemas todavía deshabilitados y fuera de alcance:** OpenGPU (Adreno 610 / `adreno_smmu` / `gpucc`), `i2c0`, ICE, escritura UFS, Bluetooth, MPSS/OpenModem, audio, cámara.
+
+
+---
+
+## Actualización Misión 7.39.2 (2026-12-11)
+
+- **Cerrado offline (parche `0056` + regresiones + CI `48726546593` + `E8-DUT-FT2`):**
+  - Parche `0056` (`d73a31cd4`) alinea el flujo HW-CRC con Samsung `nt36xxx_fw_update.c:954-972`, preserva la verificación HW-CRC en bootloader + validación obligatoria `FWINFO` (`0x22D78`) + volcado diagnóstico `0x3F1xx` en ruta de fallo + ESD handshake (`0x77×6`) + `spi_device_id` + 4 suites de regresión host `PASS`.
+  - Candidato privado `boot-e8-dut-ft2-private-linux-6.6.img` (`c0740461...`) empaquetado localmente en `/mnt/khaje-linux` y verificado con `unpack_bootimg` `3/3` y `4/4` motores overlay (`slack = +3 870 B`).
+- **Pendiente (requiere autorización expresa antes de flashear):**
+  1. Validación física única controlada de **`E8-DUT-FT2`** (`FT1–FT12`, incluyendo prueba visual interactiva `touch_test` con el propietario, verificación de multitáctil 2/5/10 dedos, 60 s sin contactos fantasma, `panel_cycle 3`, estabilidad conjunta `120 s + 600 s` y recuperación Stock `4.19.157-perf`).
+  2. **OpenDisplay / OpenPower (investigación térmica pendiente):** caracterizar el calentamiento localizado observado por el propietario en el borde inferior delantero del LCD dependiente del brillo (`83 %` frente a `30 %`) sin modificar voltajes ni corriente de retroiluminación hasta auditar la curva `S2DPS01A01`/`DCS 0x51` y la contribución del COF/LED bar (`OPENDISPLAY_OPENPOWER_LCD_CHIN_THERMAL_NOTE.md`).
+- **Subsistemas todavía deshabilitados y fuera de alcance:** OpenGPU (Adreno 610 / `adreno_smmu` / `gpucc`), `i2c0`, ICE, escritura UFS, Bluetooth, MPSS/OpenModem, audio, cámara.

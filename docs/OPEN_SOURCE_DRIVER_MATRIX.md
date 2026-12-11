@@ -188,3 +188,12 @@ Cada componente registra fuente original, licencia, commit fijado, compatibilida
 | **`spi-geni-qcom` (`4a80000.spi`, QUPv3 SE0) + `gpi-dma` (`4a00000.dma-controller`, `SID 0xf6`)** | **VALIDADO FÍSICAMENTE (`FT3–FT5 PASS`)** — `633` transferencias GPI DMA (GPII0) sin errores SPI ni fallos SMMU, lectura real de trim ID `0c0000726603` y transferencia SRAM de `128 KiB` (`18` particiones). |
 | **Notificador panel→touch `nt36672c-panel-touch.h` (`0051`)** | **VALIDADO FÍSICAMENTE PARCIAL (`FT11` 1 ciclo `PASS`)** — `panel_cycle 1` disparó `NT36672C_PANEL_POWERING_OFF` y `NT36672C_PANEL_POWERED` ordenadamente sin deadlocks ni fallos SMMU. |
 | **`novatek-nt36672c-spi.c` (`0053`)** | **VALIDACIÓN PARCIAL (`FT4`/`FT5`/`FT7 PASS`, `FT6 FAIL` — NO FUNCIONAL TODAVÍA)** — Trim ID `0c0000726603` + descarga SRAM + `nvt_check_reset_state()==0` (`6/6`) confirmados en silicio; bloqueado en `FT6` por lectura post-boot de registros solo-bootloader `0x3F1xx` (`0xFF`). Pendiente parche `0056` (`E8-DUT-FT2`) para habilitar `FT8–FT12`. |
+
+
+---
+
+## Actualización Misión 7.39.2 (2026-12-11)
+
+| Subsistema | Cambio / Evidencia (`0056`, CI `48726546593`) | Estado físico |
+|---|---|---|
+| **`novatek-nt36672c-spi.c` + `novatek-nt36672c-core.h` (Parche `0056`, `d73a31cd4`)** | Máquina de estados `nvt_run_hw_crc_boot()` alineada con Samsung `nt36xxx_fw_update.c:954-972` (HW-CRC bootloader + validación obligatoria `FWINFO` `0x22D78` + `nvt_dump_bld_hw_crc()` en fallo + ESD `0x77×6` + `nvt_spi_ids`), `0` warnings `W=1`, 4 suites de regresión host `PASS` | **COMPILADO CI `48726546593` — VALIDACIÓN FÍSICA `E8-DUT-FT2` PENDIENTE** (NO declarado funcional hasta capturar eventos reales y confirmar multitáctil + 0 contactos fantasma). |

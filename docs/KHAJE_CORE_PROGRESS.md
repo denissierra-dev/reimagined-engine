@@ -230,3 +230,14 @@ Estado global: **Experimental offline completado y compilado (pendiente de prueb
   - **`FT6` `FAIL` (causa raíz 100 % aislada):** `novatek-nt36672c-spi.c:403` llamó a `nvt_verify_hw_crc()` sobre registros solo-bootloader `0x3F133`/`0x3F120`/`0x3F124` **después** de que el MCU ya había arrancado el firmware en SRAM (donde devuelven `0xFF`), provocando `-84` (`-EILSEQ`) y dejando IRQ 89 enmascarada (`FT8–FT10` bloqueadas). Contrastado línea a línea con Samsung `nt36xxx_fw_update.c:954-972`.
   - **Coexistencia y recuperación (`PASS`):** `ufs_ro_verify` `6/6` (`18/18` `MATCH`), `panel_cycle 1` (`OFF→ON`) `PASS` sin cuelgues; Stock `4.19.157-perf` restaurado y verificado vía KernelSU (`BOOT`/`DTBO`/`6/6` GPT `MATCH`, `sys.boot_completed=1`, `pstore=0`, `reset_reason=MPON`).
 - **Estado:** OpenTouch-A23 **todavía NO se declara funcional** hasta capturar eventos táctiles físicos reales en `E8-DUT-FT2`.
+
+
+---
+
+## Misión 7.39.2 — Parche `0056` y Preparación Offline de `E8-DUT-FT2` (2026-12-11 — **LISTO OFFLINE / NO FLASHEADO TODAVÍA**)
+
+- **Parche `0056` (`d73a31cd4`):** corrección alineada con Samsung `nt36xxx_fw_update.c:954-972` y `nt36xxx.c`: preserva íntegro el HW CRC en bootloader ROM, elimina la lectura post-boot de registros `0x3F1xx` desconectados, añade validación obligatoria `nvt_verify_fw_info()` (`0x22D78`, complemento `0xff`, versión `0x12`, ejes válidos), conserva `nvt_dump_bld_hw_crc()` en la ruta de fallo, reconoce ESD handshake (`0x77×6`), añade `nvt_spi_ids` y 4 suites de regresión host (`nt36672c-core-test.c`).
+- **CI `48726546593` (`100 % PASS`):** `6.6.163-00056-gbeac3603fd40`, `ccache` `87.25 %` (`7m16s`), `0` warnings `W=1`, `NT36672C core tests: PASS`, `9/9` `dt_binding_check`, `7/7` `dtbs_check`, `1156/1156` `SHA256SUMS` `OK`.
+- **Candidato privado local `E8-DUT-FT2`:** `boot-e8-dut-ft2-private-linux-6.6.img` (`c0740461...`), `unpack_bootimg` `3/3` `MATCH`, `4/4` motores overlay `PASS` (`slack = +3 870 B`), `20/20` SHA-256 `OK`, `9/9` referencias congeladas intactas.
+- **Observación térmica registrada:** calentamiento localizado en el borde inferior del LCD dependiente del brillo (`83 %` vs `30 %`) documentado como investigación pendiente de OpenDisplay/OpenPower sin cambios eléctricos.
+- **Estado:** **NO VALIDADO FÍSICAMENTE TODAVÍA.** Pendiente de autorización expresa para flasheo único de `E8-DUT-FT2`.

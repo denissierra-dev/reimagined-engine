@@ -226,3 +226,19 @@ La compilación exitosa de `Image`, módulos y `sm6225-samsung-a235m.dtb` confir
   - `dtbo-control-e3-g.img` (`4 096 B`): `2758b258a3d342ec730f610f514eec66d94956fc86f2ff8087aa44e9c2b0af6a`
   - Validaciones preflight sobre el DTB desempaquetado: `unpack_bootimg` `3/3` `MATCH`, `fdtoverlay` + `libufdt` A12/A15 + Samsung-legacy `repro_harness_dbg`/`ubsan_mem` `PASS` (`slack = +3 870 B`), `28/28` SHA-256 verificados.
 - **Resultado físico:** `FT1–FT5`, `FT7`, `panel_cycle 1`, coexistencia Display `89.958 Hz` + UFS RO `6/6` (`18/18` `MATCH`) y recuperación Stock `4.19.157-perf` (`BOOT`/`DTBO`/`6/6` GPT `MATCH`) = **`PASS`**; **`FT6` = `FAIL`** con causa raíz 100 % aislada en `novatek-nt36672c-spi.c:403` (`nvt_verify_hw_crc()` leyendo registros solo-bootloader `0x3F1xx` después de que `nvt_check_reset_state()` ya había arrancado el firmware en SRAM).
+
+
+---
+
+## Actualización Misión 7.39.2 — Parche `0056` y Candidato Offline Privado `E8-DUT-FT2` (2026-12-11)
+
+- **CI run `48726546593`** (`ci/a235m-e8-mission-7.39`, HEAD `8c05d9f`, worktree kernel `khaje-core/sm6225-6.6-e8-touch` HEAD `d73a31cd4`, `56` parches `0001`–`0056` sobre `6.6.163`):
+  - `build`: **`success`** (`7m16s` con `ccache` `87.25 %` direct hits `7 816 / 8 958`), `kernel_release = 6.6.163-00056-gbeac3603fd40`, `1156/1156` `SHA256SUMS` `OK`, `0` warnings `W=1`, `NT36672C core tests: PASS` (4 suites de regresión + ESD handshake + binario real), `7/7` símbolos parche `0056` en `System.map`.
+  - `devicetree`: **`success`** (`4m47s`), `9/9` `dt_binding_check` `rc=0`, `7/7` `dtbs_check` `rc=0`.
+- **Candidato privado local `E8-DUT-FT2` (solo en host `/mnt/khaje-linux`, nunca en Git/GitHub, NO flasheado):**
+  - `boot-e8-dut-ft2-private-linux-6.6.img` (`15 462 400 B`): `c074046118c5dd835f6d9452d7b81c53f57a0fdf6e94e17ca8a82543207ff48b`
+  - `Image.gz` (`6.6.163-00056-gbeac3603fd40`, `15 272 346 B`): `adc87f668273bef020ad565b8fa14b2ec9f244a4c2f863867756a5b6f28bee74`
+  - `initramfs-e6-drm-touch-diag4-private.cpio.gz` (`99 616 B`, `nt36672_a23_csot.bin` `3f5b36e3aeac67a0b3bc89bd7120b28e0f904faf3df2821131606a23b88064ee` verificado): `3f62727c8e1ef80f9b3a364da9f51ef28477f64a46b099ebbe94ee5db9928ad2`
+  - `sm6225-samsung-a235m-e8-dut-ft1-symbols.dtb` (`81 280 B`): `0edfe9ce8b4dcc836b3985837719bf879da864f26586f078eb7ac750e59664b6`
+  - `dtbo-control-e3-g.img` (`4 096 B`): `2758b258a3d342ec730f610f514eec66d94956fc86f2ff8087aa44e9c2b0af6a`
+  - Validaciones offline: `unpack_bootimg` `3/3` `MATCH`, `fdtoverlay` + `libufdt` A12 (`0.000723 s`) + A15 (`0.000862 s`) + Samsung-legacy `repro_harness_dbg`/`ubsan_mem` `PASS` (`slack = +3 870 B`), `20/20` SHA-256 verificados, `9/9` referencias congeladas `EXACT MATCH`.
