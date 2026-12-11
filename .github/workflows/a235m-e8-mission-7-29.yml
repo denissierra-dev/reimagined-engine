@@ -12,7 +12,7 @@ env:
   CCACHE_SLOPPINESS: file_macro,locale,time_macros
   CCACHE_NOHASHDIR: "1"
   CCACHE_BASEDIR: /tmp/linux-6.6
-  EXPECTED_TREE: "bf617dec7d0bb2c9bbdf3f0de1ea7184a34949ab"
+  EXPECTED_TREE: "f9ca87acf24414bbe4b8f42fa21d5dc7bf89fa0d"
 
 jobs:
   build:
