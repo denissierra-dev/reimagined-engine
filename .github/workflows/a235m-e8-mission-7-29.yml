@@ -2,7 +2,7 @@ name: Khaje Core A235M — Mission 7.39 E8-DUT-FT1 OpenTouch Build & DT Validati
 
 on:
   push:
-    branches: [ ci/a235m-e8-mission-7.39 ]
+    branches: [ ci/a235m-e8-mission-7.39, ci/a235m-e8-mission-7.39.6 ]
   workflow_dispatch:
 
 env:
@@ -12,7 +12,7 @@ env:
   CCACHE_SLOPPINESS: file_macro,locale,time_macros
   CCACHE_NOHASHDIR: "1"
   CCACHE_BASEDIR: /tmp/linux-6.6
-  EXPECTED_TREE: "f9ca87acf24414bbe4b8f42fa21d5dc7bf89fa0d"
+  EXPECTED_TREE: "a7462c01eae69022048323b928cf8e8137696112"
 
 jobs:
   build:
@@ -86,6 +86,7 @@ jobs:
               "CONFIG_QCOM_GENI_SE", "CONFIG_SPI_QCOM_GENI", "CONFIG_FW_LOADER",
               "CONFIG_INPUT_EVDEV", "CONFIG_INPUT_TOUCHSCREEN",
               "CONFIG_TOUCHSCREEN_NOVATEK_NT36672C_SPI",
+              "CONFIG_TOUCHSCREEN_NOVATEK_NT36672C_FT4_DIAG", "CONFIG_DEBUG_FS", "CONFIG_PINCTRL_MSM",
               "CONFIG_QRTR", "CONFIG_QRTR_SMD", "CONFIG_RMNET", "CONFIG_BT_HCIUART_QCA",
               "CONFIG_MFD_SPMI_PMIC", "CONFIG_REGULATOR_QCOM_SMD_RPM",
           ]
@@ -139,6 +140,12 @@ jobs:
           mkdir -p "$GITHUB_WORKSPACE/artifacts/modules" "$GITHUB_WORKSPACE/artifacts/logs" "$GITHUB_WORKSPACE/artifacts/dtbs"
           out=/tmp/build
           art="$GITHUB_WORKSPACE/artifacts"
+          grep -qx 'CONFIG_TOUCHSCREEN_NOVATEK_NT36672C_FT4_DIAG=y' "$out/.config"
+          grep -qx 'CONFIG_DEBUG_FS=y' "$out/.config"
+          nm "$out/vmlinux" | grep -q ' nvt_diag_stats_show$'
+          nm "$out/vmlinux" | grep -q ' nvt_diag_snapshot_show$'
+          nm "$out/vmlinux" | grep -q ' msm_gpio34_ft4_show$'
+          nm "$out/vmlinux" | grep -q ' msm_gpio34_ft4_record$'
           for f in arch/arm64/boot/Image arch/arm64/boot/Image.gz vmlinux System.map \
                    Module.symvers modules.order modules.builtin .config \
                    arch/arm64/boot/dts/qcom/sm6225-samsung-a235m.dtb \
