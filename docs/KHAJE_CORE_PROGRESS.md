@@ -202,3 +202,19 @@ Estado global: **Experimental offline completado y compilado (pendiente de prueb
   - **Térmica TSENS (`15 min`):** pico máximo **`35.1 °C`**, final **`32.4–33.6 °C`**.
   - **Recuperación Stock `4.19.157-perf` (`C11`):** `BOOT`/`DTBO` **MATCH**, **`6/6` regiones GPT `sda–sdf` idénticas bit-a-bit**, `pstore = 0`.
 - **Congelación:** **`E8-DU-STABLE` (`d3f1e6a3...`) congelado como referencia oficial de coexistencia OpenDisplay-A23 + OpenUFS-A23 RO.**
+
+
+---
+
+## Misión 7.39 — Integración Offline OpenTouch-A23 y Preparación `E8-DUT-FT1` (2026-12-10 — **PREPARADO OFFLINE / PENDIENTE DE VALIDACIÓN FÍSICA**)
+
+- **Auditoría T5 y reconciliación en worktree aislado `khaje-core/sm6225-6.6-e8-touch` (`ce4e22f82`, parches `0051`–`0055` sobre `E8-DU-STABLE` congelado):**
+  - `0051` (`e4f1fac44`): notificador privado `nt36672c-panel-touch.h` en `panel-novatek-nt36672c-pm6585jb3.c` con replay dirigido a un único `nb` (`s2dps01a01.c` intacto).
+  - `0052` (`5ee078ded`): binding YAML `novatek,nt36672c-spi.yaml` con `$ref: /schemas/spi/spi-peripheral-props.yaml#`.
+  - `0053` (`7a1aaa4bf`): driver `novatek-nt36672c-spi.c` + core/tests host (`nt36672c-core-test` `PASS` contra binario real `nt36672_a23_csot.bin` con `-Werror`), corrigiendo 7 defectos críticos de T5 (especialmente mapa `NT36675` `0x22D00` / `hw_crc=2` / longitudes 3 bytes para `ILM.size = 0x12D17` de 17 bits, secuencia CRC hardware `0x3F133`/`0x3F120`/`0x3F124`, chunk SPI `3968 B` en página `order-0`, e `IRQF_NO_AUTOEN`).
+  - `0054` (`7557b9c39`): DTS base con `i2c0`/`spi0`/`touchscreen@0`/`adreno_smmu` deshabilitados y DTS dedicado `sm6225-samsung-a235m-e8-dut-ft1.dts` con nodos exactos de `E8-DU-STABLE` + `spi0`/`nt36672c_ts` (`qup_spi0_a23_active` `6 mA` / `bias-disable`) y `i2c0`/`gpu`/`adreno_smmu` deshabilitados.
+  - `0055` (`ce4e22f82`): Kconfig `CONFIG_TOUCHSCREEN_NOVATEK_NT36672C_SPI=y` y `CONFIG_INPUT_EVDEV=y`.
+- **Compilación CI `48714636088` (`100 % PASS`):** `6.6.163-00055-g68b2673f4f0e`, **`0` warnings `W=1`**, **`9/9` `dt_binding_check` `rc=0`**, **`7/7` `dtbs_check` `rc=0`**, `KCONFIG AUDIT PASSED`, `NT36672C core tests: PASS`.
+- **Initramfs First Touch (`E6-DRM-TOUCH-DIAG4`, sin firmware privado):** `initramfs-e6-drm-touch-diag4-nofw.cpio.gz` (`ebe9c70c...`), **`62/62` tests host `PASS`**, **`9/9` comandos allowlisted** (`touch_info`, `touch_events`, `touch_test` sobre DRM/KMS+CPU con fondo Khaje Core, Tux saludando, 10 contactos simultáneos, trazos y contadores IRQ/EV/SYN, más todos los comandos Display y UFS RO).
+- **Validación offline `boot-e8-dut-ft1-nofw-linux-6.6.img` (`bf5c4fc1...`):** `unpack_bootimg` 3/3 `MATCH`, `fdtoverlay` + `libufdt` A12/A15 + Samsung-legacy `repro_harness_dbg`/`ubsan_mem` **`PASS` (`slack = +3 870 B`)**, **`25/25` SHA-256 verificados**, `6/6` referencias congeladas `MATCH`.
+- **Estado físico:** **NO VALIDADO FÍSICAMENTE TODAVÍA.** No se flasheó ni reinició el dispositivo; el firmware privado `nt36672_a23_csot.bin` permanece exclusivamente local y pendiente de autorización expresa para staging privado y pruebas `FT1`–`FT12`.

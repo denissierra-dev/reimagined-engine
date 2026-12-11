@@ -166,3 +166,14 @@ Cada componente registra fuente original, licencia, commit fijado, compatibilida
 | Subsistema | Estado físico tras Misión 7.38 (`E8-DU-STABLE`) |
 |---|---|
 | **Coexistencia OpenDisplay-A23 90 Hz + OpenUFS-A23 RO (`E8-DU-STABLE`)** | **VALIDADA FÍSICAMENTE Y CONGELADA (`C1`–`C11` `100 % PASS`)** — `907.44 s` continuos (`723.50 s` bucle estabilidad), **`342/342` SHA-256 `MATCH`**, `869.21 s` (`94.4 %`) en Hibern8, `90.001 / 89.960 / 89.999 Hz`, `drm_penguin` `14.992 / 15.000 fps`, brillo `DCS 0x51 + S2DPS01A01`, reguladores compartidos `L4A` (`use=2`, `880 mV`) y `L18A` (`use=2`, `1104 mV`), SMMU (`0x100`, `0x420/0x421`, `0xf6`, `0xe3`, `0x120`), TSENS `32.4–35.1 °C`, `0` errores UIC/FIFO/SMMU/`host_reset`. |
+
+
+---
+
+## Actualización Misión 7.39 (2026-12-10)
+
+| Subsistema | Fuente / Commits | Estado CI y validación física tras Misión 7.39 (`E8-DUT-FT1`) |
+|---|---|---|
+| **Notificador panel→touch `nt36672c-panel-touch.h` (`panel-novatek-nt36672c-pm6585jb3.c`, Parche `0051`)** | OpenTouch-A23 (`b57fa0e94` / `09e583c77`), auditado y reconciliado en `e4f1fac44` (GPL-2.0) | **COMPILADO CI `48714636088` (`W=1` `0` warnings) — VALIDACIÓN FÍSICA PENDIENTE (`FT1`–`FT12`)**; replay dirigido a único `nb` para evitar re-invocar clientes previos. |
+| **Controlador táctil `novatek-nt36672c-spi.c` + binding `novatek,nt36672c-spi.yaml` (Parches `0052`–`0055`)** | OpenTouch-A23 (`b57fa0e94` / `09e583c77`), corregido con 7 fixes T5 en `5ee078ded`–`ce4e22f82` (GPL-2.0) | **COMPILADO CI `48714636088` (`W=1` `0` warnings, `dt_binding_check` `9/9`, `dtbs_check` `7/7`, `nt36672c-core-test` `PASS` contra `nt36672_a23_csot.bin` real) — VALIDACIÓN FÍSICA PENDIENTE (`FT1`–`FT12`)**; descarga exclusiva a SRAM (sin operaciones flash/NVM). |
+| **OpenGPU G4 (`2339640b6`, `adreno_smmu` / `gpucc` / Adreno 610)** | Auditoría de solo lectura de `integration/a23-6.6-opengpu-g4` (`48aee3683^..2339640b6`) | **DESHABILITADO DELIBERADAMENTE** — adoptado únicamente `&adreno_smmu { status = "disabled"; };` (`53d699ce4`) como medida defensiva; GPU y `gpucc` inactivos. |

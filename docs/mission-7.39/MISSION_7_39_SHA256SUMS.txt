@@ -1,0 +1,36 @@
+# MISSION_7_39_SHA256SUMS.txt — OpenTouch-A23 Integration & E8-DUT-FT1 Candidate (2026-12-10)
+
+# === Candidato E8-DUT-FT1 (offline, sin blob propietario; CI run 48714636088, 6.6.163-00055-g68b2673f4f0e) ===
+bf5c4fc115b5edc02c7af3681f74780776af3f687afae22c2fefd85acf42f34e  /mnt/khaje-linux/home/KhajeCore-A23/first-boot/mission-7.39/candidates/boot-e8-dut-ft1-nofw-linux-6.6.img
+2758b258a3d342ec730f610f514eec66d94956fc86f2ff8087aa44e9c2b0af6a  /mnt/khaje-linux/home/KhajeCore-A23/first-boot/mission-7.39/candidates/dtbo-control-e3-g.img
+355dc21c7a592f4eefbae8d44b7c6c7c59f93854f9154801eac624259d4c4918  /mnt/khaje-linux/home/KhajeCore-A23/first-boot/mission-7.39/candidates/Image.gz
+0edfe9ce8b4dcc836b3985837719bf879da864f26586f078eb7ac750e59664b6  /mnt/khaje-linux/home/KhajeCore-A23/first-boot/mission-7.39/candidates/sm6225-samsung-a235m-e8-dut-ft1-symbols.dtb
+ebe9c70c9f9216029d165dff82406e4c455a5669a0665e929ccda30e54d9ed0d  /mnt/khaje-linux/home/KhajeCore-A23/first-boot/mission-7.39/candidates/initramfs-e6-drm-touch-diag4-nofw.cpio.gz
+7e8b2a1741883df3661ce913444603687965f7c47b4714d92af56231f37f3627  /mnt/khaje-linux/home/KhajeCore-A23/first-boot/mission-7.39/stage_private_fw_initramfs.sh
+
+# === Parches OpenTouch-A23 reconciliados (0051-0055 en ci/a235m-e8-mission-7.39 @ e6da926) ===
+cd05efe4e39637523e11d1b8a17a98167282fe4ad0223db149f9ff4f5078fd97  /mnt/khaje-linux/home/KhajeCore-A23/worktrees/ci-repo-e8-touch/patches-e8/0051-drm-panel-nt36672c-pm6585jb3-add-private-touch-power.patch
+d6d4e5430e55e865bbd3f66ce81bb1aaec4ee10a9d81c17fca4335000f62b4d0  /mnt/khaje-linux/home/KhajeCore-A23/worktrees/ci-repo-e8-touch/patches-e8/0052-dt-bindings-input-touchscreen-add-Novatek-NT36672C-S.patch
+844d8cd67bd86336465e9e9150cba6601e82fb16e10941296d80bac1b5af5f1b  /mnt/khaje-linux/home/KhajeCore-A23/worktrees/ci-repo-e8-touch/patches-e8/0053-input-touchscreen-add-audited-Novatek-NT36672C-SPI-d.patch
+ac43103e4c47d1c0b1129ce548a85aac64302108158b492977d152fdaa245b24  /mnt/khaje-linux/home/KhajeCore-A23/worktrees/ci-repo-e8-touch/patches-e8/0054-arm64-dts-qcom-sm6225-a235m-stage-OpenTouch-SPI0-bin.patch
+ef07e86e4c53246c1a76699ca282eaea9acaf337d5fc13989f4d6b457d8230e8  /mnt/khaje-linux/home/KhajeCore-A23/worktrees/ci-repo-e8-touch/patches-e8/0055-arm64-configs-khaje-core-a235m-enable-built-in-NT366.patch
+
+# === Informes técnicos de Misión 7.39 ===
+e503405d7bd9c7ec744006a5a1231fd9a5feb1d9e52da3783fd702b78c933ad6  /mnt/khaje-linux/home/KhajeCore-A23/first-boot/mission-7.39/MISSION_7_39_REPORT.md
+0504d27a912cdad48c56b4bf641be3d5315dac65f76a4a53132b0d7c1dc9a805  /mnt/khaje-linux/home/KhajeCore-A23/first-boot/mission-7.39/OPENTOUCH_INTEGRATION_REPORT.md
+0a311b7ef1ae2bd32fab9ae821e4f5fce3e6935570a84e08e259dec99f00fdba  /mnt/khaje-linux/home/KhajeCore-A23/first-boot/mission-7.39/OPENTOUCH_GENI_SPI_AUDIT.md
+544a6e921b835ec32fce19be2dde1b325f809939e5a3026bdee9153e71305a29  /mnt/khaje-linux/home/KhajeCore-A23/first-boot/mission-7.39/OPENTOUCH_IRQ_VALIDATION_REPORT.md
+b327210740863c8a1d85a18a81715a6342f335c76409be4c91030d14a6cc4634  /mnt/khaje-linux/home/KhajeCore-A23/first-boot/mission-7.39/OPENTOUCH_DISPLAY_COORDINATION.md
+d88f93aba7e7b5de3c83b248b760fc9fdac6ecf47759ed7d29a08188e83fb288  /mnt/khaje-linux/home/KhajeCore-A23/first-boot/mission-7.39/OPENTOUCH_FIRMWARE_SAFETY_REPORT.md
+1fcfd109687be3a34234ca9d31c44d3977027daeb6546a44a2507f150e427da8  /mnt/khaje-linux/home/KhajeCore-A23/first-boot/mission-7.39/OPENTOUCH_FIRST_TOUCH_TEST_PLAN.md
+b054dfa47caff6ef0f339ca072bfe5537e10b0f961f8266f68c82142b4e344aa  /mnt/khaje-linux/home/KhajeCore-A23/first-boot/mission-7.39/E8_DUT_FT1_BOOT_READINESS.md
+
+# === Referencias congeladas y respaldos Stock 4.19.157 preservados intactos ===
+d3f1e6a37dc10429b54c7e0b67417a73b2d16d5e02bec67cc8ed380c6b124829  /mnt/khaje-linux/home/KhajeCore-A23/first-boot/mission-7.38/candidates/boot-e8-du-stable-linux-6.6.img
+51c5f1e3e2ed247bea02179b76eb61f0b7bac4167a0628bcda0edf272967c1ef  /mnt/khaje-linux/home/KhajeCore-A23/first-boot/mission-7.37/candidates/boot-e8-d-drm-diag7-linux-6.6.img
+28c450c2124670dbfe80577fb706ad716819d312d57b4fa9ab3254d68e45973a  /mnt/khaje-linux/home/KhajeCore-A23/first-boot/mission-7.35.2/candidates/boot-e8-u5-ro-linux-6.6.img
+fdf5835166de0260fe6d7b4ee54fdb82544dda6202a6de43b9444ba52f88274f  /mnt/khaje-linux/home/KhajeCore-A23/first-boot/backup-live-2026-12-04/boot.img
+9d490f7e2d69d87ed84a59f6d53437a8bc685bfde4f6a822d057af6bfcf98a8b  /mnt/khaje-linux/home/KhajeCore-A23/first-boot/backup-live-2026-12-04/dtbo.img
+
+# === Referencia local de firmware privado (NO redistribuido, solo lectura en kernel-4.19.157) ===
+3f5b36e3aeac67a0b3bc89bd7120b28e0f904faf3df2821131606a23b88064ee  /mnt/khaje-linux/home/kernel-4.19.157/firmware/tsp_novatek/nt36672_a23_csot.bin

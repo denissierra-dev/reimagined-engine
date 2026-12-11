@@ -196,3 +196,20 @@ La compilación exitosa de `Image`, módulos y `sm6225-samsung-a235m.dtb` confir
   - `initramfs-e6-drm-diag3.cpio.gz` (`6/6` cmds): `b0bb12f47dbc959abda755ef5c54db53cd95f496c281a2843fe08a8328f7be8b`
   - `dtbo-control-e3-g.img`: `2758b258a3d342ec730f610f514eec66d94956fc86f2ff8087aa44e9c2b0af6a`
 - **Candidatos previos preservados intactos:** `E8-U5-RO` (`28c450c2...`), `E8-D-DRM-DIAG1..DIAG7` (`51c5f1e3...`).
+
+
+---
+
+## Actualización Misión 7.39 — Integración Offline OpenTouch-A23 y Candidato `E8-DUT-FT1` (2026-12-10)
+
+- **CI run `48714636088`** (`ci/a235m-e8-mission-7.39`, HEAD `e6da926`, worktree kernel `khaje-core/sm6225-6.6-e8-touch` HEAD `ce4e22f82`, `55` parches `0001`–`0055` sobre `6.6.163`):
+  - `build`: **`success`** (`53m20s`, `ccache` poblado `0.9 GB` / `8 958` llamadas), `kernel_release = 6.6.163-00055-g68b2673f4f0e`, `modules_count = 1130`, `exported_symbols = 19400`, `KCONFIG AUDIT PASSED (50 =y, 7 =m, 4 ICE unset)`, `NT36672C core tests: PASS`, **`0` warnings `W=1`** en OpenTouch/OpenDisplay, `7/7` símbolos OpenTouch/notificador presentes en `System.map`.
+  - `devicetree`: **`success`** (`4m16s`), **`9/9` `dt_binding_check` `rc=0`** (`novatek,nt36672c-spi`), **`7/7` `dtbs_check` `rc=0`** (`0` diagnósticos en `spi0`/`touchscreen@0`).
+- **Artefactos offline `E8-DUT-FT1` (sin firmware privado en Git/GitHub; `unpack_bootimg` 3/3 `MATCH`, `fdtoverlay` + `libufdt` A12/A15 + Samsung-legacy `repro_harness_dbg`/`ubsan_mem` `PASS`, `slack = +3 870 B`):**
+  - `boot-e8-dut-ft1-nofw-linux-6.6.img`: `bf5c4fc115b5edc02c7af3681f74780776af3f687afae22c2fefd85acf42f34e` (`15 388 672 B`)
+  - `Image.gz` (`6.6.163-00055-g68b2673f4f0e`): `355dc21c7a592f4eefbae8d44b7c6c7c59f93854f9154801eac624259d4c4918` (`15 268 115 B`)
+  - `sm6225-samsung-a235m-e8-dut-ft1-symbols.dtb`: `0edfe9ce8b4dcc836b3985837719bf879da864f26586f078eb7ac750e59664b6` (`81 280 B`)
+  - `initramfs-e6-drm-touch-diag4-nofw.cpio.gz` (`9/9` cmds, `62/62` tests host): `ebe9c70c9f9216029d165dff82406e4c455a5669a0665e929ccda30e54d9ed0d` (`32 130 B`)
+  - `dtbo-control-e3-g.img`: `2758b258a3d342ec730f610f514eec66d94956fc86f2ff8087aa44e9c2b0af6a` (`4 096 B`)
+- **Staging privado local (pendiente de autorización expresa):** `stage_private_fw_initramfs.sh` validado en dry-run contra `/mnt/khaje-linux/home/kernel-4.19.157/firmware/tsp_novatek/nt36672_a23_csot.bin` (`139 264 B`, `3f5b36e3aeac67a0a3bc89bd7120b28e0f904faf3df2821131606a23b88064ee`).
+- **Referencias congeladas verificadas bit-a-bit (`6/6 EXACT MATCH`):** `E8-DU-STABLE` (`d3f1e6a3...`), `E8-D-DRM-DIAG7` (`51c5f1e3...`), `E8-U5-RO` (`28c450c2...`), Stock `boot.img` (`fdf58351...`), Stock `dtbo.img` (`9d490f7e...`), `dtbo-control-e3-g.img` (`2758b258...`).

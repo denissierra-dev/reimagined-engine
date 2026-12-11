@@ -161,3 +161,18 @@ Khaje Core permanece estrictamente en **estado experimental offline**. Ningún c
   - Integrar los cambios mínimos del DTB de `E8-DU-STABLE` (`&dispcc`, `&qupv3_id_0`, `&gpi_dma0` en in-tree `sm6225-samsung-a235m-e8-du.dts`).
   - Evaluar siguiente subsistema (p. ej. OpenTouch / entrada táctil, o arranque de userspace mínimo sobre UFS RO).
 - **Subsistemas todavía deshabilitados y fuera de alcance:** OpenTouch, OpenGPU (Adreno 610), ICE, Bluetooth, MPSS/OpenModem, audio, cámara.
+
+
+---
+
+## Actualización Misión 7.39 (2026-12-10)
+
+- **Cerrado (auditoría T5 + reconciliación `0051`–`0055` + CI `48714636088` + validación offline `E8-DUT-FT1`):**
+  - Corregidos 7 defectos bloqueantes heredados de `b57fa0e94`/`09e583c77` (Makefile omitido, doble `nvt_get_le32`, `select INPUT_MT`, mapa de memoria `NT36675` `0x22D00`/`hw_crc=2`/longitud 3 bytes para ILM de 17 bits `0x12D17`, verificación CRC hardware `0x3F133`/`0x3F120`/`0x3F124`, chunk SPI `3968 B` + `qup_spi0_a23_active` `6 mA`/`bias-disable` + `IRQF_NO_AUTOEN`, `$ref` YAML y replay selectivo del notificador).
+  - Auditado OpenGPU G4 (`2339640b6`) sin activar GPU ni `adreno_smmu`; adoptado `&adreno_smmu { status = "disabled"; };` de `53d699ce4`.
+  - Empaquetado offline limpio `boot-e8-dut-ft1-nofw-linux-6.6.img` (`bf5c4fc1...`) con `E6-DRM-TOUCH-DIAG4` (`9/9` comandos allowlisted, `62/62` pruebas host) y `4/4` motores overlay (`slack = +3 870 B`).
+- **Pendiente (requiere autorización expresa antes de tocar el teléfono):**
+  1. Reconectar el SM-A235M vía USB/ADB para re-verificar en vivo Stock `4.19.157-perf`, `6/6` regiones GPT y diagnóstico opcional de solo lectura KernelSU sobre `spi0.0` (`4a80000.spi`).
+  2. Autorizar la ejecución local de `stage_private_fw_initramfs.sh --authorized` dentro de `/mnt/khaje-linux` para incorporar `/lib/firmware/tsp_novatek/nt36672_a23_csot.bin` (`3f5b36e3...`) exclusivamente en el initramfs privado `boot-e8-dut-ft1-private-linux-6.6.img` (nunca en Git/GitHub).
+  3. Ejecutar la validación física controlada **T6 (`FT1`–`FT12`)** flasheando exclusivamente `--BOOT` y `--DTBO` (`dtbo-control-e3-g.img`), incluyendo confirmación empírica FIFO vs GPI DMA en GENI SE0 y captura de eventos reales en Linux 6.6.
+- **Subsistemas todavía deshabilitados y fuera de alcance:** OpenGPU (Adreno 610 / `adreno_smmu` / `gpucc`), `i2c0`, ICE, escritura UFS, Bluetooth, MPSS/OpenModem, audio, cámara.
