@@ -1,0 +1,460 @@
+From ffa2efbf3808c953061b4bc46f8de9feed39dbf0 Mon Sep 17 00:00:00 2001
+From: OpenTouch FT5 Integration <opentouch-ft5@localhost>
+Date: Fri, 11 Dec 2026 17:43:37 -0600
+Subject: [PATCH] input: add bounded IRQ-independent FT5 diagnostics
+
+---
+ .../input/touchscreen/novatek-nt36672c-spi.c  | 190 ++++++++++++++++++
+ drivers/pinctrl/qcom/pinctrl-msm.c            | 139 +++++++++++++
+ 2 files changed, 329 insertions(+)
+
+diff --git a/drivers/input/touchscreen/novatek-nt36672c-spi.c b/drivers/input/touchscreen/novatek-nt36672c-spi.c
+index f3c1ff739..b39edfcdd 100644
+--- a/drivers/input/touchscreen/novatek-nt36672c-spi.c
++++ b/drivers/input/touchscreen/novatek-nt36672c-spi.c
+@@ -27,6 +27,7 @@
+ #include <linux/spinlock.h>
+ #include <linux/spi/spi.h>
+ #include <linux/seq_file.h>
++#include <linux/uaccess.h>
+ 
+ #include "novatek-nt36672c-core.h"
+ 
+@@ -96,6 +97,8 @@ struct nvt_ts {
+ 	bool irq_enabled;
+ #ifdef CONFIG_TOUCHSCREEN_NOVATEK_NT36672C_FT4_DIAG
+ 	struct dentry *diag_dir;
++	struct dentry *diag_probe_file;
++	struct dentry *diag_control_file;
+ 	atomic64_t diag_irq_count, diag_spi_reads, diag_spi_errors, diag_spi_bytes;
+ 	atomic64_t diag_valid_frames, diag_bad_frames, diag_esd_frames;
+ 	atomic64_t diag_boot_ready_ns, diag_irq_enable_ns;
+@@ -107,6 +110,17 @@ struct nvt_ts {
+ 	bool diag_fw_info_valid;
+ 	u8 diag_bad_packet[NVT_POINT_DATA_LEN];
+ 	bool diag_have_bad_packet;
++	char diag_probe_kind[8];
++	int diag_probe_ret;
++	u64 diag_probe_start_ns;
++	u64 diag_probe_end_ns;
++	u8 diag_live_reset;
++	u8 diag_live_fw[16];
++	bool diag_live_fw_valid;
++	u8 diag_probe_packet[NVT_POINT_DATA_LEN + 1];
++	bool diag_probe_checksum_valid;
++	bool diag_probe_decode_valid;
++	u32 diag_probe_contacts;
+ #endif
+ };
+ 
+@@ -810,6 +824,159 @@ static int nvt_diag_snapshot_show(struct seq_file *s, void *unused)
+ 	return 0;
+ }
+ 
++/*
++ * Live RESET_STATE/FWINFO reads use only the same EVENT_MAP offsets used by
++ * Samsung nvt_check_fw_reset_state()/nvt_get_fw_info(). The page selector is
++ * a documented SPI protocol write; it is serialized with IRQ and lifecycle
++ * traffic and restored to EVENT_BUF_ADDR afterwards.
++ */
++static int nvt_diag_live_read(struct nvt_ts *ts)
++{
++	u8 reset[5] = { }, fw[16] = { };
++	struct nvt_fw_info info;
++	u32 event;
++	int ret;
++
++	mutex_lock(&ts->lifecycle_lock);
++	if (!ts->panel_powered || ts->suspended || !ts->profile) {
++		ret = -EHOSTDOWN;
++		goto out_lifecycle;
++	}
++	event = ts->profile->event_buf_addr;
++	mutex_lock(&ts->lock);
++	ts->diag_probe_start_ns = ktime_get_boottime_ns();
++	ret = nvt_read_mem(ts, event | NVT_EVENT_RESET, reset, sizeof(reset));
++	if (!ret)
++		ret = nvt_read_mem(ts, event | NVT_EVENT_FWINFO, fw, sizeof(fw));
++	{
++		int page_ret = nvt_set_page(ts, event);
++		if (!ret)
++			ret = page_ret;
++	}
++	ts->diag_probe_end_ns = ktime_get_boottime_ns();
++	if (!ret) {
++		ts->diag_live_reset = reset[0];
++		memcpy(ts->diag_live_fw, fw, sizeof(fw));
++		ts->diag_live_fw_valid = !nvt_parse_fw_info(fw, &info);
++	}
++	strscpy(ts->diag_probe_kind, "live", sizeof(ts->diag_probe_kind));
++	ts->diag_probe_ret = ret;
++	mutex_unlock(&ts->lock);
++out_lifecycle:
++	mutex_unlock(&ts->lifecycle_lock);
++	return ret;
++}
++
++/*
++ * Isolated one-shot packet probe. The Samsung event-buffer address and the
++ * exact 108-byte read are used. IRQ is synchronously masked during the read;
++ * a pending/current touch frame may therefore be consumed without evdev
++ * reporting. Run this only as a separate diagnostic phase, never as a normal
++ * touch test. IRQ state is restored exactly to its prior enabled state.
++ */
++static int nvt_diag_packet_read(struct nvt_ts *ts)
++{
++	struct nvt_contact contacts[NVT_CORE_MAX_CONTACTS];
++	unsigned int i, active = 0, sum = 0;
++	bool restore_irq;
++	int ret;
++
++	mutex_lock(&ts->lifecycle_lock);
++	if (!ts->panel_powered || ts->suspended || !ts->profile) {
++		ret = -EHOSTDOWN;
++		goto out_lifecycle;
++	}
++	restore_irq = ts->irq_enabled;
++	if (restore_irq) {
++		disable_irq(ts->spi->irq);
++		ts->irq_enabled = false;
++	}
++	mutex_lock(&ts->lock);
++	ts->diag_probe_start_ns = ktime_get_boottime_ns();
++	ts->diag_probe_packet[0] = 0;
++	ret = nvt_read_mem(ts, ts->profile->event_buf_addr,
++			   ts->diag_probe_packet + 1, NVT_POINT_DATA_LEN);
++	if (!ret) {
++		for (i = 1; i <= 65; i++)
++			sum += ts->diag_probe_packet[i];
++		ts->diag_probe_checksum_valid = !(sum & 0xff);
++		ts->diag_probe_decode_valid = nvt_decode_frame_limits(
++			ts->diag_probe_packet, sizeof(ts->diag_probe_packet),
++			ts->fw_abs_x_max, ts->fw_abs_y_max, contacts);
++		if (ts->diag_probe_decode_valid)
++			for (i = 0; i < NVT_CORE_MAX_CONTACTS; i++)
++				active += contacts[i].active;
++		ts->diag_probe_contacts = active;
++	}
++	ts->diag_probe_end_ns = ktime_get_boottime_ns();
++	strscpy(ts->diag_probe_kind, "packet", sizeof(ts->diag_probe_kind));
++	ts->diag_probe_ret = ret;
++	mutex_unlock(&ts->lock);
++	if (restore_irq) {
++		ts->irq_enabled = true;
++		enable_irq(ts->spi->irq);
++	}
++out_lifecycle:
++	mutex_unlock(&ts->lifecycle_lock);
++	return ret;
++}
++
++static ssize_t nvt_diag_control_write(struct file *file,
++				      const char __user *ubuf,
++				      size_t count, loff_t *ppos)
++{
++	struct nvt_ts *ts = file_inode(file)->i_private;
++	char cmd[16];
++	int ret;
++
++	if (!count || count >= sizeof(cmd))
++		return -EINVAL;
++	if (copy_from_user(cmd, ubuf, count))
++		return -EFAULT;
++	cmd[count] = '\0';
++	strim(cmd);
++	if (!strcmp(cmd, "live"))
++		ret = nvt_diag_live_read(ts);
++	else if (!strcmp(cmd, "packet"))
++		ret = nvt_diag_packet_read(ts);
++	else
++		return -EINVAL;
++	return ret ? ret : count;
++}
++
++static int nvt_diag_probe_show(struct seq_file *s, void *unused)
++{
++	struct nvt_ts *ts = s->private;
++	unsigned int i;
++
++	mutex_lock(&ts->lock);
++	seq_printf(s, "kind=%s ret=%d start_ns=%llu end_ns=%llu duration_ns=%llu\n",
++		   ts->diag_probe_kind, ts->diag_probe_ret,
++		   ts->diag_probe_start_ns, ts->diag_probe_end_ns,
++		   ts->diag_probe_end_ns - ts->diag_probe_start_ns);
++	if (!strcmp(ts->diag_probe_kind, "live")) {
++		seq_printf(s, "live_reset_state=0x%02x fwinfo_valid=%u fwinfo=",
++			   ts->diag_live_reset, ts->diag_live_fw_valid);
++		for (i = 0; i < sizeof(ts->diag_live_fw); i++)
++			seq_printf(s, "%02x", ts->diag_live_fw[i]);
++		seq_putc(s, '\n');
++	} else if (!strcmp(ts->diag_probe_kind, "packet")) {
++		seq_printf(s, "checksum_valid=%u decode_valid=%u contacts=%u packet=",
++			   ts->diag_probe_checksum_valid,
++			   ts->diag_probe_decode_valid, ts->diag_probe_contacts);
++		for (i = 0; i < sizeof(ts->diag_probe_packet); i++)
++			seq_printf(s, "%02x", ts->diag_probe_packet[i]);
++		seq_putc(s, '\n');
++	}
++	mutex_unlock(&ts->lock);
++	return 0;
++}
++
++static int nvt_diag_probe_open(struct inode *inode, struct file *file)
++{
++	return single_open(file, nvt_diag_probe_show, inode->i_private);
++}
++
+ static int nvt_diag_stats_open(struct inode *inode, struct file *file)
+ {
+ 	return single_open(file, nvt_diag_stats_show, inode->i_private);
+@@ -830,6 +997,15 @@ static const struct file_operations nvt_diag_snapshot_fops = {
+ 	.read = seq_read, .llseek = seq_lseek, .release = single_release,
+ };
+ 
++static const struct file_operations nvt_diag_probe_fops = {
++	.owner = THIS_MODULE, .open = nvt_diag_probe_open,
++	.read = seq_read, .llseek = seq_lseek, .release = single_release,
++};
++
++static const struct file_operations nvt_diag_control_fops = {
++	.owner = THIS_MODULE, .write = nvt_diag_control_write,
++};
++
+ static int nvt_diag_init(struct nvt_ts *ts)
+ {
+ 	struct dentry *entry;
+@@ -850,6 +1026,20 @@ static int nvt_diag_init(struct nvt_ts *ts)
+ 		debugfs_remove_recursive(ts->diag_dir);
+ 		return entry ? PTR_ERR(entry) : -ENOMEM;
+ 	}
++	entry = debugfs_create_file("probe", 0400, ts->diag_dir, ts,
++				    &nvt_diag_probe_fops);
++	if (IS_ERR_OR_NULL(entry)) {
++		debugfs_remove_recursive(ts->diag_dir);
++		return entry ? PTR_ERR(entry) : -ENOMEM;
++	}
++	ts->diag_probe_file = entry;
++	entry = debugfs_create_file("control", 0200, ts->diag_dir, ts,
++				    &nvt_diag_control_fops);
++	if (IS_ERR_OR_NULL(entry)) {
++		debugfs_remove_recursive(ts->diag_dir);
++		return entry ? PTR_ERR(entry) : -ENOMEM;
++	}
++	ts->diag_control_file = entry;
+ 	return 0;
+ }
+ #endif
+diff --git a/drivers/pinctrl/qcom/pinctrl-msm.c b/drivers/pinctrl/qcom/pinctrl-msm.c
+index 4d2ed26b1..5a8d0558f 100644
+--- a/drivers/pinctrl/qcom/pinctrl-msm.c
++++ b/drivers/pinctrl/qcom/pinctrl-msm.c
+@@ -13,6 +13,7 @@
+ #include <linux/ktime.h>
+ #include <linux/log2.h>
+ #include <linux/module.h>
++#include <linux/mutex.h>
+ #include <linux/of.h>
+ #include <linux/platform_device.h>
+ #include <linux/pm.h>
+@@ -21,6 +22,7 @@
+ #include <linux/seq_file.h>
+ #include <linux/slab.h>
+ #include <linux/spinlock.h>
++#include <linux/uaccess.h>
+ 
+ #include <linux/pinctrl/machine.h>
+ #include <linux/pinctrl/pinconf-generic.h>
+@@ -39,6 +41,7 @@
+ #define MAX_NR_TILES 4
+ #define PS_HOLD_OFFSET 0x820
+ #define MSM_GPIO34_FT4_SAMPLES 32
++#define MSM_GPIO34_FT5_MAX_SAMPLES 2048
+ 
+ #ifdef CONFIG_TOUCHSCREEN_NOVATEK_NT36672C_FT4_DIAG
+ struct msm_gpio34_ft4_sample {
+@@ -49,6 +52,13 @@ struct msm_gpio34_ft4_sample {
+ 	u32 status;
+ 	bool enabled;
+ };
++
++struct msm_gpio34_ft5_sample {
++	u64 time_ns;
++	u32 input;
++	u32 cfg;
++	u32 status;
++};
+ #endif
+ 
+ /**
+@@ -93,11 +103,21 @@ struct msm_pinctrl {
+ 	void __iomem *regs[MAX_NR_TILES];
+ 	u32 phys_base[MAX_NR_TILES];
+ 	struct dentry *ft4_diag_file;
++	struct dentry *ft5_diag_file;
++	struct dentry *ft5_capture_file;
+ #ifdef CONFIG_TOUCHSCREEN_NOVATEK_NT36672C_FT4_DIAG
+ 	raw_spinlock_t ft4_diag_lock;
+ 	struct msm_gpio34_ft4_sample ft4_diag_samples[MSM_GPIO34_FT4_SAMPLES];
+ 	u32 ft4_diag_head;
+ 	u32 ft4_diag_count;
++	struct mutex ft5_capture_lock;
++	struct msm_gpio34_ft5_sample *ft5_samples;
++	u32 ft5_sample_count;
++	u32 ft5_transition_count;
++	u32 ft5_pending_count;
++	u32 ft5_hz;
++	u32 ft5_duration_ms;
++	int ft5_status;
+ #endif
+ };
+ 
+@@ -206,6 +226,101 @@ static const struct file_operations msm_gpio34_ft4_fops = {
+ 	.owner = THIS_MODULE, .open = msm_gpio34_ft4_open,
+ 	.read = seq_read, .llseek = seq_lseek, .release = single_release,
+ };
++
++static int msm_gpio34_ft5_show(struct seq_file *s, void *unused)
++{
++	struct msm_pinctrl *pctrl = s->private;
++	u32 i;
++
++	mutex_lock(&pctrl->ft5_capture_lock);
++	seq_printf(s, "samples=%u transitions=%u pending_samples=%u duration_ms=%u requested_hz=%u status=%d source=TLMM logical input; not an electrical measurement\n",
++		   pctrl->ft5_sample_count, pctrl->ft5_transition_count,
++		   pctrl->ft5_pending_count, pctrl->ft5_duration_ms,
++		   pctrl->ft5_hz, pctrl->ft5_status);
++	for (i = 0; i < pctrl->ft5_sample_count; i++)
++		seq_printf(s, "sample time_ns=%llu input=%u intr_cfg=0x%08x intr_status=0x%08x\n",
++			   pctrl->ft5_samples[i].time_ns,
++			   pctrl->ft5_samples[i].input,
++			   pctrl->ft5_samples[i].cfg,
++			   pctrl->ft5_samples[i].status);
++	mutex_unlock(&pctrl->ft5_capture_lock);
++	return 0;
++}
++
++static int msm_gpio34_ft5_open(struct inode *inode, struct file *file)
++{
++	return single_open(file, msm_gpio34_ft5_show, inode->i_private);
++}
++
++/* A bounded, operator-triggered TLMM read. No register is written. */
++static ssize_t msm_gpio34_ft5_capture_write(struct file *file,
++						    const char __user *ubuf,
++						    size_t count, loff_t *ppos)
++{
++	struct msm_pinctrl *pctrl = file_inode(file)->i_private;
++	const struct msm_pingroup *g;
++	char input[32];
++	unsigned int duration_ms, hz, n, i, prev = 2;
++	int ret;
++
++	if (!count || count >= sizeof(input))
++		return -EINVAL;
++	if (copy_from_user(input, ubuf, count))
++		return -EFAULT;
++	input[count] = '\0';
++	if (sscanf(input, "%u %u", &duration_ms, &hz) != 2 ||
++	    duration_ms < 100 || duration_ms > 2048 || hz < 10 || hz > 1000)
++		return -EINVAL;
++	n = DIV_ROUND_UP(duration_ms * hz, 1000);
++	if (!n || n > MSM_GPIO34_FT5_MAX_SAMPLES)
++		return -EINVAL;
++	if (pctrl->soc->ngroups <= 34)
++		return -ENODEV;
++	g = &pctrl->soc->groups[34];
++
++	if (!mutex_trylock(&pctrl->ft5_capture_lock))
++		return -EBUSY;
++	pctrl->ft5_sample_count = 0;
++	pctrl->ft5_transition_count = 0;
++	pctrl->ft5_pending_count = 0;
++	pctrl->ft5_duration_ms = duration_ms;
++	pctrl->ft5_hz = hz;
++	pctrl->ft5_status = 0;
++	for (i = 0; i < n; i++) {
++		struct msm_gpio34_ft5_sample *sample = &pctrl->ft5_samples[i];
++		unsigned long flags;
++		u32 io;
++
++		raw_spin_lock_irqsave(&pctrl->lock, flags);
++		io = msm_readl_io(pctrl, g);
++		sample->input = !!(io & BIT(g->in_bit));
++		sample->cfg = msm_readl_intr_cfg(pctrl, g);
++		sample->status = msm_readl_intr_status(pctrl, g);
++		raw_spin_unlock_irqrestore(&pctrl->lock, flags);
++		sample->time_ns = ktime_get_boottime_ns();
++		if (prev < 2 && sample->input != prev)
++			pctrl->ft5_transition_count++;
++		if (sample->status & BIT(g->intr_status_bit))
++			pctrl->ft5_pending_count++;
++		prev = sample->input;
++		pctrl->ft5_sample_count++;
++		if (i + 1 < n)
++			usleep_range(DIV_ROUND_UP(1000000, hz),
++				     DIV_ROUND_UP(1000000, hz) + 100);
++	}
++	ret = count;
++	mutex_unlock(&pctrl->ft5_capture_lock);
++	return ret;
++}
++
++static const struct file_operations msm_gpio34_ft5_fops = {
++	.owner = THIS_MODULE, .open = msm_gpio34_ft5_open,
++	.read = seq_read, .llseek = seq_lseek, .release = single_release,
++};
++
++static const struct file_operations msm_gpio34_ft5_capture_fops = {
++	.owner = THIS_MODULE, .write = msm_gpio34_ft5_capture_write,
++};
+ #endif
+ 
+ static void msm_ack_intr_status(struct msm_pinctrl *pctrl,
+@@ -1654,6 +1769,12 @@ int msm_pinctrl_probe(struct platform_device *pdev,
+ 	raw_spin_lock_init(&pctrl->lock);
+ #ifdef CONFIG_TOUCHSCREEN_NOVATEK_NT36672C_FT4_DIAG
+ 	raw_spin_lock_init(&pctrl->ft4_diag_lock);
++	mutex_init(&pctrl->ft5_capture_lock);
++	pctrl->ft5_samples = devm_kcalloc(&pdev->dev,
++					 MSM_GPIO34_FT5_MAX_SAMPLES,
++					 sizeof(*pctrl->ft5_samples), GFP_KERNEL);
++	if (!pctrl->ft5_samples)
++		return -ENOMEM;
+ #endif
+ 
+ 	if (soc_data->tiles) {
+@@ -1704,6 +1825,22 @@ int msm_pinctrl_probe(struct platform_device *pdev,
+ 		gpiochip_remove(&pctrl->chip);
+ 		return ret;
+ 	}
++	pctrl->ft5_diag_file = debugfs_create_file("gpio34_ft5", 0400, NULL,
++						   pctrl, &msm_gpio34_ft5_fops);
++	pctrl->ft5_capture_file = debugfs_create_file("gpio34_ft5_capture", 0200,
++						       NULL, pctrl,
++						       &msm_gpio34_ft5_capture_fops);
++	if (IS_ERR_OR_NULL(pctrl->ft5_diag_file) ||
++	    IS_ERR_OR_NULL(pctrl->ft5_capture_file)) {
++		ret = -ENOMEM;
++		if (!IS_ERR_OR_NULL(pctrl->ft5_diag_file))
++			debugfs_remove(pctrl->ft5_diag_file);
++		if (!IS_ERR_OR_NULL(pctrl->ft5_capture_file))
++			debugfs_remove(pctrl->ft5_capture_file);
++		debugfs_remove(pctrl->ft4_diag_file);
++		gpiochip_remove(&pctrl->chip);
++		return ret;
++	}
+ #endif
+ 
+ 	platform_set_drvdata(pdev, pctrl);
+@@ -1720,6 +1857,8 @@ void msm_pinctrl_remove(struct platform_device *pdev)
+ 
+ #ifdef CONFIG_TOUCHSCREEN_NOVATEK_NT36672C_FT4_DIAG
+ 	debugfs_remove(pctrl->ft4_diag_file);
++	debugfs_remove(pctrl->ft5_diag_file);
++	debugfs_remove(pctrl->ft5_capture_file);
+ #endif
+ 	gpiochip_remove(&pctrl->chip);
+ }
+-- 
+2.56.1
+
