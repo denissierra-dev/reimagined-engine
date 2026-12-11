@@ -1,0 +1,671 @@
+From d73a31cd4061909abc8e1023f340b53dc9054ab5 Mon Sep 17 00:00:00 2001
+From: Khaje Core <khaje-core@localhost>
+Date: Fri, 11 Dec 2026 00:12:04 -0600
+Subject: [PATCH] input: touchscreen: novatek-nt36672c-spi: align HW-CRC boot
+ check with Samsung 4.19 and add regressions
+
+---
+ .../input/touchscreen/novatek-nt36672c-core.h | 156 +++++++++++++
+ .../input/touchscreen/novatek-nt36672c-spi.c  | 221 ++++++++++++------
+ tests/opentouch/nt36672c-core-test.c          | 186 +++++++++++++++
+ 3 files changed, 495 insertions(+), 68 deletions(-)
+
+diff --git a/drivers/input/touchscreen/novatek-nt36672c-core.h b/drivers/input/touchscreen/novatek-nt36672c-core.h
+index d53ecdf05..0330b1f07 100644
+--- a/drivers/input/touchscreen/novatek-nt36672c-core.h
++++ b/drivers/input/touchscreen/novatek-nt36672c-core.h
+@@ -244,4 +244,160 @@ static inline bool nvt_decode_frame(const u8 *packet, size_t len,
+ 	return true;
+ }
+ 
++/*
++ * Match Samsung 4.19.157 nvt_fw_recovery() (nt36xxx.c:1734-1748):
++ * firmware emits 0x77 in bytes 1..6 as an ESD handshake pulse.
++ */
++static inline bool nvt_is_esd_handshake(const u8 *packet, size_t len)
++{
++	unsigned int i;
++
++	if (!packet || len < 7)
++		return false;
++	for (i = 1; i <= 6; i++) {
++		if (packet[i] != 0x77)
++			return false;
++	}
++	return true;
++}
++
++struct nvt_fw_info {
++	u8 fw_ver;
++	u8 x_num;
++	u8 y_num;
++	u16 abs_x;
++	u16 abs_y;
++	u8 fw_type;
++};
++
++/*
++ * Validate EVENT_MAP_FWINFO (EVENT_BUF_ADDR | 0x78) read from running SRAM
++ * firmware (Samsung nt36xxx.c:957-1002). Requires complement == 0xff,
++ * matching firmware version (when expected_ver != 0), and sane axes.
++ */
++static inline int nvt_parse_fw_info(const u8 buf[16], u8 expected_ver,
++				    struct nvt_fw_info *info)
++{
++	u16 abs_x, abs_y;
++
++	if (!buf || !info)
++		return -1;
++	if ((u8)(buf[0] + buf[1]) != 0xff)
++		return -1;
++	if (expected_ver && buf[0] != expected_ver)
++		return -1;
++	abs_x = ((u16)buf[4] << 8) | buf[5];
++	abs_y = ((u16)buf[6] << 8) | buf[7];
++	if (!buf[2] || !buf[3] || !abs_x || abs_x > 4096 ||
++	    !abs_y || abs_y > 4096)
++		return -1;
++	info->fw_ver = buf[0];
++	info->x_num = buf[2];
++	info->y_num = buf[3];
++	info->abs_x = abs_x;
++	info->abs_y = abs_y;
++	info->fw_type = buf[13];
++	return 0;
++}
++
++struct nvt_bld_crc_diag {
++	u8 raw_flag;
++	u8 crc_done;
++	u8 ilm_crc_flag;
++	u8 dlm_crc_flag;
++	u32 r_ilm;
++	u32 r_dlm;
++	bool ilm_match;
++	bool dlm_match;
++	bool regs_gated;
++};
++
++/*
++ * Decode bootloader HW-CRC diagnostic registers (Samsung nt36xxx_fw_update.c:
++ * 846-904). These registers (0x3F133/0x3F120/0x3F124) are only valid while
++ * the MCU remains halted in ROM bootloader on failure; once firmware boots
++ * in SRAM, the silicon gates them off and reads return 0xFF.
++ */
++static inline void nvt_bld_crc_decode(u8 flag, const u8 ilm_buf[4],
++				      const u8 dlm_buf[4], u32 exp_ilm,
++				      u32 exp_dlm,
++				      struct nvt_bld_crc_diag *diag)
++{
++	if (!ilm_buf || !dlm_buf || !diag)
++		return;
++	diag->raw_flag = flag;
++	diag->crc_done = (flag >> 2) & 0x01;
++	diag->ilm_crc_flag = (flag >> 0) & 0x01;
++	diag->dlm_crc_flag = (flag >> 1) & 0x01;
++	diag->r_ilm = nvt_get_le32(ilm_buf);
++	diag->r_dlm = nvt_get_le32(dlm_buf);
++	diag->ilm_match = (diag->r_ilm == exp_ilm);
++	diag->dlm_match = (diag->r_dlm == exp_dlm);
++	diag->regs_gated = (flag == 0xff && diag->r_ilm == 0xffffffffU &&
++			    diag->r_dlm == 0xffffffffU);
++}
++
++struct nvt_boot_ops {
++	int (*reset_bootloader)(void *ctx);
++	int (*write_firmware)(void *ctx);
++	int (*arm_hw_crc_and_boot_ready)(void *ctx);
++	int (*check_reset_state)(void *ctx, u8 *state_out);
++	int (*verify_fw_info)(void *ctx, struct nvt_fw_info *info_out);
++	void (*dump_bld_crc)(void *ctx);
++};
++
++/*
++ * Shared HW-CRC SRAM boot state machine matching Samsung 4.19.157
++ * nvt_download_firmware_hw_crc() (nt36xxx_fw_update.c:914-977):
++ *  - Programs ILM/DLM HW-CRC banks + BLD_CRC_EN + FW_CRC_EN + BOOT_RDY=1.
++ *  - Verifies MCU transition to running SRAM firmware (RESET_STATE_INIT
++ *    0xA0..0xAF) AND mandatory EVENT_MAP_FWINFO integrity check.
++ *  - Never reads bootloader-only 0x3F1xx registers after a successful boot.
++ *  - Calls dump_bld_crc() exclusively on final failure path for diagnostics.
++ */
++static inline int nvt_run_hw_crc_boot(const struct nvt_boot_ops *ops,
++				      void *ctx, unsigned int max_retries,
++				      u8 *reset_state_out,
++				      struct nvt_fw_info *fw_info_out)
++{
++	unsigned int retry;
++	int ret = -1;
++
++	if (!ops || !ops->reset_bootloader || !ops->write_firmware ||
++	    !ops->arm_hw_crc_and_boot_ready || !ops->check_reset_state ||
++	    !ops->verify_fw_info || !max_retries)
++		return -1;
++
++	for (retry = 0; retry < max_retries; retry++) {
++		u8 state = 0;
++		struct nvt_fw_info info;
++
++		memset(&info, 0, sizeof(info));
++		ret = ops->reset_bootloader(ctx);
++		if (ret)
++			goto attempt_fail;
++		ret = ops->write_firmware(ctx);
++		if (ret)
++			goto attempt_fail;
++		ret = ops->arm_hw_crc_and_boot_ready(ctx);
++		if (ret)
++			goto attempt_fail;
++		ret = ops->check_reset_state(ctx, &state);
++		if (ret)
++			goto attempt_fail;
++		ret = ops->verify_fw_info(ctx, &info);
++		if (!ret) {
++			if (reset_state_out)
++				*reset_state_out = state;
++			if (fw_info_out)
++				*fw_info_out = info;
++			return 0;
++		}
++attempt_fail:
++		if (retry + 1 == max_retries && ops->dump_bld_crc)
++			ops->dump_bld_crc(ctx);
++	}
++	return ret;
++}
++
+ #endif /* _NOVATEK_NT36672C_CORE_H */
+diff --git a/drivers/input/touchscreen/novatek-nt36672c-spi.c b/drivers/input/touchscreen/novatek-nt36672c-spi.c
+index db9e44e3b..99c14ff1d 100644
+--- a/drivers/input/touchscreen/novatek-nt36672c-spi.c
++++ b/drivers/input/touchscreen/novatek-nt36672c-spi.c
+@@ -259,9 +259,8 @@ static int nvt_set_crc_bank(struct nvt_ts *ts, u32 des_addr, u32 len_addr,
+ 	return nvt_write_mem(ts, golden_addr, crc, sizeof(crc));
+ }
+ 
+-static int nvt_configure_download(struct nvt_ts *ts,
+-				  const struct nvt_fw_image *image,
+-				  u8 *reset_state_out)
++static int nvt_arm_hw_crc_and_boot_ready(struct nvt_ts *ts,
++					 const struct nvt_fw_image *image)
+ {
+ 	u32 event_base = ts->profile->event_buf_addr;
+ 	u8 value, command;
+@@ -293,70 +292,156 @@ static int nvt_configure_download(struct nvt_ts *ts,
+ 	if (ret)
+ 		return ret;
+ 	usleep_range(5000, 6000);
+-	return nvt_check_reset_state(ts, reset_state_out);
++	return 0;
+ }
+ 
+-static int nvt_verify_hw_crc(struct nvt_ts *ts,
+-			     const struct nvt_fw_image *image, u8 reset_state)
++/*
++ * Diagnostic-only bootloader HW-CRC dump invoked exclusively on boot failure,
++ * matching Samsung 4.19.157 nvt_read_bld_hw_crc() (nt36xxx_fw_update.c:846-904,
++ * 967-971). Must never be used to gate a running SRAM firmware because the
++ * silicon disables the 0x3F1xx bootloader bank once BOOT_RDY succeeds.
++ */
++static void nvt_dump_bld_hw_crc(struct nvt_ts *ts,
++				const struct nvt_fw_image *image)
+ {
+ 	u8 flag = 0;
+-	u8 ilm_buf[4] = { }, dlm_buf[4] = { };
+-	u32 r_ilm, r_dlm;
+-	int ret;
+-
+-	ret = nvt_read_mem(ts, NVT_BLD_CRC_FLAG_ADDR, &flag, 1);
+-	if (ret)
+-		return ret;
+-	ret = nvt_read_mem(ts, NVT_R_ILM_CRC_ADDR, ilm_buf, sizeof(ilm_buf));
+-	if (ret)
+-		return ret;
+-	ret = nvt_read_mem(ts, NVT_R_DLM_CRC_ADDR, dlm_buf, sizeof(dlm_buf));
+-	if (ret)
+-		return ret;
+-	r_ilm = nvt_get_le32(ilm_buf);
+-	r_dlm = nvt_get_le32(dlm_buf);
+-	if (r_ilm != image->part[0].crc || r_dlm != image->part[1].crc) {
++	u8 g_ilm_buf[4] = { }, r_ilm_buf[4] = { };
++	u8 g_dlm_buf[4] = { }, r_dlm_buf[4] = { };
++	struct nvt_bld_crc_diag diag;
++
++	if (nvt_read_mem(ts, NVT_BLD_CRC_FLAG_ADDR, &flag, 1) ||
++	    nvt_read_mem(ts, NVT_G_ILM_CRC_ADDR, g_ilm_buf, sizeof(g_ilm_buf)) ||
++	    nvt_read_mem(ts, NVT_R_ILM_CRC_ADDR, r_ilm_buf, sizeof(r_ilm_buf)) ||
++	    nvt_read_mem(ts, NVT_G_DLM_CRC_ADDR, g_dlm_buf, sizeof(g_dlm_buf)) ||
++	    nvt_read_mem(ts, NVT_R_DLM_CRC_ADDR, r_dlm_buf, sizeof(r_dlm_buf))) {
+ 		dev_err(&ts->spi->dev,
+-			"HW CRC mismatch: flag=0x%02x ILM 0x%08x!=0x%08x DLM 0x%08x!=0x%08x\n",
+-			flag, r_ilm, image->part[0].crc,
+-			r_dlm, image->part[1].crc);
+-		return -EILSEQ;
++			"failed to read bootloader HW-CRC diagnostic registers\n");
++		return;
+ 	}
+-	dev_info(&ts->spi->dev,
+-		 "NT36672C SRAM boot-ready: state=0x%02x bld_flag=0x%02x ILM_CRC=0x%08x DLM_CRC=0x%08x\n",
+-		 reset_state, flag, r_ilm, r_dlm);
+-	return 0;
++	nvt_bld_crc_decode(flag, r_ilm_buf, r_dlm_buf, image->part[0].crc,
++			   image->part[1].crc, &diag);
++	dev_err(&ts->spi->dev,
++		"BLD HW-CRC diag: flag=0x%02x (crc_done=%u ilm_flag=%u dlm_flag=%u gated=%u)\n",
++		diag.raw_flag, diag.crc_done, diag.ilm_crc_flag,
++		diag.dlm_crc_flag, diag.regs_gated);
++	dev_err(&ts->spi->dev,
++		"BLD HW-CRC ILM: bin=0x%08x golden=0x%08x result=0x%08x (match=%u)\n",
++		image->part[0].crc, nvt_get_le32(g_ilm_buf), diag.r_ilm,
++		diag.ilm_match);
++	dev_err(&ts->spi->dev,
++		"BLD HW-CRC DLM: bin=0x%08x golden=0x%08x result=0x%08x (match=%u)\n",
++		image->part[1].crc, nvt_get_le32(g_dlm_buf), diag.r_dlm,
++		diag.dlm_match);
+ }
+ 
+-static void nvt_log_fw_info(struct nvt_ts *ts)
++/*
++ * Mandatory running-firmware verification (Samsung nt36xxx.c:957-1002):
++ * reads EVENT_MAP_FWINFO from SRAM firmware (up to 3 attempts), checks
++ * complement (ver + ~ver == 0xff), exact version match against the downloaded
++ * image, and valid panel dimensions. Also leaves xdata page on EVENT_BUF_ADDR.
++ */
++static int nvt_verify_fw_info(struct nvt_ts *ts,
++			      const struct nvt_fw_image *image,
++			      struct nvt_fw_info *info)
+ {
+ 	u32 fwinfo_addr = ts->profile->event_buf_addr | NVT_EVENT_FWINFO;
+ 	u8 buf[16] = { };
+-	int ret;
++	unsigned int attempt;
++	int ret = -EILSEQ;
+ 
+-	ret = nvt_read_mem(ts, fwinfo_addr, buf, sizeof(buf));
+-	if (ret) {
+-		dev_warn(&ts->spi->dev, "failed to read FW info: %d\n", ret);
+-		return;
+-	}
+-	if ((u8)(buf[0] + buf[1]) != 0xff) {
++	for (attempt = 0; attempt < 3; attempt++) {
++		ret = nvt_read_mem(ts, fwinfo_addr, buf, sizeof(buf));
++		if (ret) {
++			dev_warn(&ts->spi->dev,
++				 "FWINFO read failed (attempt %u): %d\n",
++				 attempt + 1, ret);
++			usleep_range(10000, 11000);
++			continue;
++		}
++		if (!nvt_parse_fw_info(buf, image->version, info))
++			return 0;
+ 		dev_warn(&ts->spi->dev,
+-			 "FW info complement mismatch: ver=0x%02x ~ver=0x%02x\n",
+-			 buf[0], buf[1]);
+-		return;
++			 "FWINFO invalid (attempt %u): ver=0x%02x ~ver=0x%02x expected=0x%02x x=%u y=%u\n",
++			 attempt + 1, buf[0], buf[1], image->version,
++			 ((u16)buf[4] << 8) | buf[5],
++			 ((u16)buf[6] << 8) | buf[7]);
++		ret = -EILSEQ;
++		usleep_range(10000, 11000);
+ 	}
+-	dev_info(&ts->spi->dev,
+-		 "NT36672C FW info: ver=0x%02x tx=%u rx=%u abs_x=%u abs_y=%u type=0x%02x\n",
+-		 buf[0], buf[2], buf[3],
+-		 ((u16)buf[4] << 8) | buf[5],
+-		 ((u16)buf[6] << 8) | buf[7], buf[13]);
++	return ret;
++}
++
++struct nvt_download_ctx {
++	struct nvt_ts *ts;
++	const struct firmware *fw;
++	const struct nvt_fw_image *image;
++};
++
++static int nvt_boot_op_reset(void *ctx)
++{
++	struct nvt_download_ctx *d = ctx;
++
++	return nvt_reset_bootloader(d->ts);
++}
++
++static int nvt_boot_op_write_fw(void *ctx)
++{
++	struct nvt_download_ctx *d = ctx;
++	unsigned int i;
++
++	for (i = 0; i < d->image->partition_count; i++) {
++		int ret = nvt_write_firmware_part(d->ts, d->fw->data,
++						  &d->image->part[i],
++						  d->fw->size);
++		if (ret)
++			return ret;
++	}
++	return 0;
++}
++
++static int nvt_boot_op_arm_crc(void *ctx)
++{
++	struct nvt_download_ctx *d = ctx;
++
++	return nvt_arm_hw_crc_and_boot_ready(d->ts, d->image);
+ }
+ 
++static int nvt_boot_op_check_reset(void *ctx, u8 *state_out)
++{
++	struct nvt_download_ctx *d = ctx;
++
++	return nvt_check_reset_state(d->ts, state_out);
++}
++
++static int nvt_boot_op_verify_fw_info(void *ctx, struct nvt_fw_info *info_out)
++{
++	struct nvt_download_ctx *d = ctx;
++
++	return nvt_verify_fw_info(d->ts, d->image, info_out);
++}
++
++static void nvt_boot_op_dump_bld_crc(void *ctx)
++{
++	struct nvt_download_ctx *d = ctx;
++
++	nvt_dump_bld_hw_crc(d->ts, d->image);
++}
++
++static const struct nvt_boot_ops nvt_spi_boot_ops = {
++	.reset_bootloader = nvt_boot_op_reset,
++	.write_firmware = nvt_boot_op_write_fw,
++	.arm_hw_crc_and_boot_ready = nvt_boot_op_arm_crc,
++	.check_reset_state = nvt_boot_op_check_reset,
++	.verify_fw_info = nvt_boot_op_verify_fw_info,
++	.dump_bld_crc = nvt_boot_op_dump_bld_crc,
++};
++
+ static int nvt_download_firmware(struct nvt_ts *ts)
+ {
+ 	const struct firmware *fw;
+ 	struct nvt_fw_image image;
+-	unsigned int i, retry;
++	struct nvt_fw_info fw_info;
++	struct nvt_download_ctx dctx;
+ 	u8 reset_state = 0;
+ 	int ret;
+ 
+@@ -385,27 +470,18 @@ static int nvt_download_firmware(struct nvt_ts *ts)
+ 		 ts->firmware_name, image.write_size, image.version,
+ 		 image.ic_id, image.project_id, image.panel_id,
+ 		 image.partition_count);
+-	for (retry = 0; retry < NVT_FW_RETRIES; retry++) {
+-		ret = nvt_reset_bootloader(ts);
+-		if (ret)
+-			continue;
+-		for (i = 0; i < image.partition_count; i++) {
+-			ret = nvt_write_firmware_part(ts, fw->data,
+-						      &image.part[i], fw->size);
+-			if (ret)
+-				break;
+-		}
+-		if (ret)
+-			continue;
+-		ret = nvt_configure_download(ts, &image, &reset_state);
+-		if (ret)
+-			continue;
+-		ret = nvt_verify_hw_crc(ts, &image, reset_state);
+-		if (!ret) {
+-			nvt_log_fw_info(ts);
+-			break;
+-		}
+-	}
++	dctx.ts = ts;
++	dctx.fw = fw;
++	dctx.image = &image;
++	memset(&fw_info, 0, sizeof(fw_info));
++	ret = nvt_run_hw_crc_boot(&nvt_spi_boot_ops, &dctx, NVT_FW_RETRIES,
++				  &reset_state, &fw_info);
++	if (!ret)
++		dev_info(&ts->spi->dev,
++			 "NT36672C SRAM boot-ready: state=0x%02x ver=0x%02x tx=%u rx=%u abs_x=%u abs_y=%u type=0x%02x (HW-CRC ILM=0x%08x DLM=0x%08x)\n",
++			 reset_state, fw_info.fw_ver, fw_info.x_num,
++			 fw_info.y_num, fw_info.abs_x, fw_info.abs_y,
++			 fw_info.fw_type, image.part[0].crc, image.part[1].crc);
+ out:
+ 	release_firmware(fw);
+ 	return ret;
+@@ -576,6 +652,8 @@ static irqreturn_t nvt_irq_thread(int irq, void *data)
+ 		dev_err_ratelimited(&ts->spi->dev, "touch SPI read failed: %d\n", ret);
+ 		goto out;
+ 	}
++	if (nvt_is_esd_handshake(ts->packet, sizeof(ts->packet)))
++		goto out;
+ 	if (nvt_decode_frame(ts->packet, sizeof(ts->packet), contacts))
+ 		nvt_report_frame(ts, contacts);
+ 	else
+@@ -688,6 +766,12 @@ static void nvt_remove(struct spi_device *spi)
+ 
+ static DEFINE_SIMPLE_DEV_PM_OPS(nvt_pm_ops, nvt_suspend, nvt_resume);
+ 
++static const struct spi_device_id nvt_spi_ids[] = {
++	{ "nt36672c-spi", 0 },
++	{ }
++};
++MODULE_DEVICE_TABLE(spi, nvt_spi_ids);
++
+ static const struct of_device_id nvt_of_match[] = {
+ 	{ .compatible = "novatek,nt36672c-spi" },
+ 	{ }
+@@ -700,6 +784,7 @@ static struct spi_driver nvt_driver = {
+ 		.of_match_table = nvt_of_match,
+ 		.pm = pm_sleep_ptr(&nvt_pm_ops),
+ 	},
++	.id_table = nvt_spi_ids,
+ 	.probe = nvt_probe,
+ 	.remove = nvt_remove,
+ };
+diff --git a/tests/opentouch/nt36672c-core-test.c b/tests/opentouch/nt36672c-core-test.c
+index 553d181f7..9251eec0f 100644
+--- a/tests/opentouch/nt36672c-core-test.c
++++ b/tests/opentouch/nt36672c-core-test.c
+@@ -149,6 +149,191 @@ static void test_decoder(void)
+ 	seal_packet(packet);
+ 	assert(nvt_decode_frame(packet, sizeof(packet), contacts));
+ 	assert(!contacts[0].active && !contacts[9].active);
++
++	/* ESD handshake (0x77 x 6) must be recognized before checksum check. */
++	memset(packet, 0, sizeof(packet));
++	memset(packet + 1, 0x77, 6);
++	assert(nvt_is_esd_handshake(packet, sizeof(packet)));
++	packet[6] = 0x76;
++	assert(!nvt_is_esd_handshake(packet, sizeof(packet)));
++}
++
++struct mock_hw {
++	unsigned int reset_calls;
++	unsigned int write_calls;
++	unsigned int arm_crc_calls;
++	unsigned int check_reset_calls;
++	unsigned int fwinfo_calls;
++	unsigned int dump_bld_calls;
++	unsigned int fail_reset_until; /* return timeout while check_reset_calls <= this */
++	bool crc_mismatch;
++	bool bad_fwinfo_complement;
++	bool bad_fwinfo_version;
++	bool irq_enabled;
++	bool in_running_fw;
++	u8 bld_flag;
++	u8 bld_r_ilm[4];
++	u8 bld_r_dlm[4];
++	struct nvt_bld_crc_diag last_diag;
++};
++
++static int mock_reset_bld(void *ctx)
++{
++	struct mock_hw *hw = ctx;
++
++	hw->reset_calls++;
++	hw->in_running_fw = false;
++	return 0;
++}
++
++static int mock_write_fw(void *ctx)
++{
++	struct mock_hw *hw = ctx;
++
++	hw->write_calls++;
++	return 0;
++}
++
++static int mock_arm_crc(void *ctx)
++{
++	struct mock_hw *hw = ctx;
++
++	hw->arm_crc_calls++;
++	return 0;
++}
++
++static int mock_check_reset(void *ctx, u8 *state_out)
++{
++	struct mock_hw *hw = ctx;
++
++	hw->check_reset_calls++;
++	if (hw->crc_mismatch || hw->check_reset_calls <= hw->fail_reset_until) {
++		hw->in_running_fw = false;
++		return -110; /* -ETIMEDOUT: MCU stayed halted in ROM bootloader */
++	}
++	hw->in_running_fw = true;
++	*state_out = 0xa0;
++	return 0;
++}
++
++static int mock_verify_fwinfo(void *ctx, struct nvt_fw_info *info_out)
++{
++	struct mock_hw *hw = ctx;
++	u8 raw[16] = {
++		0x12, 0xed, /* fw_ver, ~fw_ver */
++		18, 36,     /* tx, rx */
++		0x04, 0x38, /* abs_x = 1080 */
++		0x09, 0x68, /* abs_y = 2408 */
++		0, 0, 0, 0, 0,
++		0x07, 0, 0  /* fw_type */
++	};
++
++	hw->fwinfo_calls++;
++	if (hw->bad_fwinfo_complement)
++		raw[1] ^= 0x01;
++	if (hw->bad_fwinfo_version) {
++		raw[0] = 0x11;
++		raw[1] = 0xee;
++	}
++	return nvt_parse_fw_info(raw, 0x12, info_out);
++}
++
++static void mock_dump_bld_crc(void *ctx)
++{
++	struct mock_hw *hw = ctx;
++
++	hw->dump_bld_calls++;
++	if (hw->in_running_fw) {
++		u8 ff[4] = { 0xff, 0xff, 0xff, 0xff };
++		nvt_bld_crc_decode(0xff, ff, ff, 0xfc7060db, 0x5c2dd8c4,
++				   &hw->last_diag);
++	} else {
++		nvt_bld_crc_decode(hw->bld_flag, hw->bld_r_ilm, hw->bld_r_dlm,
++				   0xfc7060db, 0x5c2dd8c4, &hw->last_diag);
++	}
++}
++
++static const struct nvt_boot_ops mock_ops = {
++	.reset_bootloader = mock_reset_bld,
++	.write_firmware = mock_write_fw,
++	.arm_hw_crc_and_boot_ready = mock_arm_crc,
++	.check_reset_state = mock_check_reset,
++	.verify_fw_info = mock_verify_fwinfo,
++	.dump_bld_crc = mock_dump_bld_crc,
++};
++
++static void test_boot_regressions(void)
++{
++	struct mock_hw hw;
++	struct nvt_fw_info info;
++	u8 state = 0;
++	int ret, cycle;
++
++	/* 1. Successful HW-CRC boot: must NOT read bootloader-only CRC regs post-boot. */
++	memset(&hw, 0, sizeof(hw));
++	ret = nvt_run_hw_crc_boot(&mock_ops, &hw, 3, &state, &info);
++	assert(ret == 0);
++	assert(state == 0xa0);
++	assert(info.fw_ver == 0x12 && info.abs_x == 1080 && info.abs_y == 2408);
++	assert(hw.arm_crc_calls == 1 && hw.check_reset_calls == 1 && hw.fwinfo_calls == 1);
++	assert(hw.dump_bld_calls == 0); /* Critical: no 0x3F1xx reads once SRAM FW runs */
++
++	/* 2. HW-CRC mismatch: bootloader halts -> timeout -> failure-path CRC diag runs. */
++	memset(&hw, 0, sizeof(hw));
++	hw.crc_mismatch = true;
++	hw.bld_flag = 0x05; /* crc_done=1, ilm_crc_flag=1 (error), dlm_crc_flag=0 */
++	put_le32(hw.bld_r_ilm, 0xdeadbeef);
++	put_le32(hw.bld_r_dlm, 0x5c2dd8c4);
++	ret = nvt_run_hw_crc_boot(&mock_ops, &hw, 3, &state, &info);
++	assert(ret != 0);
++	assert(hw.check_reset_calls == 3);
++	assert(hw.fwinfo_calls == 0);
++	assert(hw.dump_bld_calls == 1);
++	assert(hw.last_diag.crc_done == 1 && hw.last_diag.ilm_crc_flag == 1 &&
++	       hw.last_diag.dlm_crc_flag == 0);
++	assert(!hw.last_diag.ilm_match && hw.last_diag.dlm_match && !hw.last_diag.regs_gated);
++
++	/* 3a. Boot timeout (no FW transition) -> fails & invokes BLD diagnostic dump. */
++	memset(&hw, 0, sizeof(hw));
++	hw.fail_reset_until = 99;
++	hw.bld_flag = 0x00;
++	ret = nvt_run_hw_crc_boot(&mock_ops, &hw, 3, &state, &info);
++	assert(ret == -110);
++	assert(hw.dump_bld_calls == 1);
++
++	/* 3b. Running FW with corrupted FWINFO complement -> rejected (no artificial PASS). */
++	memset(&hw, 0, sizeof(hw));
++	hw.bad_fwinfo_complement = true;
++	ret = nvt_run_hw_crc_boot(&mock_ops, &hw, 3, &state, &info);
++	assert(ret != 0);
++	assert(hw.fwinfo_calls == 3);
++	assert(hw.dump_bld_calls == 1);
++	assert(hw.last_diag.regs_gated); /* Confirms gated-register detection works */
++
++	/* 3c. Running FW with wrong version -> rejected. */
++	memset(&hw, 0, sizeof(hw));
++	hw.bad_fwinfo_version = true;
++	ret = nvt_run_hw_crc_boot(&mock_ops, &hw, 3, &state, &info);
++	assert(ret != 0);
++	assert(hw.dump_bld_calls == 1);
++
++	/* 4. Panel power cycles (3x OFF->ON), including transient retry recovery on cycle 2. */
++	memset(&hw, 0, sizeof(hw));
++	for (cycle = 1; cycle <= 3; cycle++) {
++		/* PANEL_POWERING_OFF */
++		hw.irq_enabled = false;
++		hw.in_running_fw = false;
++		/* PANEL_POWERED */
++		hw.check_reset_calls = 0;
++		hw.dump_bld_calls = 0;
++		hw.fail_reset_until = (cycle == 2) ? 1 : 0; /* 1 transient miss on cycle 2 */
++		ret = nvt_run_hw_crc_boot(&mock_ops, &hw, 3, &state, &info);
++		assert(ret == 0);
++		assert(state == 0xa0 && info.fw_ver == 0x12);
++		assert(hw.dump_bld_calls == 0);
++		hw.irq_enabled = true;
++	}
++	assert(hw.irq_enabled);
+ }
+ 
+ static void test_trim_id(void)
+@@ -204,6 +389,7 @@ int main(int argc, char **argv)
+ 	test_parser();
+ 	test_decoder();
+ 	test_trim_id();
++	test_boot_regressions();
+ 	if (argc == 2)
+ 		test_reference_firmware(argv[1]);
+ 	puts("NT36672C core tests: PASS");
+-- 
+2.56.1
+
