@@ -1,8 +1,8 @@
-name: Khaje Core A235M — Mission 7.29 E8 Integrated Build & DT Validation
+name: Khaje Core A235M — Mission 7.39 E8-DUT-FT1 OpenTouch Build & DT Validation
 
 on:
   push:
-    branches: [ ci/a235m-e8-mission-7.29 ]
+    branches: [ ci/a235m-e8-mission-7.39 ]
   workflow_dispatch:
 
 env:
@@ -12,7 +12,7 @@ env:
   CCACHE_SLOPPINESS: file_macro,locale,time_macros
   CCACHE_NOHASHDIR: "1"
   CCACHE_BASEDIR: /tmp/linux-6.6
-  EXPECTED_TREE: "10e3612456fadd01edf7a896760dc59c2b6791c7"
+  EXPECTED_TREE: "5893903ae33b7c20fbd18a6d39040d87098374f5"
 
 jobs:
   build:
@@ -83,6 +83,9 @@ jobs:
               "CONFIG_DRM_PANEL_NOVATEK_NT36672C_PM6585JB3",
               "CONFIG_BACKLIGHT_CLASS_DEVICE", "CONFIG_BACKLIGHT_S2DPS01A01",
               "CONFIG_SM_DISPCC_6225", "CONFIG_I2C_QCOM_GENI",
+              "CONFIG_QCOM_GENI_SE", "CONFIG_SPI_QCOM_GENI", "CONFIG_FW_LOADER",
+              "CONFIG_INPUT_EVDEV", "CONFIG_INPUT_TOUCHSCREEN",
+              "CONFIG_TOUCHSCREEN_NOVATEK_NT36672C_SPI",
               "CONFIG_QRTR", "CONFIG_QRTR_SMD", "CONFIG_RMNET", "CONFIG_BT_HCIUART_QCA",
               "CONFIG_MFD_SPMI_PMIC", "CONFIG_REGULATOR_QCOM_SMD_RPM",
           ]
@@ -110,11 +113,24 @@ jobs:
           print(f"KCONFIG AUDIT PASSED: {len(req_y)} built-in (=y), {len(req_m)} modules (=m), {len(req_n)} disabled (ICE/crypto).")
           PY
 
-      - name: Build complete in-tree ARM64 Image, Image.gz, modules and all E8 DTBs (W=1)
+      - name: Build complete in-tree ARM64 Image, Image.gz, modules and all E8/FT1 DTBs (W=1)
         run: |
           set -euo pipefail
           cd /tmp/linux-6.6
-          make O=/tmp/build ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu-             CC='ccache aarch64-linux-gnu-gcc' W=1 -j"$(nproc)"             Image Image.gz modules             qcom/sm6225-samsung-a235m.dtb             qcom/sm6225-samsung-a235m-e7ti-integrated.dtb             qcom/sm6225-samsung-a235m-e8-base.dtb             qcom/sm6225-samsung-a235m-e8-u.dtb             qcom/sm6225-samsung-a235m-e8-d.dtb             qcom/sm6225-samsung-a235m-e8-du.dtb             qcom/openufs-a23-experimental.dtb 2>&1 | tee /tmp/build/build.log
+          gcc -std=c11 -Wall -Wextra -Werror -Idrivers/input/touchscreen \
+            tests/opentouch/nt36672c-core-test.c -o /tmp/build/nt36672c-core-test
+          /tmp/build/nt36672c-core-test | tee /tmp/build/opentouch-host-test.log
+          make O=/tmp/build ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- \
+            CC='ccache aarch64-linux-gnu-gcc' W=1 -j"$(nproc)" \
+            Image Image.gz modules \
+            qcom/sm6225-samsung-a235m.dtb \
+            qcom/sm6225-samsung-a235m-e7ti-integrated.dtb \
+            qcom/sm6225-samsung-a235m-e8-base.dtb \
+            qcom/sm6225-samsung-a235m-e8-u.dtb \
+            qcom/sm6225-samsung-a235m-e8-d.dtb \
+            qcom/sm6225-samsung-a235m-e8-du.dtb \
+            qcom/sm6225-samsung-a235m-e8-dut-ft1.dtb \
+            qcom/openufs-a23-experimental.dtb 2>&1 | tee /tmp/build/build.log
           ccache -s | tee /tmp/build/ccache.log
 
       - name: Validate build products, symbols, modules and collect artifacts
@@ -123,7 +139,16 @@ jobs:
           mkdir -p "$GITHUB_WORKSPACE/artifacts/modules" "$GITHUB_WORKSPACE/artifacts/logs" "$GITHUB_WORKSPACE/artifacts/dtbs"
           out=/tmp/build
           art="$GITHUB_WORKSPACE/artifacts"
-          for f in arch/arm64/boot/Image arch/arm64/boot/Image.gz vmlinux System.map                    Module.symvers modules.order modules.builtin .config                    arch/arm64/boot/dts/qcom/sm6225-samsung-a235m.dtb                    arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-e7ti-integrated.dtb                    arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-e8-base.dtb                    arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-e8-u.dtb                    arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-e8-d.dtb                    arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-e8-du.dtb                    arch/arm64/boot/dts/qcom/openufs-a23-experimental.dtb; do
+          for f in arch/arm64/boot/Image arch/arm64/boot/Image.gz vmlinux System.map \
+                   Module.symvers modules.order modules.builtin .config \
+                   arch/arm64/boot/dts/qcom/sm6225-samsung-a235m.dtb \
+                   arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-e7ti-integrated.dtb \
+                   arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-e8-base.dtb \
+                   arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-e8-u.dtb \
+                   arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-e8-d.dtb \
+                   arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-e8-du.dtb \
+                   arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-e8-dut-ft1.dtb \
+                   arch/arm64/boot/dts/qcom/openufs-a23-experimental.dtb; do
             test -s "$out/$f"
           done
           cp "$out/arch/arm64/boot/Image" "$out/arch/arm64/boot/Image.gz"              "$out/vmlinux" "$out/System.map" "$out/Module.symvers"              "$out/modules.order" "$out/modules.builtin" "$out/.config" "$art/"
@@ -206,15 +231,32 @@ jobs:
 
           overall_rc=0
           : > "$GITHUB_WORKSPACE/schema-logs/RESULT.txt"
-          for schema in             Documentation/devicetree/bindings/usb/qcom,dwc3.yaml             Documentation/devicetree/bindings/phy/qcom,usb-snps-femto-v2.yaml             Documentation/devicetree/bindings/phy/qcom,sc8280xp-qmp-ufs-phy.yaml             Documentation/devicetree/bindings/ufs/qcom,ufs.yaml             Documentation/devicetree/bindings/mfd/samsung,s2mu106.yaml             Documentation/devicetree/bindings/mfd/samsung,s2dps01a01.yaml             Documentation/devicetree/bindings/power/supply/halo,hl7132.yaml             Documentation/devicetree/bindings/regulator/samsung,s2mpb03.yaml; do
+          for schema in \
+            Documentation/devicetree/bindings/input/touchscreen/novatek,nt36672c-spi.yaml \
+            Documentation/devicetree/bindings/usb/qcom,dwc3.yaml \
+            Documentation/devicetree/bindings/phy/qcom,usb-snps-femto-v2.yaml \
+            Documentation/devicetree/bindings/phy/qcom,sc8280xp-qmp-ufs-phy.yaml \
+            Documentation/devicetree/bindings/ufs/qcom,ufs.yaml \
+            Documentation/devicetree/bindings/mfd/samsung,s2mu106.yaml \
+            Documentation/devicetree/bindings/mfd/samsung,s2dps01a01.yaml \
+            Documentation/devicetree/bindings/power/supply/halo,hl7132.yaml \
+            Documentation/devicetree/bindings/regulator/samsung,s2mpb03.yaml; do
             name="$(basename "$schema" .yaml)"
-            make O=/tmp/dt-build ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu-               DT_SCHEMA_FILES="$schema" dt_binding_check 2>&1 | tee "$GITHUB_WORKSPACE/schema-logs/binding-$name.log"
+            make O=/tmp/dt-build ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- \
+              DT_SCHEMA_FILES="$schema" dt_binding_check 2>&1 | tee "$GITHUB_WORKSPACE/schema-logs/binding-$name.log"
             rc=${PIPESTATUS[0]}
             echo "binding_$name=$rc" >> "$GITHUB_WORKSPACE/schema-logs/RESULT.txt"
             if [ "$rc" -ne 0 ]; then overall_rc=1; fi
           done
 
-          for dtb in             qcom/sm6225-samsung-a235m.dtb             qcom/sm6225-samsung-a235m-e8-base.dtb             qcom/sm6225-samsung-a235m-e8-u.dtb             qcom/sm6225-samsung-a235m-e8-d.dtb             qcom/sm6225-samsung-a235m-e8-du.dtb             qcom/openufs-a23-experimental.dtb; do
+          for dtb in \
+            qcom/sm6225-samsung-a235m.dtb \
+            qcom/sm6225-samsung-a235m-e8-base.dtb \
+            qcom/sm6225-samsung-a235m-e8-u.dtb \
+            qcom/sm6225-samsung-a235m-e8-d.dtb \
+            qcom/sm6225-samsung-a235m-e8-du.dtb \
+            qcom/sm6225-samsung-a235m-e8-dut-ft1.dtb \
+            qcom/openufs-a23-experimental.dtb; do
             name="$(basename "$dtb" .dtb)"
             make O=/tmp/dt-build ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- -j"$(nproc)"               CHECK_DTBS=y "$dtb" 2>&1 | tee "$GITHUB_WORKSPACE/schema-logs/dtbs-$name.log"
             rc=${PIPESTATUS[0]}

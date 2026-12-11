@@ -1,0 +1,29 @@
+From ce4e22f82f12a19919fb56ba0da500635b4b840c Mon Sep 17 00:00:00 2001
+From: Khaje Core <khaje-core@localhost>
+Date: Thu, 10 Dec 2026 22:36:12 -0600
+Subject: [PATCH 55/55] arm64: configs: khaje-core-a235m: enable built-in
+ NT36672C SPI touch and evdev
+
+---
+ arch/arm64/configs/khaje-core-a235m.config | 5 +++++
+ 1 file changed, 5 insertions(+)
+
+diff --git a/arch/arm64/configs/khaje-core-a235m.config b/arch/arm64/configs/khaje-core-a235m.config
+index 9ee433ea7..e0ecc1e1b 100644
+--- a/arch/arm64/configs/khaje-core-a235m.config
++++ b/arch/arm64/configs/khaje-core-a235m.config
+@@ -80,6 +80,11 @@ CONFIG_SERIAL_DEV_CTRL_TTYPORT=y
+ CONFIG_I2C_QCOM_GENI=y
+ CONFIG_SPI_QCOM_GENI=y
+ 
++# OpenTouch-A23 (Novatek NT36672C SPI touchscreen + evdev, gated in base DT)
++CONFIG_INPUT_EVDEV=y
++CONFIG_INPUT_TOUCHSCREEN=y
++CONFIG_TOUCHSCREEN_NOVATEK_NT36672C_SPI=y
++
+ # Firmware communication (SCM, SMEM, TCSR hwlock, APCS mailbox, GLINK, SMP2P, QRTR, PAS)
+ CONFIG_QCOM_SCM=y
+ CONFIG_QCOM_SMEM=y
+-- 
+2.56.1
+

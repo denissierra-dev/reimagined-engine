@@ -1,0 +1,184 @@
+From 7557b9c39097259f81e8edbcda0bc6f8e0bb434d Mon Sep 17 00:00:00 2001
+From: Khaje Core <khaje-core@localhost>
+Date: Thu, 10 Dec 2026 22:35:58 -0600
+Subject: [PATCH 54/55] arm64: dts: qcom: sm6225-a235m: stage OpenTouch SPI0
+ binding and add E8-DUT-FT1 DTS
+
+---
+ arch/arm64/boot/dts/qcom/Makefile             |  1 +
+ .../qcom/sm6225-samsung-a235m-e8-dut-ft1.dts  | 64 +++++++++++++++++++
+ .../boot/dts/qcom/sm6225-samsung-a235m.dts    | 64 +++++++++++++++++++
+ 3 files changed, 129 insertions(+)
+ create mode 100644 arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-e8-dut-ft1.dts
+
+diff --git a/arch/arm64/boot/dts/qcom/Makefile b/arch/arm64/boot/dts/qcom/Makefile
+index 28abb636d..d6155a924 100644
+--- a/arch/arm64/boot/dts/qcom/Makefile
++++ b/arch/arm64/boot/dts/qcom/Makefile
+@@ -206,6 +206,7 @@ dtb-$(CONFIG_ARCH_QCOM)	+= sm6225-samsung-a235m-e8-base.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= sm6225-samsung-a235m-e8-u.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= sm6225-samsung-a235m-e8-d.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= sm6225-samsung-a235m-e8-du.dtb
++dtb-$(CONFIG_ARCH_QCOM)	+= sm6225-samsung-a235m-e8-dut-ft1.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= openufs-a23-experimental.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= sm6350-sony-xperia-lena-pdx213.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= sm6375-sony-xperia-murray-pdx225.dtb
+diff --git a/arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-e8-dut-ft1.dts b/arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-e8-dut-ft1.dts
+new file mode 100644
+index 000000000..2d98ef5eb
+--- /dev/null
++++ b/arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-e8-dut-ft1.dts
+@@ -0,0 +1,64 @@
++// SPDX-License-Identifier: BSD-3-Clause
++/*
++ * Copyright (c) 2026, Khaje Core Project
++ *
++ * Samsung Galaxy A23 4G (SM-A235M, rev09) — Mission 7.39 E8-DUT-FT1 Candidate
++ * (Frozen E8-DU-STABLE: OpenDisplay 90Hz + OpenUFS RO + OpenTouch-A23 SPI0)
++ *
++ * Preserves the exact physically verified E8-DU-STABLE topology:
++ *  - DISPCC SM6225 (MDSS_GDSC @ 0x1004), MDSS/DPU 6.10.0, DSI0 + 7nm PHY,
++ *    CSO NT36672C PM6585JB3 90Hz panel, S2DPS01A01 backlight on I2C2.
++ *  - OpenUFS RO (4804000.ufs, apps_smmu SID 0x100, QMP v4 PHY, Hibern8 safe).
++ *  - QUPv3 wrapper (4ac0000.geniqup, SID 0xe3) and GPI DMA (4a00000, SID 0xf6)
++ *    unchanged from frozen E8-DU-STABLE.
++ *
++ * Adds strictly scoped OpenTouch-A23 activation on QUPv3 SE0:
++ *  - &i2c0 strictly disabled (mutually exclusive with SPI0 on 0x04a80000/IRQ327).
++ *  - &spi0 enabled with verified A23 6mA QUP0 pinctrl (GPIO0..3) and CS0.
++ *  - &nt36672c_ts enabled (GPIO34 falling-edge IRQ, volatile SRAM firmware
++ *    gated by private OpenDisplay prepare/unprepare lifecycle notifier).
++ *
++ * GPU (Adreno 610), Adreno SMMU, GPUCC, Bluetooth, MPSS, audio, and UFS ICE
++ * remain strictly disabled.
++ */
++
++#include "sm6225-samsung-a235m-e8-du.dts"
++
++/ {
++	model = "Samsung Galaxy A23 4G (SM-A235M, rev09, E8-DUT-FT1)";
++};
++
++/* Exact frozen E8-DU-STABLE providers (re-asserted over e5-minimal disables) */
++&dispcc {
++	status = "okay";
++};
++
++&qupv3_id_0 {
++	status = "okay";
++};
++
++&gpi_dma0 {
++	status = "okay";
++};
++
++/* OpenTouch-A23 on QUPv3 SE0 SPI0 (I2C0 strictly disabled) */
++&i2c0 {
++	status = "disabled";
++};
++
++&spi0 {
++	status = "okay";
++};
++
++&nt36672c_ts {
++	status = "okay";
++};
++
++/* Explicitly keep GPU and graphic SMMU provider disabled (OpenGPU G4 audit) */
++&gpu {
++	status = "disabled";
++};
++
++&adreno_smmu {
++	status = "disabled";
++};
+diff --git a/arch/arm64/boot/dts/qcom/sm6225-samsung-a235m.dts b/arch/arm64/boot/dts/qcom/sm6225-samsung-a235m.dts
+index 706019151..e20143359 100644
+--- a/arch/arm64/boot/dts/qcom/sm6225-samsung-a235m.dts
++++ b/arch/arm64/boot/dts/qcom/sm6225-samsung-a235m.dts
+@@ -335,6 +335,29 @@ sdc2_cd_default: sdc2-cd-default-state {
+ 		drive-strength = <2>;
+ 		bias-pull-up;
+ 	};
++
++	qup_spi0_a23_active: qup-spi0-a23-active-state {
++		pins = "gpio0", "gpio1", "gpio2", "gpio3";
++		function = "qup0";
++		drive-strength = <6>;
++		bias-disable;
++	};
++
++	nt_touch_irq_active: nt-touch-irq-active-state {
++		pins = "gpio34";
++		function = "gpio";
++		bias-disable;
++		input-enable;
++		drive-strength = <8>;
++	};
++
++	nt_touch_irq_sleep: nt-touch-irq-sleep-state {
++		pins = "gpio34";
++		function = "gpio";
++		bias-pull-down;
++		input-enable;
++		drive-strength = <2>;
++	};
+ };
+ 
+ /*
+@@ -359,6 +382,39 @@ &qupv3_id_0 {
+ 	status = "okay";
+ };
+ 
++/*
++ * QUPv3 SE0 (0x04a80000, GIC_SPI 327) is shared between I2C0 and SPI0.
++ * Never enable both simultaneously. Keep I2C0, SPI0, and the NT36672C
++ * touchscreen child disabled in the base board DT until explicitly staged
++ * in a validated test candidate.
++ */
++&i2c0 {
++	status = "disabled";
++};
++
++&spi0 {
++	pinctrl-names = "default";
++	pinctrl-0 = <&qup_spi0_a23_active>;
++	status = "disabled";
++
++	nt36672c_ts: touchscreen@0 {
++		compatible = "novatek,nt36672c-spi";
++		reg = <0>;
++		spi-max-frequency = <9600000>;
++		firmware-name = "tsp_novatek/nt36672_a23_csot.bin";
++		novatek,swrst-n8-addr = <0x3f0fe>;
++		novatek,spi-rd-fast-addr = <0x3f310>;
++		interrupt-parent = <&tlmm>;
++		interrupts = <34 IRQ_TYPE_EDGE_FALLING>;
++		pinctrl-names = "default", "sleep";
++		pinctrl-0 = <&nt_touch_irq_active>;
++		pinctrl-1 = <&nt_touch_irq_sleep>;
++		touchscreen-size-x = <1080>;
++		touchscreen-size-y = <2408>;
++		status = "disabled";
++	};
++};
++
+ &uart4 {
+ 	status = "okay";
+ };
+@@ -483,3 +539,11 @@ &mdss_dsi0_phy {
+ 	vdds-supply = <&vreg_l4a>;
+ 	status = "disabled";
+ };
++
++/*
++ * Keep the graphic SMMU provider explicitly disabled in the control DT while
++ * Adreno 610 remains unactivated (OpenGPU G4 audit 53d699ce4).
++ */
++&adreno_smmu {
++	status = "disabled";
++};
+-- 
+2.56.1
+

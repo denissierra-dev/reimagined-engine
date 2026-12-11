@@ -1,0 +1,124 @@
+From e4f1fac44ab0c0909e970b18396300d70fedf7e5 Mon Sep 17 00:00:00 2001
+From: Khaje Core <khaje-core@localhost>
+Date: Thu, 10 Dec 2026 22:32:58 -0600
+Subject: [PATCH 51/55] drm/panel: nt36672c-pm6585jb3: add private touch power
+ lifecycle notifier
+
+---
+ .../panel/panel-novatek-nt36672c-pm6585jb3.c  | 57 +++++++++++++++++++
+ include/linux/nt36672c-panel-touch.h          | 14 +++++
+ 2 files changed, 71 insertions(+)
+ create mode 100644 include/linux/nt36672c-panel-touch.h
+
+diff --git a/drivers/gpu/drm/panel/panel-novatek-nt36672c-pm6585jb3.c b/drivers/gpu/drm/panel/panel-novatek-nt36672c-pm6585jb3.c
+index b37dac42e..b449f3198 100644
+--- a/drivers/gpu/drm/panel/panel-novatek-nt36672c-pm6585jb3.c
++++ b/drivers/gpu/drm/panel/panel-novatek-nt36672c-pm6585jb3.c
+@@ -4,6 +4,9 @@
+ #include <linux/delay.h>
+ #include <linux/gpio/consumer.h>
+ #include <linux/module.h>
++#include <linux/mutex.h>
++#include <linux/notifier.h>
++#include <linux/nt36672c-panel-touch.h>
+ #include <linux/of.h>
+ #include <linux/regulator/consumer.h>
+ #include <linux/slab.h>
+@@ -28,6 +31,57 @@ struct nt36672c_pm6585jb3 {
+ 	bool prepared;
+ };
+ 
++/*
++ * This panel is the A23 board's exclusive rail/reset lifecycle owner.
++ * Linux 6.6 has no DRM panel prepare/unprepare notifier for non-DRM consumers,
++ * so expose a private blocking notifier to the paired SPI touchscreen driver.
++ */
++static BLOCKING_NOTIFIER_HEAD(nt36672c_touch_chain);
++static DEFINE_MUTEX(nt36672c_touch_chain_lock);
++static bool nt36672c_panel_powered;
++
++int nt36672c_panel_touch_register(struct notifier_block *nb)
++{
++	int ret;
++
++	mutex_lock(&nt36672c_touch_chain_lock);
++	ret = blocking_notifier_chain_register(&nt36672c_touch_chain, nb);
++	if (!ret && nt36672c_panel_powered && nb->notifier_call) {
++		int cb = nb->notifier_call(nb, NT36672C_PANEL_POWERED, NULL);
++
++		if (notifier_to_errno(cb))
++			pr_warn("nt36672c: late touch replay reported %d\n",
++				notifier_to_errno(cb));
++	}
++	mutex_unlock(&nt36672c_touch_chain_lock);
++	return ret;
++}
++EXPORT_SYMBOL_GPL(nt36672c_panel_touch_register);
++
++int nt36672c_panel_touch_unregister(struct notifier_block *nb)
++{
++	int ret;
++
++	mutex_lock(&nt36672c_touch_chain_lock);
++	ret = blocking_notifier_chain_unregister(&nt36672c_touch_chain, nb);
++	mutex_unlock(&nt36672c_touch_chain_lock);
++	return ret;
++}
++EXPORT_SYMBOL_GPL(nt36672c_panel_touch_unregister);
++
++static void nt36672c_panel_touch_notify(unsigned long event)
++{
++	int ret;
++
++	mutex_lock(&nt36672c_touch_chain_lock);
++	nt36672c_panel_powered = (event == NT36672C_PANEL_POWERED);
++	ret = blocking_notifier_call_chain(&nt36672c_touch_chain, event, NULL);
++	mutex_unlock(&nt36672c_touch_chain_lock);
++	if (notifier_to_errno(ret))
++		pr_warn("nt36672c: touch lifecycle callback reported %d\n",
++			notifier_to_errno(ret));
++}
++
+ static inline struct nt36672c_pm6585jb3 *to_nt36672c(struct drm_panel *panel)
+ {
+ 	return container_of(panel, struct nt36672c_pm6585jb3, panel);
+@@ -241,6 +295,7 @@ static int nt36672c_prepare(struct drm_panel *panel)
+ 		goto err_power;
+ 	}
+ 	ctx->prepared = true;
++	nt36672c_panel_touch_notify(NT36672C_PANEL_POWERED);
+ 	return 0;
+ 
+ err_power:
+@@ -260,6 +315,8 @@ static int nt36672c_unprepare(struct drm_panel *panel)
+ 
+ 	if (!ctx->prepared)
+ 		return 0;
++	/* Quiesce IRQ/SPI before DSI shutdown, GPIO24 reset and rail removal. */
++	nt36672c_panel_touch_notify(NT36672C_PANEL_POWERING_OFF);
+ 	ret = mipi_dsi_dcs_set_display_off(ctx->dsi);
+ 	msleep(20);
+ 	if (!ret)
+diff --git a/include/linux/nt36672c-panel-touch.h b/include/linux/nt36672c-panel-touch.h
+new file mode 100644
+index 000000000..f5f814474
+--- /dev/null
++++ b/include/linux/nt36672c-panel-touch.h
+@@ -0,0 +1,14 @@
++/* SPDX-License-Identifier: GPL-2.0-only */
++#ifndef _LINUX_NT36672C_PANEL_TOUCH_H
++#define _LINUX_NT36672C_PANEL_TOUCH_H
++
++#include <linux/notifier.h>
++
++/* Private SM-A235M panel/touch lifecycle notifications (Linux 6.6). */
++#define NT36672C_PANEL_POWERED		1
++#define NT36672C_PANEL_POWERING_OFF	2
++
++int nt36672c_panel_touch_register(struct notifier_block *nb);
++int nt36672c_panel_touch_unregister(struct notifier_block *nb);
++
++#endif /* _LINUX_NT36672C_PANEL_TOUCH_H */
+-- 
+2.56.1
+
