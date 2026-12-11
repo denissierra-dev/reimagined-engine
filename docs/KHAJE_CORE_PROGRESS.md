@@ -241,3 +241,13 @@ Estado global: **Experimental offline completado y compilado (pendiente de prueb
 - **Candidato privado local `E8-DUT-FT2`:** `boot-e8-dut-ft2-private-linux-6.6.img` (`c0740461...`), `unpack_bootimg` `3/3` `MATCH`, `4/4` motores overlay `PASS` (`slack = +3 870 B`), `20/20` SHA-256 `OK`, `9/9` referencias congeladas intactas.
 - **Observación térmica registrada:** calentamiento localizado en el borde inferior del LCD dependiente del brillo (`83 %` vs `30 %`) documentado como investigación pendiente de OpenDisplay/OpenPower sin cambios eléctricos.
 - **Estado:** **NO VALIDADO FÍSICAMENTE TODAVÍA.** Pendiente de autorización expresa para flasheo único de `E8-DUT-FT2`.
+
+
+---
+
+## Misión 7.39.3 — Validación Física `E8-DUT-FT2` (2026-12-11 — **FIRMWARE EN SRAM CONFIRMADO IDÉNTICO A STOCK `4.19.157`; AJUSTE DE 1 LÍNEA PARA `E8-DUT-FT3`**)
+
+- **Preflight y seguridad:** pausa preventiva por batería al `6 %` → carga al `68 %` (`4.095 V`); brillo fijado al ~30 % (`bl_set 76`, `display-thermal = 35.1 °C`), `uptime = 230.83 s`, `0` SMMU / `0` DSI_ERR / `0` UIC / `0` deferred, `ufs_ro_verify` `6/6` (`18/18` `MATCH`), `drm_pattern` `89.883 Hz`.
+- **Confirmación física directa de ejecución SRAM:** `E8-DUT-FT2` leyó de `0x22D78` **`ver=0xa0 ~ver=0x5f x=1080 y=2520`** (`0xa0+0x5f=0xff`, `gated=1`), coincidiendo **100 % bit-a-bit** con Stock `4.19.157` (`reset_klog.log:14572`: `fw_ver=160, abs_x_max=1080, abs_y_max=2520`).
+- **Único bloqueo restante (`FT6`):** comparación excesiva `buf[0] != image.version` (`0xa0 != 0x12`), ausente en Samsung `nt36xxx.c:983`.
+- **Recuperación Stock `4.19.157-perf`:** `100 % PASS` (`BOOT`/`DTBO`/`6/6` GPT `MATCH`, `sys.boot_completed=1`, `pstore=0`, `getevent -p /dev/input/event4` confirmó `X 0..1080`, `Y 0..2408`). OpenTouch sigue **NO declarado funcional** hasta capturar eventos táctiles físicos en `E8-DUT-FT3`.

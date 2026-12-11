@@ -201,3 +201,13 @@ Khaje Core permanece estrictamente en **estado experimental offline**. Ningún c
   1. Validación física única controlada de **`E8-DUT-FT2`** (`FT1–FT12`, incluyendo prueba visual interactiva `touch_test` con el propietario, verificación de multitáctil 2/5/10 dedos, 60 s sin contactos fantasma, `panel_cycle 3`, estabilidad conjunta `120 s + 600 s` y recuperación Stock `4.19.157-perf`).
   2. **OpenDisplay / OpenPower (investigación térmica pendiente):** caracterizar el calentamiento localizado observado por el propietario en el borde inferior delantero del LCD dependiente del brillo (`83 %` frente a `30 %`) sin modificar voltajes ni corriente de retroiluminación hasta auditar la curva `S2DPS01A01`/`DCS 0x51` y la contribución del COF/LED bar (`OPENDISPLAY_OPENPOWER_LCD_CHIN_THERMAL_NOTE.md`).
 - **Subsistemas todavía deshabilitados y fuera de alcance:** OpenGPU (Adreno 610 / `adreno_smmu` / `gpucc`), `i2c0`, ICE, escritura UFS, Bluetooth, MPSS/OpenModem, audio, cámara.
+
+
+---
+
+## Actualización Misión 7.39.3 (2026-12-11)
+
+- **Demostrado físicamente en `E8-DUT-FT2`:** el firmware `nt36672_a23_csot.bin` arranca en SRAM bajo Linux 6.6 y reporta exactamente **`ver=0xa0 ~ver=0x5f x=1080 y=2520`** en `0x22D78`, idéntico bit-a-bit a Stock `4.19.157` (`fw_ver=160, x_num=16, y_num=36, abs_x_max=1080, abs_y_max=2520, PID=5F49`).
+- **Pendiente (requiere autorización expresa):**
+  1. Preparar **Parche `0057` / `E8-DUT-FT3`** (1 línea: eliminar la comparación `buf[0] != image.version` en `nvt_verify_fw_info()` para alinear exactamente con Samsung `nt36xxx.c:983` `(buf[0]+buf[1])==0xff`, manteniendo íntegro el HW-CRC del bootloader + diagnóstico de fallo + clamp seguro de `y <= 2520 -> 2408`), compilar en CI con `ccache` (~7 min) y ejecutar **`FT6–FT12`** + `touch_test` visual con el propietario.
+  2. Investigación térmica pendiente OpenDisplay/OpenPower del borde inferior LCD (`83 %` vs `30 %` brillo).

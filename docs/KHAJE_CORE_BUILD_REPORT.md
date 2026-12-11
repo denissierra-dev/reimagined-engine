@@ -242,3 +242,11 @@ La compilación exitosa de `Image`, módulos y `sm6225-samsung-a235m.dtb` confir
   - `sm6225-samsung-a235m-e8-dut-ft1-symbols.dtb` (`81 280 B`): `0edfe9ce8b4dcc836b3985837719bf879da864f26586f078eb7ac750e59664b6`
   - `dtbo-control-e3-g.img` (`4 096 B`): `2758b258a3d342ec730f610f514eec66d94956fc86f2ff8087aa44e9c2b0af6a`
   - Validaciones offline: `unpack_bootimg` `3/3` `MATCH`, `fdtoverlay` + `libufdt` A12 (`0.000723 s`) + A15 (`0.000862 s`) + Samsung-legacy `repro_harness_dbg`/`ubsan_mem` `PASS` (`slack = +3 870 B`), `20/20` SHA-256 verificados, `9/9` referencias congeladas `EXACT MATCH`.
+
+
+---
+
+## Actualización Misión 7.39.3 — Validación Física Controlada `E8-DUT-FT2` (2026-12-11)
+
+- **Prueba física única ejecutada:** `boot-e8-dut-ft2-private-linux-6.6.img` (`c0740461...`) + `dtbo-control-e3-g.img` (`2758b258...`), `6.6.163-00056-gbeac3603fd40`, `uptime = 230.83 s`, brillo `76/255` (~30 %), `display-thermal = 35.1 °C`.
+- **Resultado físico:** `FT1–FT5` + ejecución real en SRAM confirmada (`FWINFO` leído de `0x22D78`: **`ver=0xa0 ~ver=0x5f x=1080 y=2520`**, `100 %` idéntico a Stock `4.19.157` `reset_klog.log:14572`, `gated=1`), OpenDisplay `89.883 Hz` (`0` `DSI_ERR`), OpenUFS RO `6/6` (`18/18` `MATCH`), `0` SMMU, `0` deferred. `FT6` rechazó `FWINFO` solo por la comprobación añadida `0xa0 != 0x12` (que Samsung `nt36xxx.c:983` no realiza). Recuperación Stock `4.19.157-perf`: `100 % PASS` (`BOOT`/`DTBO`/`6/6` GPT `MATCH`, `pstore=0`, `15/15` SHA-256).

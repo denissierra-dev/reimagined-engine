@@ -197,3 +197,12 @@ Cada componente registra fuente original, licencia, commit fijado, compatibilida
 | Subsistema | Cambio / Evidencia (`0056`, CI `48726546593`) | Estado físico |
 |---|---|---|
 | **`novatek-nt36672c-spi.c` + `novatek-nt36672c-core.h` (Parche `0056`, `d73a31cd4`)** | Máquina de estados `nvt_run_hw_crc_boot()` alineada con Samsung `nt36xxx_fw_update.c:954-972` (HW-CRC bootloader + validación obligatoria `FWINFO` `0x22D78` + `nvt_dump_bld_hw_crc()` en fallo + ESD `0x77×6` + `nvt_spi_ids`), `0` warnings `W=1`, 4 suites de regresión host `PASS` | **COMPILADO CI `48726546593` — VALIDACIÓN FÍSICA `E8-DUT-FT2` PENDIENTE** (NO declarado funcional hasta capturar eventos reales y confirmar multitáctil + 0 contactos fantasma). |
+
+
+---
+
+## Actualización Misión 7.39.3 (2026-12-11)
+
+| Subsistema | Evidencia física en `E8-DUT-FT2` (`6.6.163-00056-gbeac3603fd40`) |
+|---|---|
+| **`novatek-nt36672c-spi.c` (Parche `0056`)** | **FIRMWARE EN SRAM CONFIRMADO EN VIVO — PENDIENTE AJUSTE 1 LÍNEA (`0057`) PARA HABILITAR IRQ 89:** `FWINFO` leído desde `0x22D78` = `ver=0xa0 ~ver=0x5f x=1080 y=2520` (100 % idéntico a Stock `4.19.157`); solo requiere retirar la comparación `0xa0 != 0x12` para igualar Samsung `nt36xxx.c:983`. Aún **NO declarado funcional** hasta capturar eventos reales en `E8-DUT-FT3`. |
