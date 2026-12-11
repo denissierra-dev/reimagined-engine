@@ -250,3 +250,19 @@ La compilación exitosa de `Image`, módulos y `sm6225-samsung-a235m.dtb` confir
 
 - **Prueba física única ejecutada:** `boot-e8-dut-ft2-private-linux-6.6.img` (`c0740461...`) + `dtbo-control-e3-g.img` (`2758b258...`), `6.6.163-00056-gbeac3603fd40`, `uptime = 230.83 s`, brillo `76/255` (~30 %), `display-thermal = 35.1 °C`.
 - **Resultado físico:** `FT1–FT5` + ejecución real en SRAM confirmada (`FWINFO` leído de `0x22D78`: **`ver=0xa0 ~ver=0x5f x=1080 y=2520`**, `100 %` idéntico a Stock `4.19.157` `reset_klog.log:14572`, `gated=1`), OpenDisplay `89.883 Hz` (`0` `DSI_ERR`), OpenUFS RO `6/6` (`18/18` `MATCH`), `0` SMMU, `0` deferred. `FT6` rechazó `FWINFO` solo por la comprobación añadida `0xa0 != 0x12` (que Samsung `nt36xxx.c:983` no realiza). Recuperación Stock `4.19.157-perf`: `100 % PASS` (`BOOT`/`DTBO`/`6/6` GPT `MATCH`, `pstore=0`, `15/15` SHA-256).
+
+
+---
+
+## Actualización Misión 7.39.4 — Parche `0057` y Candidato Offline Privado `E8-DUT-FT3` (2026-12-11)
+
+- **CI run `48859499550`** (`ci/a235m-e8-mission-7.39`, HEAD `4d4189c`, worktree kernel `khaje-core/sm6225-6.6-e8-touch` HEAD `8a4c500ed`, `57` parches `0001`–`0057` sobre `6.6.163`):
+  - `build`: **`success`** (**`4m11s`** con `ccache` `87.25 %`), `kernel_release = 6.6.163-00057-g57499b1ae3bf`, `1156/1156` `SHA256SUMS` `OK`, `0` warnings `W=1`, `NT36672C core tests: PASS` (incl. `0xA0/0x5F` + límites `Y=2408/2409/2520/2521` + multitáctil 10 dedos), `7/7` símbolos en `System.map`.
+  - `devicetree`: **`success`** (`5m45s`), `9/9` `dt_binding_check`, `7/7` `dtbs_check`.
+- **Candidato privado local `E8-DUT-FT3` (solo en host `/mnt/khaje-linux`, nunca en Git/GitHub, NO flasheado):**
+  - `boot-e8-dut-ft3-private-linux-6.6.img` (`15 458 304 B`): `4aa932cd591b63cb6ac1c8a607d0e65430d288cbe66db1199e61924bfd7bea4b`
+  - `Image.gz` (`15 269 024 B`): `9e15f019879fdce2034eacbdbecff6f8b3ad32e0d1cb53e439bd493941da0941`
+  - `initramfs-e6-drm-touch-diag4-private.cpio.gz` (`99 616 B`): `3f62727c8e1ef80f9b3a364da9f51ef28477f64a46b099ebbe94ee5db9928ad2`
+  - `sm6225-samsung-a235m-e8-dut-ft1-symbols.dtb` (`81 280 B`): `0edfe9ce8b4dcc836b3985837719bf879da864f26586f078eb7ac750e59664b6`
+  - `dtbo-control-e3-g.img` (`4 096 B`): `2758b258a3d342ec730f610f514eec66d94956fc86f2ff8087aa44e9c2b0af6a`
+  - Validaciones offline: `unpack_bootimg` `3/3` `MATCH`, `4/4` motores overlay `PASS` (`slack = +3 870 B`), `19/19` SHA-256 `OK`, `10/10` referencias congeladas `MATCH`.

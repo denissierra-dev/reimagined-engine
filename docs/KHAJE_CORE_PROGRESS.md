@@ -251,3 +251,12 @@ Estado global: **Experimental offline completado y compilado (pendiente de prueb
 - **Confirmación física directa de ejecución SRAM:** `E8-DUT-FT2` leyó de `0x22D78` **`ver=0xa0 ~ver=0x5f x=1080 y=2520`** (`0xa0+0x5f=0xff`, `gated=1`), coincidiendo **100 % bit-a-bit** con Stock `4.19.157` (`reset_klog.log:14572`: `fw_ver=160, abs_x_max=1080, abs_y_max=2520`).
 - **Único bloqueo restante (`FT6`):** comparación excesiva `buf[0] != image.version` (`0xa0 != 0x12`), ausente en Samsung `nt36xxx.c:983`.
 - **Recuperación Stock `4.19.157-perf`:** `100 % PASS` (`BOOT`/`DTBO`/`6/6` GPT `MATCH`, `sys.boot_completed=1`, `pstore=0`, `getevent -p /dev/input/event4` confirmó `X 0..1080`, `Y 0..2408`). OpenTouch sigue **NO declarado funcional** hasta capturar eventos táctiles físicos en `E8-DUT-FT3`.
+
+
+---
+
+## Misión 7.39.4 — Parche `0057` y Preparación Offline de `E8-DUT-FT3` (2026-12-11 — **LISTO OFFLINE / NO FLASHEADO TODAVÍA**)
+
+- **Auditoría exacta de Samsung `4.19.157` (`nt36xxx.c:957-1005, 2492-2507, 3123-3125`):** `input_dev` se registra en `0..1080 × 0..2408`, `nvt_get_fw_info()` valida `(buf[1]+buf[2])==0xff` y actualiza `abs_x_max/abs_y_max` a `1080×2520`, y `nvt_ts_touch_report()` filtra con esos límites runtime pasando `x`/`y` **verbatim** sin escalado ni clamp arbitrario.
+- **Parche `0057` (`8a4c500ed`, CI `4d4189c`, run `48859499550`):** reproduce fielmente Samsung `4.19.157` preservando HW-CRC bootloader + diagnóstico CRC en fallo + `IRQF_NO_AUTOEN` + regresiones host (`0xA0/0x5F`, `Y=2408/2409/2520/2521`, 10 dedos). Compilado en **`4m11s`** (`ccache` `87.25 %`), `0` warnings `W=1`, `9/9` `dt_binding_check`, `7/7` `dtbs_check`, `1156/1156` `SHA256SUMS` `OK`.
+- **Candidato privado local `E8-DUT-FT3`:** `boot-e8-dut-ft3-private-linux-6.6.img` (`4aa932cd...`), `unpack_bootimg` `3/3`, `4/4` motores overlay `PASS` (`slack=+3 870 B`), `19/19` SHA-256 `OK`, `10/10` referencias congeladas `MATCH`. **Pendiente de autorización expresa para flasheo único.**

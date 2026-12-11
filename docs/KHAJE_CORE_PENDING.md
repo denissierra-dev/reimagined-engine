@@ -211,3 +211,15 @@ Khaje Core permanece estrictamente en **estado experimental offline**. Ningún c
 - **Pendiente (requiere autorización expresa):**
   1. Preparar **Parche `0057` / `E8-DUT-FT3`** (1 línea: eliminar la comparación `buf[0] != image.version` en `nvt_verify_fw_info()` para alinear exactamente con Samsung `nt36xxx.c:983` `(buf[0]+buf[1])==0xff`, manteniendo íntegro el HW-CRC del bootloader + diagnóstico de fallo + clamp seguro de `y <= 2520 -> 2408`), compilar en CI con `ccache` (~7 min) y ejecutar **`FT6–FT12`** + `touch_test` visual con el propietario.
   2. Investigación térmica pendiente OpenDisplay/OpenPower del borde inferior LCD (`83 %` vs `30 %` brillo).
+
+
+---
+
+## Actualización Misión 7.39.4 (2026-12-11)
+
+- **Cerrado offline (parche `0057` + auditoría Samsung `4.19.157` + CI `48859499550` + `E8-DUT-FT3`):**
+  - Eliminada la comparación injustificada `0xA0 != 0x12`, reproducido exactamente el filtrado runtime `1080×2520` de Samsung `nt36xxx.c:2494` sin escalado ni clamp arbitrario, y validadas regresiones `0xA0/0x5F` + `Y = 2408/2409/2520/2521` + 10 dedos simultáneos.
+  - Empaquetado privado local `boot-e8-dut-ft3-private-linux-6.6.img` (`4aa932cd...`) verificado con `unpack_bootimg` `3/3` y `4/4` motores overlay (`slack = +3 870 B`).
+- **Pendiente (requiere autorización expresa antes de flashear):**
+  1. Validación física única controlada de **`E8-DUT-FT3`** con brillo inicial al ~30 % (`bl_set 76`), `FT1–FT12`, prueba interactiva visual **`touch_test`** con el propietario (centro + 4 esquinas, deslizamientos H/V, figuras, 2/5/10 dedos, liberación, 60 s sin contactos fantasma, Tux), `panel_cycle 3`, estabilidad conjunta `120 s + 600 s` y recuperación Stock `4.19.157-perf`.
+  2. Investigación térmica pendiente OpenDisplay/OpenPower del borde inferior LCD (`83 %` vs `30 %`).
