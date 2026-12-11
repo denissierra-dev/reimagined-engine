@@ -1,15 +1,15 @@
-From ffa2efbf3808c953061b4bc46f8de9feed39dbf0 Mon Sep 17 00:00:00 2001
+From 497c5eee21d19349f689718f2893902f6c2e2779 Mon Sep 17 00:00:00 2001
 From: OpenTouch FT5 Integration <opentouch-ft5@localhost>
 Date: Fri, 11 Dec 2026 17:43:37 -0600
 Subject: [PATCH] input: add bounded IRQ-independent FT5 diagnostics
 
 ---
- .../input/touchscreen/novatek-nt36672c-spi.c  | 190 ++++++++++++++++++
- drivers/pinctrl/qcom/pinctrl-msm.c            | 139 +++++++++++++
- 2 files changed, 329 insertions(+)
+ .../input/touchscreen/novatek-nt36672c-spi.c  | 208 ++++++++++++++++++
+ drivers/pinctrl/qcom/pinctrl-msm.c            | 139 ++++++++++++
+ 2 files changed, 347 insertions(+)
 
 diff --git a/drivers/input/touchscreen/novatek-nt36672c-spi.c b/drivers/input/touchscreen/novatek-nt36672c-spi.c
-index f3c1ff739..b39edfcdd 100644
+index f3c1ff739..2b49d7e4b 100644
 --- a/drivers/input/touchscreen/novatek-nt36672c-spi.c
 +++ b/drivers/input/touchscreen/novatek-nt36672c-spi.c
 @@ -27,6 +27,7 @@
@@ -47,7 +47,7 @@ index f3c1ff739..b39edfcdd 100644
  #endif
  };
  
-@@ -810,6 +824,159 @@ static int nvt_diag_snapshot_show(struct seq_file *s, void *unused)
+@@ -810,6 +824,177 @@ static int nvt_diag_snapshot_show(struct seq_file *s, void *unused)
  	return 0;
  }
  
@@ -65,13 +65,16 @@ index f3c1ff739..b39edfcdd 100644
 +	int ret;
 +
 +	mutex_lock(&ts->lifecycle_lock);
-+	if (!ts->panel_powered || ts->suspended || !ts->profile) {
-+		ret = -EHOSTDOWN;
-+		goto out_lifecycle;
-+	}
-+	event = ts->profile->event_buf_addr;
 +	mutex_lock(&ts->lock);
 +	ts->diag_probe_start_ns = ktime_get_boottime_ns();
++	ts->diag_live_reset = 0;
++	memset(ts->diag_live_fw, 0, sizeof(ts->diag_live_fw));
++	ts->diag_live_fw_valid = false;
++	if (!ts->panel_powered || ts->suspended || !ts->profile) {
++		ret = -EHOSTDOWN;
++		goto out_locked;
++	}
++	event = ts->profile->event_buf_addr;
 +	ret = nvt_read_mem(ts, event | NVT_EVENT_RESET, reset, sizeof(reset));
 +	if (!ret)
 +		ret = nvt_read_mem(ts, event | NVT_EVENT_FWINFO, fw, sizeof(fw));
@@ -80,16 +83,16 @@ index f3c1ff739..b39edfcdd 100644
 +		if (!ret)
 +			ret = page_ret;
 +	}
-+	ts->diag_probe_end_ns = ktime_get_boottime_ns();
 +	if (!ret) {
 +		ts->diag_live_reset = reset[0];
 +		memcpy(ts->diag_live_fw, fw, sizeof(fw));
 +		ts->diag_live_fw_valid = !nvt_parse_fw_info(fw, &info);
 +	}
++out_locked:
++	ts->diag_probe_end_ns = ktime_get_boottime_ns();
 +	strscpy(ts->diag_probe_kind, "live", sizeof(ts->diag_probe_kind));
 +	ts->diag_probe_ret = ret;
 +	mutex_unlock(&ts->lock);
-+out_lifecycle:
 +	mutex_unlock(&ts->lifecycle_lock);
 +	return ret;
 +}
@@ -110,7 +113,19 @@ index f3c1ff739..b39edfcdd 100644
 +
 +	mutex_lock(&ts->lifecycle_lock);
 +	if (!ts->panel_powered || ts->suspended || !ts->profile) {
++		mutex_lock(&ts->lock);
++		ts->diag_probe_start_ns = ktime_get_boottime_ns();
++		memset(ts->diag_probe_packet, 0,
++		       sizeof(ts->diag_probe_packet));
++		ts->diag_probe_checksum_valid = false;
++		ts->diag_probe_decode_valid = false;
++		ts->diag_probe_contacts = 0;
 +		ret = -EHOSTDOWN;
++		ts->diag_probe_end_ns = ktime_get_boottime_ns();
++		strscpy(ts->diag_probe_kind, "packet",
++			sizeof(ts->diag_probe_kind));
++		ts->diag_probe_ret = ret;
++		mutex_unlock(&ts->lock);
 +		goto out_lifecycle;
 +	}
 +	restore_irq = ts->irq_enabled;
@@ -120,7 +135,10 @@ index f3c1ff739..b39edfcdd 100644
 +	}
 +	mutex_lock(&ts->lock);
 +	ts->diag_probe_start_ns = ktime_get_boottime_ns();
-+	ts->diag_probe_packet[0] = 0;
++	memset(ts->diag_probe_packet, 0, sizeof(ts->diag_probe_packet));
++	ts->diag_probe_checksum_valid = false;
++	ts->diag_probe_decode_valid = false;
++	ts->diag_probe_contacts = 0;
 +	ret = nvt_read_mem(ts, ts->profile->event_buf_addr,
 +			   ts->diag_probe_packet + 1, NVT_POINT_DATA_LEN);
 +	if (!ret) {
@@ -207,7 +225,7 @@ index f3c1ff739..b39edfcdd 100644
  static int nvt_diag_stats_open(struct inode *inode, struct file *file)
  {
  	return single_open(file, nvt_diag_stats_show, inode->i_private);
-@@ -830,6 +997,15 @@ static const struct file_operations nvt_diag_snapshot_fops = {
+@@ -830,6 +1015,15 @@ static const struct file_operations nvt_diag_snapshot_fops = {
  	.read = seq_read, .llseek = seq_lseek, .release = single_release,
  };
  
@@ -223,7 +241,7 @@ index f3c1ff739..b39edfcdd 100644
  static int nvt_diag_init(struct nvt_ts *ts)
  {
  	struct dentry *entry;
-@@ -850,6 +1026,20 @@ static int nvt_diag_init(struct nvt_ts *ts)
+@@ -850,6 +1044,20 @@ static int nvt_diag_init(struct nvt_ts *ts)
  		debugfs_remove_recursive(ts->diag_dir);
  		return entry ? PTR_ERR(entry) : -ENOMEM;
  	}
