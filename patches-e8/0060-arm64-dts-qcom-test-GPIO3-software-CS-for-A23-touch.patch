@@ -1,0 +1,62 @@
+From 7978591f24dd0d4c3786848a3c715c02a1b6c0dd Mon Sep 17 00:00:00 2001
+From: OpenTouch FT5 Integration <opentouch-ft5@localhost>
+Date: Sat, 12 Dec 2026 00:57:10 -0600
+Subject: [PATCH] arm64: dts: qcom: test GPIO3 software CS for A23 touch SPI
+
+---
+ .../boot/dts/qcom/sm6225-samsung-a235m-e8-dut-ft1.dts    | 6 +++++-
+ arch/arm64/boot/dts/qcom/sm6225-samsung-a235m.dts        | 9 ++++++++-
+ 2 files changed, 13 insertions(+), 2 deletions(-)
+
+diff --git a/arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-e8-dut-ft1.dts b/arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-e8-dut-ft1.dts
+index 2d98ef5eb..a6fe87d55 100644
+--- a/arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-e8-dut-ft1.dts
++++ b/arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-e8-dut-ft1.dts
+@@ -14,7 +14,7 @@
+  *
+  * Adds strictly scoped OpenTouch-A23 activation on QUPv3 SE0:
+  *  - &i2c0 strictly disabled (mutually exclusive with SPI0 on 0x04a80000/IRQ327).
+- *  - &spi0 enabled with verified A23 6mA QUP0 pinctrl (GPIO0..3) and CS0.
++ *  - &spi0 enabled with QUP0 on GPIO0..2 and GPIO3 software CS (active-low).
+  *  - &nt36672c_ts enabled (GPIO34 falling-edge IRQ, volatile SRAM firmware
+  *    gated by private OpenDisplay prepare/unprepare lifecycle notifier).
+  *
+@@ -47,6 +47,10 @@ &i2c0 {
+ };
+ 
+ &spi0 {
++	/* Match Samsung 4.19 software CS on GPIO3; GENI GPI DMA stays enabled. */
++	pinctrl-names = "default";
++	pinctrl-0 = <&qup_spi0_a23_active &nt_touch_cs_gpio>;
++	cs-gpios = <&tlmm 3 GPIO_ACTIVE_LOW>;
+ 	status = "okay";
+ };
+ 
+diff --git a/arch/arm64/boot/dts/qcom/sm6225-samsung-a235m.dts b/arch/arm64/boot/dts/qcom/sm6225-samsung-a235m.dts
+index e20143359..464735532 100644
+--- a/arch/arm64/boot/dts/qcom/sm6225-samsung-a235m.dts
++++ b/arch/arm64/boot/dts/qcom/sm6225-samsung-a235m.dts
+@@ -337,12 +337,19 @@ sdc2_cd_default: sdc2-cd-default-state {
+ 	};
+ 
+ 	qup_spi0_a23_active: qup-spi0-a23-active-state {
+-		pins = "gpio0", "gpio1", "gpio2", "gpio3";
++		pins = "gpio0", "gpio1", "gpio2";
+ 		function = "qup0";
+ 		drive-strength = <6>;
+ 		bias-disable;
+ 	};
+ 
++	nt_touch_cs_gpio: nt-touch-cs-gpio-state {
++		pins = "gpio3";
++		function = "gpio";
++		drive-strength = <2>;
++		bias-pull-down;
++	};
++
+ 	nt_touch_irq_active: nt-touch-irq-active-state {
+ 		pins = "gpio34";
+ 		function = "gpio";
+-- 
+2.56.1
+
