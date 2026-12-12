@@ -1,15 +1,15 @@
-From 497c5eee21d19349f689718f2893902f6c2e2779 Mon Sep 17 00:00:00 2001
+From 902a5d7783ca993d83461d8d4c4e45ae4752fc6a Mon Sep 17 00:00:00 2001
 From: OpenTouch FT5 Integration <opentouch-ft5@localhost>
 Date: Fri, 11 Dec 2026 17:43:37 -0600
 Subject: [PATCH] input: add bounded IRQ-independent FT5 diagnostics
 
 ---
- .../input/touchscreen/novatek-nt36672c-spi.c  | 208 ++++++++++++++++++
- drivers/pinctrl/qcom/pinctrl-msm.c            | 139 ++++++++++++
- 2 files changed, 347 insertions(+)
+ .../input/touchscreen/novatek-nt36672c-spi.c  | 212 ++++++++++++++++++
+ drivers/pinctrl/qcom/pinctrl-msm.c            | 154 +++++++++++++
+ 2 files changed, 366 insertions(+)
 
 diff --git a/drivers/input/touchscreen/novatek-nt36672c-spi.c b/drivers/input/touchscreen/novatek-nt36672c-spi.c
-index f3c1ff739..2b49d7e4b 100644
+index f3c1ff739..c63209cbc 100644
 --- a/drivers/input/touchscreen/novatek-nt36672c-spi.c
 +++ b/drivers/input/touchscreen/novatek-nt36672c-spi.c
 @@ -27,6 +27,7 @@
@@ -241,29 +241,33 @@ index f3c1ff739..2b49d7e4b 100644
  static int nvt_diag_init(struct nvt_ts *ts)
  {
  	struct dentry *entry;
-@@ -850,6 +1044,20 @@ static int nvt_diag_init(struct nvt_ts *ts)
+@@ -850,6 +1044,24 @@ static int nvt_diag_init(struct nvt_ts *ts)
  		debugfs_remove_recursive(ts->diag_dir);
  		return entry ? PTR_ERR(entry) : -ENOMEM;
  	}
 +	entry = debugfs_create_file("probe", 0400, ts->diag_dir, ts,
 +				    &nvt_diag_probe_fops);
 +	if (IS_ERR_OR_NULL(entry)) {
-+		debugfs_remove_recursive(ts->diag_dir);
-+		return entry ? PTR_ERR(entry) : -ENOMEM;
++		dev_warn(&ts->spi->dev,
++			 "FT5 live probe unavailable; touchscreen remains active\n");
++		return 0;
 +	}
 +	ts->diag_probe_file = entry;
 +	entry = debugfs_create_file("control", 0200, ts->diag_dir, ts,
 +				    &nvt_diag_control_fops);
 +	if (IS_ERR_OR_NULL(entry)) {
-+		debugfs_remove_recursive(ts->diag_dir);
-+		return entry ? PTR_ERR(entry) : -ENOMEM;
++		debugfs_remove(ts->diag_probe_file);
++		ts->diag_probe_file = NULL;
++		dev_warn(&ts->spi->dev,
++			 "FT5 probe trigger unavailable; touchscreen remains active\n");
++		return 0;
 +	}
 +	ts->diag_control_file = entry;
  	return 0;
  }
  #endif
 diff --git a/drivers/pinctrl/qcom/pinctrl-msm.c b/drivers/pinctrl/qcom/pinctrl-msm.c
-index 4d2ed26b1..5a8d0558f 100644
+index 4d2ed26b1..4638fb366 100644
 --- a/drivers/pinctrl/qcom/pinctrl-msm.c
 +++ b/drivers/pinctrl/qcom/pinctrl-msm.c
 @@ -13,6 +13,7 @@
@@ -304,7 +308,29 @@ index 4d2ed26b1..5a8d0558f 100644
  #endif
  
  /**
-@@ -93,11 +103,21 @@ struct msm_pinctrl {
+@@ -70,6 +80,21 @@ struct msm_gpio34_ft4_sample {
+  * @soc:            Reference to soc_data of platform specific data.
+  * @regs:           Base addresses for the TLMM tiles.
+  * @phys_base:      Physical base address
++ * @ft4_diag_file:  Existing FT4 GPIO34 read-only diagnostics file.
++ * @ft5_diag_file:  FT5 GPIO34 capture result file.
++ * @ft5_capture_file: FT5 GPIO34 bounded capture trigger file.
++ * @ft4_diag_lock:  Lock protecting the FT4 sample ring.
++ * @ft4_diag_samples: FT4 GPIO34 sample ring.
++ * @ft4_diag_head:  Next FT4 ring insertion index.
++ * @ft4_diag_count: Number of FT4 samples retained.
++ * @ft5_capture_lock: Mutex serializing FT5 capture and result reads.
++ * @ft5_samples:    Bounded FT5 GPIO34 sample array.
++ * @ft5_sample_count: Number of FT5 samples captured.
++ * @ft5_transition_count: Input transitions observed between samples.
++ * @ft5_pending_count: Samples with the TLMM IRQ status bit set.
++ * @ft5_hz:         Requested FT5 sample frequency.
++ * @ft5_duration_ms: Requested FT5 capture duration.
++ * @ft5_status:     Status of the last FT5 capture.
+  */
+ struct msm_pinctrl {
+ 	struct device *dev;
+@@ -93,11 +118,21 @@ struct msm_pinctrl {
  	void __iomem *regs[MAX_NR_TILES];
  	u32 phys_base[MAX_NR_TILES];
  	struct dentry *ft4_diag_file;
@@ -326,7 +352,7 @@ index 4d2ed26b1..5a8d0558f 100644
  #endif
  };
  
-@@ -206,6 +226,101 @@ static const struct file_operations msm_gpio34_ft4_fops = {
+@@ -206,6 +241,101 @@ static const struct file_operations msm_gpio34_ft4_fops = {
  	.owner = THIS_MODULE, .open = msm_gpio34_ft4_open,
  	.read = seq_read, .llseek = seq_lseek, .release = single_release,
  };
@@ -428,7 +454,7 @@ index 4d2ed26b1..5a8d0558f 100644
  #endif
  
  static void msm_ack_intr_status(struct msm_pinctrl *pctrl,
-@@ -1654,6 +1769,12 @@ int msm_pinctrl_probe(struct platform_device *pdev,
+@@ -1654,6 +1784,12 @@ int msm_pinctrl_probe(struct platform_device *pdev,
  	raw_spin_lock_init(&pctrl->lock);
  #ifdef CONFIG_TOUCHSCREEN_NOVATEK_NT36672C_FT4_DIAG
  	raw_spin_lock_init(&pctrl->ft4_diag_lock);
@@ -441,7 +467,7 @@ index 4d2ed26b1..5a8d0558f 100644
  #endif
  
  	if (soc_data->tiles) {
-@@ -1704,6 +1825,22 @@ int msm_pinctrl_probe(struct platform_device *pdev,
+@@ -1704,6 +1840,22 @@ int msm_pinctrl_probe(struct platform_device *pdev,
  		gpiochip_remove(&pctrl->chip);
  		return ret;
  	}
@@ -452,19 +478,19 @@ index 4d2ed26b1..5a8d0558f 100644
 +						       &msm_gpio34_ft5_capture_fops);
 +	if (IS_ERR_OR_NULL(pctrl->ft5_diag_file) ||
 +	    IS_ERR_OR_NULL(pctrl->ft5_capture_file)) {
-+		ret = -ENOMEM;
 +		if (!IS_ERR_OR_NULL(pctrl->ft5_diag_file))
 +			debugfs_remove(pctrl->ft5_diag_file);
 +		if (!IS_ERR_OR_NULL(pctrl->ft5_capture_file))
 +			debugfs_remove(pctrl->ft5_capture_file);
-+		debugfs_remove(pctrl->ft4_diag_file);
-+		gpiochip_remove(&pctrl->chip);
-+		return ret;
++		pctrl->ft5_diag_file = NULL;
++		pctrl->ft5_capture_file = NULL;
++		dev_warn(&pdev->dev,
++			 "FT5 GPIO diagnostics unavailable; pinctrl remains active\n");
 +	}
  #endif
  
  	platform_set_drvdata(pdev, pctrl);
-@@ -1720,6 +1857,8 @@ void msm_pinctrl_remove(struct platform_device *pdev)
+@@ -1720,6 +1872,8 @@ void msm_pinctrl_remove(struct platform_device *pdev)
  
  #ifdef CONFIG_TOUCHSCREEN_NOVATEK_NT36672C_FT4_DIAG
  	debugfs_remove(pctrl->ft4_diag_file);
