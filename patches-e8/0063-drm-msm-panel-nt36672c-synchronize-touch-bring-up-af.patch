@@ -1,0 +1,584 @@
+From 4a18abdda8ef3c3c47df9d2bdeeda9751c6a613f Mon Sep 17 00:00:00 2001
+From: Khaje Core E8 CI <khaje-core-ci@localhost>
+Date: Sat, 12 Dec 2026 22:12:58 -0600
+Subject: [PATCH] drm/msm+panel: nt36672c: synchronize touch bring-up after DPU
+ enable_timing and real VBLANK
+
+In Linux 6.6 msm/dpu1, dpu_encoder_phys_vid_enable() only marks
+
+DPU_ENC_ENABLING; hw_intf->ops.enable_timing(1) runs later in
+
+dpu_encoder_phys_vid_handle_post_kickoff() during msm_atomic_commit_tail()
+
+flush_commit(), followed by the first physical VBLANK IRQ.
+
+Defer NT36672C_PANEL_POWERED notification to a cancellable ordered
+
+workqueue item that waits (with bounded 2000ms timeout) for both
+
+enable_timing(1) and a real hardware VBLANK IRQ from the current enable
+
+generation before starting Novatek SRAM download, with full boottime_ns
+
+chronology instrumentation and deadlock-free cancellation on disable/remove.
+---
+ drivers/gpu/drm/msm/disp/dpu1/dpu_crtc.c      |   2 +
+ .../drm/msm/disp/dpu1/dpu_encoder_phys_vid.c  |   2 +
+ .../panel/panel-novatek-nt36672c-pm6585jb3.c  | 263 ++++++++++++++++--
+ .../input/touchscreen/novatek-nt36672c-spi.c  |  44 ++-
+ include/linux/nt36672c-panel-touch.h          |  10 +
+ 5 files changed, 294 insertions(+), 27 deletions(-)
+
+diff --git a/drivers/gpu/drm/msm/disp/dpu1/dpu_crtc.c b/drivers/gpu/drm/msm/disp/dpu1/dpu_crtc.c
+index 3efcf7781..a08dc1b9f 100644
+--- a/drivers/gpu/drm/msm/disp/dpu1/dpu_crtc.c
++++ b/drivers/gpu/drm/msm/disp/dpu1/dpu_crtc.c
+@@ -11,6 +11,7 @@
+ #include <linux/debugfs.h>
+ #include <linux/ktime.h>
+ #include <linux/bits.h>
++#include <linux/nt36672c-panel-touch.h>
+ 
+ #include <drm/drm_atomic.h>
+ #include <drm/drm_blend.h>
+@@ -618,6 +619,7 @@ void dpu_crtc_vblank_callback(struct drm_crtc *crtc)
+ 	dpu_crtc_get_crc(crtc);
+ 
+ 	drm_crtc_handle_vblank(crtc);
++	nt36672c_panel_notify_vblank(drm_crtc_vblank_count(crtc));
+ 	trace_dpu_crtc_vblank_cb(DRMID(crtc));
+ }
+ 
+diff --git a/drivers/gpu/drm/msm/disp/dpu1/dpu_encoder_phys_vid.c b/drivers/gpu/drm/msm/disp/dpu1/dpu_encoder_phys_vid.c
+index fd5d28b04..78edbaaba 100644
+--- a/drivers/gpu/drm/msm/disp/dpu1/dpu_encoder_phys_vid.c
++++ b/drivers/gpu/drm/msm/disp/dpu1/dpu_encoder_phys_vid.c
+@@ -12,6 +12,7 @@
+ #include "disp/msm_disp_snapshot.h"
+ #include "msm_dsc_helper.h"
+ 
++#include <linux/nt36672c-panel-touch.h>
+ #include <drm/drm_managed.h>
+ 
+ #define DPU_DEBUG_VIDENC(e, fmt, ...) DPU_DEBUG("enc%d intf%d " fmt, \
+@@ -643,6 +644,7 @@ static void dpu_encoder_phys_vid_handle_post_kickoff(
+ 		phys_enc->hw_intf->ops.enable_timing(phys_enc->hw_intf, 1);
+ 		spin_unlock_irqrestore(phys_enc->enc_spinlock, lock_flags);
+ 		phys_enc->enable_state = DPU_ENC_ENABLED;
++		nt36672c_panel_notify_timing_active();
+ 	}
+ }
+ 
+diff --git a/drivers/gpu/drm/panel/panel-novatek-nt36672c-pm6585jb3.c b/drivers/gpu/drm/panel/panel-novatek-nt36672c-pm6585jb3.c
+index 7e23da43b..f51de75f9 100644
+--- a/drivers/gpu/drm/panel/panel-novatek-nt36672c-pm6585jb3.c
++++ b/drivers/gpu/drm/panel/panel-novatek-nt36672c-pm6585jb3.c
+@@ -3,6 +3,7 @@
+ #include <linux/backlight.h>
+ #include <linux/delay.h>
+ #include <linux/gpio/consumer.h>
++#include <linux/jiffies.h>
+ #include <linux/ktime.h>
+ #include <linux/module.h>
+ #include <linux/mutex.h>
+@@ -11,7 +12,10 @@
+ #include <linux/of.h>
+ #include <linux/regulator/consumer.h>
+ #include <linux/slab.h>
++#include <linux/spinlock.h>
+ #include <linux/string.h>
++#include <linux/wait.h>
++#include <linux/workqueue.h>
+ 
+ #include <drm/display/drm_dsc.h>
+ #include <drm/display/drm_dsc_helper.h>
+@@ -21,6 +25,8 @@
+ 
+ #include <video/mipi_display.h>
+ 
++#define NT36672C_VBLANK_SYNC_TIMEOUT_MS	2000
++
+ struct nt36672c_pm6585jb3 {
+ 	struct drm_panel panel;
+ 	struct mipi_dsi_device *dsi;
+@@ -29,8 +35,22 @@ struct nt36672c_pm6585jb3 {
+ 	struct backlight_device *blic;
+ 	struct drm_dsc_config dsc;
+ 	const char *vendor_on;
++	struct workqueue_struct *tddi_wq;
++	struct work_struct touch_sync_work;
++	wait_queue_head_t vblank_wq;
++	struct mutex touch_notify_lock;
++	u64 enable_ns;
++	u64 timing_active_ns;
++	u64 vblank_initial_seq;
++	u64 vblank_confirmed_seq;
++	u64 vblank_confirmed_ns;
++	u32 sync_gen;
+ 	bool prepared;
+ 	bool enabled;
++	bool timing_active;
++	bool vblank_seen;
++	bool cancelling;
++	bool touch_notified;
+ };
+ 
+ /*
+@@ -40,8 +60,47 @@ struct nt36672c_pm6585jb3 {
+  */
+ static BLOCKING_NOTIFIER_HEAD(nt36672c_touch_chain);
+ static DEFINE_MUTEX(nt36672c_touch_chain_lock);
++static DEFINE_SPINLOCK(nt36672c_sync_lock);
++static struct nt36672c_pm6585jb3 *nt36672c_active_panel;
+ static bool nt36672c_panel_powered;
+ 
++void nt36672c_panel_notify_timing_active(void)
++{
++	struct nt36672c_pm6585jb3 *ctx;
++	unsigned long flags;
++
++	spin_lock_irqsave(&nt36672c_sync_lock, flags);
++	ctx = nt36672c_active_panel;
++	if (ctx && ctx->enabled && !ctx->cancelling && !ctx->timing_active) {
++		ctx->timing_active = true;
++		ctx->timing_active_ns = ktime_get_boottime_ns();
++		wake_up_all(&ctx->vblank_wq);
++	}
++	spin_unlock_irqrestore(&nt36672c_sync_lock, flags);
++}
++EXPORT_SYMBOL_GPL(nt36672c_panel_notify_timing_active);
++
++void nt36672c_panel_notify_vblank(u64 vblank_seq)
++{
++	struct nt36672c_pm6585jb3 *ctx;
++	unsigned long flags;
++
++	spin_lock_irqsave(&nt36672c_sync_lock, flags);
++	ctx = nt36672c_active_panel;
++	if (ctx && ctx->enabled && !ctx->cancelling) {
++		if (!ctx->timing_active) {
++			ctx->vblank_initial_seq = vblank_seq;
++		} else if (!ctx->vblank_seen) {
++			ctx->vblank_seen = true;
++			ctx->vblank_confirmed_seq = vblank_seq;
++			ctx->vblank_confirmed_ns = ktime_get_boottime_ns();
++			wake_up_all(&ctx->vblank_wq);
++		}
++	}
++	spin_unlock_irqrestore(&nt36672c_sync_lock, flags);
++}
++EXPORT_SYMBOL_GPL(nt36672c_panel_notify_vblank);
++
+ int nt36672c_panel_touch_register(struct notifier_block *nb)
+ {
+ 	int ret;
+@@ -312,64 +371,193 @@ static int nt36672c_prepare(struct drm_panel *panel)
+ 	return ret;
+ }
+ 
++static bool nt36672c_sync_done_or_cancelled(struct nt36672c_pm6585jb3 *ctx)
++{
++	unsigned long flags;
++	bool done;
++
++	spin_lock_irqsave(&nt36672c_sync_lock, flags);
++	done = (ctx->timing_active && ctx->vblank_seen) ||
++	       ctx->cancelling || !ctx->enabled;
++	spin_unlock_irqrestore(&nt36672c_sync_lock, flags);
++	return done;
++}
++
++static void nt36672c_touch_sync_work_fn(struct work_struct *work)
++{
++	struct nt36672c_pm6585jb3 *ctx = container_of(work,
++						      struct nt36672c_pm6585jb3,
++						      touch_sync_work);
++	u64 work_start_ns = ktime_get_boottime_ns();
++	u64 enable_ns, timing_ns, vb_init, vb_seq, vb_ns;
++	u32 gen;
++	bool timing_ok, vblank_ok, cancelling, enabled, should_notify = false;
++	unsigned long flags;
++
++	wait_event_timeout(ctx->vblank_wq,
++			   nt36672c_sync_done_or_cancelled(ctx),
++			   msecs_to_jiffies(NT36672C_VBLANK_SYNC_TIMEOUT_MS));
++
++	spin_lock_irqsave(&nt36672c_sync_lock, flags);
++	gen = ctx->sync_gen;
++	enable_ns = ctx->enable_ns;
++	timing_ns = ctx->timing_active_ns;
++	vb_init = ctx->vblank_initial_seq;
++	vb_seq = ctx->vblank_confirmed_seq;
++	vb_ns = ctx->vblank_confirmed_ns;
++	timing_ok = ctx->timing_active;
++	vblank_ok = ctx->vblank_seen;
++	cancelling = ctx->cancelling;
++	enabled = ctx->enabled;
++	spin_unlock_irqrestore(&nt36672c_sync_lock, flags);
++
++	if (cancelling || !enabled) {
++		dev_info(&ctx->dsi->dev,
++			 "NT36672C TDDI sync cancelled (gen=%u work_start_ns=%llu boottime_ns=%llu)\n",
++			 gen, work_start_ns, ktime_get_boottime_ns());
++		return;
++	}
++
++	if (!timing_ok || !vblank_ok) {
++		dev_err(&ctx->dsi->dev,
++			"NT36672C TDDI VBLANK sync TIMEOUT (gen=%u timing_active=%u vblank_seen=%u enable_ns=%llu timing_ns=%llu work_start_ns=%llu); skipping touch init\n",
++			gen, timing_ok, vblank_ok, enable_ns, timing_ns,
++			work_start_ns);
++		return;
++	}
++
++	dev_info(&ctx->dsi->dev,
++		 "NT36672C TDDI VBLANK sync confirmed (gen=%u enable_ns=%llu timing_active_ns=%llu vblank_init=%llu vblank_seq=%llu vblank_ns=%llu work_start_ns=%llu); notifying touch\n",
++		 gen, enable_ns, timing_ns, vb_init, vb_seq, vb_ns,
++		 work_start_ns);
++
++	mutex_lock(&ctx->touch_notify_lock);
++	spin_lock_irqsave(&nt36672c_sync_lock, flags);
++	if (ctx->enabled && !ctx->cancelling && !ctx->touch_notified &&
++	    ctx->sync_gen == gen) {
++		ctx->touch_notified = true;
++		should_notify = true;
++	}
++	spin_unlock_irqrestore(&nt36672c_sync_lock, flags);
++
++	if (should_notify) {
++		nt36672c_panel_touch_notify(NT36672C_PANEL_POWERED);
++		dev_info(&ctx->dsi->dev,
++			 "NT36672C TDDI touch notify complete (gen=%u boottime_ns=%llu)\n",
++			 gen, ktime_get_boottime_ns());
++	}
++	mutex_unlock(&ctx->touch_notify_lock);
++}
++
++static void nt36672c_quiesce_touch(struct nt36672c_pm6585jb3 *ctx)
++{
++	unsigned long flags;
++	bool was_notified;
++
++	spin_lock_irqsave(&nt36672c_sync_lock, flags);
++	ctx->cancelling = true;
++	ctx->enabled = false;
++	ctx->timing_active = false;
++	ctx->vblank_seen = false;
++	ctx->sync_gen++;
++	spin_unlock_irqrestore(&nt36672c_sync_lock, flags);
++
++	wake_up_all(&ctx->vblank_wq);
++	cancel_work_sync(&ctx->touch_sync_work);
++
++	mutex_lock(&ctx->touch_notify_lock);
++	spin_lock_irqsave(&nt36672c_sync_lock, flags);
++	was_notified = ctx->touch_notified;
++	ctx->touch_notified = false;
++	spin_unlock_irqrestore(&nt36672c_sync_lock, flags);
++
++	if (was_notified)
++		nt36672c_panel_touch_notify(NT36672C_PANEL_POWERING_OFF);
++	mutex_unlock(&ctx->touch_notify_lock);
++}
++
+ static int nt36672c_enable(struct drm_panel *panel)
+ {
+ 	struct nt36672c_pm6585jb3 *ctx = to_nt36672c(panel);
++	unsigned long flags;
++	u64 enable_ns;
++	u32 gen;
+ 
+ 	if (!ctx->prepared) {
+ 		dev_warn(&ctx->dsi->dev,
+ 			 "NT36672C enable requested while panel unprepared\n");
+ 		return -EINVAL;
+ 	}
+-	if (ctx->enabled)
++
++	spin_lock_irqsave(&nt36672c_sync_lock, flags);
++	if (ctx->enabled) {
++		spin_unlock_irqrestore(&nt36672c_sync_lock, flags);
+ 		return 0;
++	}
++	enable_ns = ktime_get_boottime_ns();
++	ctx->enabled = true;
++	ctx->cancelling = false;
++	ctx->timing_active = false;
++	ctx->vblank_seen = false;
++	ctx->enable_ns = enable_ns;
++	ctx->timing_active_ns = 0;
++	ctx->vblank_initial_seq = 0;
++	ctx->vblank_confirmed_seq = 0;
++	ctx->vblank_confirmed_ns = 0;
++	gen = ++ctx->sync_gen;
++	spin_unlock_irqrestore(&nt36672c_sync_lock, flags);
+ 
+ 	/*
+-	 * In Linux 6.6 drm_atomic_helper_commit_modeset_enables(), panel
+-	 * enable() runs after dpu_encoder_virt_atomic_enable(), so DSI HS
+-	 * video scanout and VSYNC are already active for TDDI touch bring-up.
++	 * In Linux 6.6 msm/dpu1, hw_intf->ops.enable_timing(1) runs later in
++	 * msm_atomic_commit_tail() -> flush_commit() -> post_kickoff(), after
++	 * panel enable() returns. Defer touch bring-up to a cancellable worker
++	 * that waits for enable_timing(1) plus a real hardware VBLANK IRQ.
+ 	 */
+-	ctx->enabled = true;
+-	dev_info(&ctx->dsi->dev,
+-		 "NT36672C enable: DSI/DPU video active (boottime_ns=%llu), notifying touch\n",
+-		 ktime_get_boottime_ns());
+-	nt36672c_panel_touch_notify(NT36672C_PANEL_POWERED);
+ 	dev_info(&ctx->dsi->dev,
+-		 "NT36672C enable: touch notify complete (boottime_ns=%llu)\n",
+-		 ktime_get_boottime_ns());
++		 "NT36672C enable: encoder enabled (gen=%u boottime_ns=%llu); queuing real-VBLANK TDDI sync\n",
++		 gen, enable_ns);
++	queue_work(ctx->tddi_wq, &ctx->touch_sync_work);
+ 	return 0;
+ }
+ 
+ static int nt36672c_disable(struct drm_panel *panel)
+ {
+ 	struct nt36672c_pm6585jb3 *ctx = to_nt36672c(panel);
++	unsigned long flags;
++	bool was_enabled;
+ 
+-	if (!ctx->enabled)
++	spin_lock_irqsave(&nt36672c_sync_lock, flags);
++	was_enabled = ctx->enabled;
++	spin_unlock_irqrestore(&nt36672c_sync_lock, flags);
++	if (!was_enabled)
+ 		return 0;
+ 
+-	/* Quiesce touch IRQ/SPI before DPU/DSI video stop and panel unprepare. */
++	/* Cancel any pending VBLANK sync work and quiesce touch before video stop. */
+ 	dev_info(&ctx->dsi->dev,
+ 		 "NT36672C disable: quiescing touch before DSI/DPU stop (boottime_ns=%llu)\n",
+ 		 ktime_get_boottime_ns());
+-	ctx->enabled = false;
+-	nt36672c_panel_touch_notify(NT36672C_PANEL_POWERING_OFF);
++	nt36672c_quiesce_touch(ctx);
+ 	return 0;
+ }
+ 
+ static int nt36672c_unprepare(struct drm_panel *panel)
+ {
+ 	struct nt36672c_pm6585jb3 *ctx = to_nt36672c(panel);
++	unsigned long flags;
++	bool was_enabled;
+ 	int ret;
+ 
+ 	if (!ctx->prepared)
+ 		return 0;
+-	if (ctx->enabled) {
++	spin_lock_irqsave(&nt36672c_sync_lock, flags);
++	was_enabled = ctx->enabled || ctx->touch_notified;
++	spin_unlock_irqrestore(&nt36672c_sync_lock, flags);
++	if (was_enabled) {
+ 		/* Safety fallback if unprepare() is ever reached without disable(). */
+ 		dev_warn(&ctx->dsi->dev,
+-			 "NT36672C unprepare while enabled; quiescing touch (boottime_ns=%llu)\n",
++			 "NT36672C unprepare while touch active; quiescing (boottime_ns=%llu)\n",
+ 			 ktime_get_boottime_ns());
+-		ctx->enabled = false;
+-		nt36672c_panel_touch_notify(NT36672C_PANEL_POWERING_OFF);
++		nt36672c_quiesce_touch(ctx);
+ 	}
+ 	ret = mipi_dsi_dcs_set_display_off(ctx->dsi);
+ 	msleep(20);
+@@ -560,15 +748,48 @@ static int nt36672c_probe(struct mipi_dsi_device *dsi)
+ 	if (IS_ERR(ctx->panel.backlight))
+ 		return dev_err_probe(&dsi->dev, PTR_ERR(ctx->panel.backlight),
+ 				     "failed to register panel backlight\n");
++	ctx->tddi_wq = alloc_ordered_workqueue("nt36672c-tddi", 0);
++	if (!ctx->tddi_wq)
++		return -ENOMEM;
++	INIT_WORK(&ctx->touch_sync_work, nt36672c_touch_sync_work_fn);
++	init_waitqueue_head(&ctx->vblank_wq);
++	mutex_init(&ctx->touch_notify_lock);
++
++	{
++		unsigned long flags;
++
++		spin_lock_irqsave(&nt36672c_sync_lock, flags);
++		nt36672c_active_panel = ctx;
++		spin_unlock_irqrestore(&nt36672c_sync_lock, flags);
++	}
++
+ 	drm_panel_add(&ctx->panel);
+ 	mipi_dsi_set_drvdata(dsi, ctx);
+-	return mipi_dsi_attach(dsi);
++	ret = mipi_dsi_attach(dsi);
++	if (ret) {
++		unsigned long flags;
++
++		drm_panel_remove(&ctx->panel);
++		spin_lock_irqsave(&nt36672c_sync_lock, flags);
++		if (nt36672c_active_panel == ctx)
++			nt36672c_active_panel = NULL;
++		spin_unlock_irqrestore(&nt36672c_sync_lock, flags);
++		destroy_workqueue(ctx->tddi_wq);
++	}
++	return ret;
+ }
+ 
+ static void nt36672c_remove(struct mipi_dsi_device *dsi)
+ {
+ 	struct nt36672c_pm6585jb3 *ctx = mipi_dsi_get_drvdata(dsi);
+-
++	unsigned long flags;
++
++	nt36672c_quiesce_touch(ctx);
++	spin_lock_irqsave(&nt36672c_sync_lock, flags);
++	if (nt36672c_active_panel == ctx)
++		nt36672c_active_panel = NULL;
++	spin_unlock_irqrestore(&nt36672c_sync_lock, flags);
++	destroy_workqueue(ctx->tddi_wq);
+ 	drm_panel_remove(&ctx->panel);
+ 	mipi_dsi_detach(dsi);
+ }
+diff --git a/drivers/input/touchscreen/novatek-nt36672c-spi.c b/drivers/input/touchscreen/novatek-nt36672c-spi.c
+index c63209cbc..43aec53ae 100644
+--- a/drivers/input/touchscreen/novatek-nt36672c-spi.c
++++ b/drivers/input/touchscreen/novatek-nt36672c-spi.c
+@@ -95,6 +95,9 @@ struct nvt_ts {
+ 	bool panel_powered;
+ 	bool system_suspended;
+ 	bool irq_enabled;
++	bool logged_first_irq;
++	bool logged_first_valid;
++	bool logged_first_input;
+ #ifdef CONFIG_TOUCHSCREEN_NOVATEK_NT36672C_FT4_DIAG
+ 	struct dentry *diag_dir;
+ 	struct dentry *diag_probe_file;
+@@ -517,13 +520,17 @@ static int nvt_download_firmware(struct nvt_ts *ts)
+ 	dctx.fw = fw;
+ 	dctx.image = &image;
+ 	memset(&fw_info, 0, sizeof(fw_info));
++	dev_info(&ts->spi->dev,
++		 "NT36672C SRAM download start (boottime_ns=%llu)\n",
++		 ktime_get_boottime_ns());
+ 	ret = nvt_run_hw_crc_boot(&nvt_spi_boot_ops, &dctx, NVT_FW_RETRIES,
+ 				  &reset_state, &fw_info);
+ 	if (!ret) {
++		u64 ready_ns = ktime_get_boottime_ns();
+ #ifdef CONFIG_TOUCHSCREEN_NOVATEK_NT36672C_FT4_DIAG
+ 		unsigned long flags;
+ 
+-		atomic64_set(&ts->diag_boot_ready_ns, ktime_get_boottime_ns());
++		atomic64_set(&ts->diag_boot_ready_ns, ready_ns);
+ 		spin_lock_irqsave(&ts->diag_packet_lock, flags);
+ 		ts->diag_reset_state = reset_state;
+ 		ts->diag_fw_info = fw_info;
+@@ -538,10 +545,11 @@ static int nvt_download_firmware(struct nvt_ts *ts)
+ 		ts->fw_abs_x_max = fw_info.abs_x;
+ 		ts->fw_abs_y_max = fw_info.abs_y;
+ 		dev_info(&ts->spi->dev,
+-			 "NT36672C SRAM boot-ready: state=0x%02x ver=0x%02x tx=%u rx=%u abs_x=%u abs_y=%u type=0x%02x (HW-CRC ILM=0x%08x DLM=0x%08x)\n",
++			 "NT36672C SRAM boot-ready: state=0x%02x ver=0x%02x tx=%u rx=%u abs_x=%u abs_y=%u type=0x%02x (HW-CRC ILM=0x%08x DLM=0x%08x boottime_ns=%llu)\n",
+ 			 reset_state, fw_info.fw_ver, fw_info.x_num,
+ 			 fw_info.y_num, fw_info.abs_x, fw_info.abs_y,
+-			 fw_info.fw_type, image.part[0].crc, image.part[1].crc);
++			 fw_info.fw_type, image.part[0].crc, image.part[1].crc,
++			 ready_ns);
+ 	}
+ out:
+ 	release_firmware(fw);
+@@ -618,6 +626,12 @@ static void nvt_report_frame(struct nvt_ts *ts,
+ 	input_report_key(ts->input, BTN_TOUCH, any);
+ 	input_mt_sync_frame(ts->input);
+ 	input_sync(ts->input);
++	if (any && !ts->logged_first_input) {
++		ts->logged_first_input = true;
++		dev_info(&ts->spi->dev,
++			 "NT36672C first Linux Input touch event (boottime_ns=%llu)\n",
++			 ktime_get_boottime_ns());
++	}
+ }
+ 
+ static void nvt_release_all(struct nvt_ts *ts)
+@@ -638,6 +652,9 @@ static void nvt_stop_io(struct nvt_ts *ts)
+ {
+ 	mutex_lock(&ts->lock);
+ 	ts->suspended = true;
++	ts->logged_first_irq = false;
++	ts->logged_first_valid = false;
++	ts->logged_first_input = false;
+ 	nvt_release_all(ts);
+ 	mutex_unlock(&ts->lock);
+ 	if (ts->irq_enabled) {
+@@ -660,13 +677,16 @@ static int nvt_start_io(struct nvt_ts *ts)
+ 	}
+ 	mutex_unlock(&ts->lock);
+ 	if (!ret && !ts->irq_enabled) {
++		u64 irq_en_ns = ktime_get_boottime_ns();
++
+ 		enable_irq(ts->spi->irq);
+ 		ts->irq_enabled = true;
+ #ifdef CONFIG_TOUCHSCREEN_NOVATEK_NT36672C_FT4_DIAG
+-		atomic64_set(&ts->diag_irq_enable_ns, ktime_get_boottime_ns());
++		atomic64_set(&ts->diag_irq_enable_ns, irq_en_ns);
+ #endif
+-		dev_info(&ts->spi->dev, "NT36672C touch IRQ %d enabled\n",
+-			 ts->spi->irq);
++		dev_info(&ts->spi->dev,
++			 "NT36672C touch IRQ %d enabled (boottime_ns=%llu)\n",
++			 ts->spi->irq, irq_en_ns);
+ 	}
+ 	return ret;
+ }
+@@ -721,6 +741,12 @@ static irqreturn_t nvt_irq_thread(int irq, void *data)
+ 	mutex_lock(&ts->lock);
+ 	if (ts->suspended || !ts->profile)
+ 		goto out;
++	if (!ts->logged_first_irq) {
++		ts->logged_first_irq = true;
++		dev_info(&ts->spi->dev,
++			 "NT36672C first touch IRQ %d received (boottime_ns=%llu)\n",
++			 irq, ktime_get_boottime_ns());
++	}
+ 	ret = nvt_read_mem(ts, ts->profile->event_buf_addr, ts->packet + 1,
+ 			   NVT_POINT_DATA_LEN);
+ 	if (ret) {
+@@ -736,6 +762,12 @@ static irqreturn_t nvt_irq_thread(int irq, void *data)
+ 	if (nvt_decode_frame_limits(ts->packet, sizeof(ts->packet),
+ 				    ts->fw_abs_x_max, ts->fw_abs_y_max,
+ 				    contacts)) {
++		if (!ts->logged_first_valid) {
++			ts->logged_first_valid = true;
++			dev_info(&ts->spi->dev,
++				 "NT36672C first valid touch packet (boottime_ns=%llu)\n",
++				 ktime_get_boottime_ns());
++		}
+ #ifdef CONFIG_TOUCHSCREEN_NOVATEK_NT36672C_FT4_DIAG
+ 		atomic64_inc(&ts->diag_valid_frames);
+ #endif
+diff --git a/include/linux/nt36672c-panel-touch.h b/include/linux/nt36672c-panel-touch.h
+index f5f814474..e877d0ca5 100644
+--- a/include/linux/nt36672c-panel-touch.h
++++ b/include/linux/nt36672c-panel-touch.h
+@@ -2,7 +2,9 @@
+ #ifndef _LINUX_NT36672C_PANEL_TOUCH_H
+ #define _LINUX_NT36672C_PANEL_TOUCH_H
+ 
++#include <linux/kconfig.h>
+ #include <linux/notifier.h>
++#include <linux/types.h>
+ 
+ /* Private SM-A235M panel/touch lifecycle notifications (Linux 6.6). */
+ #define NT36672C_PANEL_POWERED		1
+@@ -11,4 +13,12 @@
+ int nt36672c_panel_touch_register(struct notifier_block *nb);
+ int nt36672c_panel_touch_unregister(struct notifier_block *nb);
+ 
++#if IS_ENABLED(CONFIG_DRM_PANEL_NOVATEK_NT36672C_PM6585JB3)
++void nt36672c_panel_notify_timing_active(void);
++void nt36672c_panel_notify_vblank(u64 vblank_seq);
++#else
++static inline void nt36672c_panel_notify_timing_active(void) { }
++static inline void nt36672c_panel_notify_vblank(u64 vblank_seq) { }
++#endif
++
+ #endif /* _LINUX_NT36672C_PANEL_TOUCH_H */
+-- 
+2.56.1
+
