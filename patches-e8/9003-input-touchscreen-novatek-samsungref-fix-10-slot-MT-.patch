@@ -1,0 +1,366 @@
+From 9ba5c9a9de2dd5f877d81f20ae0c414dedf5af52 Mon Sep 17 00:00:00 2001
+From: Khaje Core E8 CI <khaje-core-ci@localhost>
+Date: Sun, 13 Dec 2026 11:30:34 -0600
+Subject: [PATCH] input: touchscreen: novatek-samsungref: fix 10-slot MT
+ release and panel cycle recovery
+
+Address exclusively the two provisional readiness issues identified during
+E8-DUT-SamsungREF66-v2 physical testing (Mission 7.39.24):
+
+1. Clean 10-slot multitouch release:
+   - Replace the single-pass loop in nvt_ts_work_func() (which skipped
+     lifted 0xFF slots and left S0/S1 or S2..S8 latched active) with a
+     host-testable two-pass decoder (nt36xxx_touch_decode.h) matching
+     Samsung 4.19.157 nt36xxx.c:2475-2527, explicitly releasing every
+     inactive slot 0..9 on every frame.
+   - Pass INPUT_MT_DIRECT | INPUT_MT_DROP_UNUSED to input_mt_init_slots().
+   - Detect ESD handshake pulses (0x77 x 6) cleanly before checksum check.
+
+2. Clean panel OFF->ON power-cycle recovery:
+   - Roll back power_status = POWER_OFF_STATUS on nvt_update_firmware()
+     failure in nvt_ts_resume() so subsequent panel cycles always retry.
+   - Reset last_reset_state = 0 in nvt_ts_suspend(), check and log the
+     return code of nvt_check_fw_reset_state(RESET_STATE_REK), and expose
+     suspend_cycles/resume_cycles/resume_failures in debugfs/spi0.0/stats.
+---
+ .../touchscreen/novatek-samsungref/nt36xxx.c  |  89 +++++++-------
+ .../touchscreen/novatek-samsungref/nt36xxx.h  |   4 +
+ .../novatek-samsungref/nt36xxx_touch_decode.h | 112 ++++++++++++++++++
+ 3 files changed, 164 insertions(+), 41 deletions(-)
+ create mode 100644 drivers/input/touchscreen/novatek-samsungref/nt36xxx_touch_decode.h
+
+diff --git a/drivers/input/touchscreen/novatek-samsungref/nt36xxx.c b/drivers/input/touchscreen/novatek-samsungref/nt36xxx.c
+index e616cb72d..df9dd1fcc 100644
+--- a/drivers/input/touchscreen/novatek-samsungref/nt36xxx.c
++++ b/drivers/input/touchscreen/novatek-samsungref/nt36xxx.c
+@@ -19,6 +19,7 @@
+ 
+ #include "nt36xxx.h"
+ #include "nt36xxx_ref_trace.h"
++#include "nt36xxx_touch_decode.h"
+ 
+ struct nvt_ts_data *samsungref_ts;
+ 
+@@ -325,12 +326,7 @@ static void nvt_irq_enable(struct nvt_ts_data *ts, bool enable)
+ 
+ static bool nvt_packet_checksum_ok(const u8 *pkt)
+ {
+-	u8 sum = 0;
+-	int i;
+-
+-	for (i = 1; i <= POINT_DATA_CHECKSUM_LEN; i++)
+-		sum += pkt[i];
+-	return sum == 0;
++	return nvt_sref_checksum_ok(pkt, POINT_DATA_LEN + 1);
+ }
+ 
+ static void nvt_release_all_fingers(struct nvt_ts_data *ts)
+@@ -339,6 +335,7 @@ static void nvt_release_all_fingers(struct nvt_ts_data *ts)
+ 
+ 	for (i = 0; i < TOUCH_MAX_FINGER_NUM; i++) {
+ 		input_mt_slot(ts->input_dev, i);
++		input_report_abs(ts->input_dev, ABS_MT_TOUCH_MAJOR, 0);
+ 		input_mt_report_slot_state(ts->input_dev, MT_TOOL_FINGER, false);
+ 	}
+ 	input_report_key(ts->input_dev, BTN_TOUCH, 0);
+@@ -349,6 +346,7 @@ static void nvt_release_all_fingers(struct nvt_ts_data *ts)
+ static irqreturn_t nvt_ts_work_func(int irq, void *data)
+ {
+ 	struct nvt_ts_data *ts = data;
++	struct nvt_sref_contact contacts[TOUCH_MAX_FINGER_NUM];
+ 	u8 *pkt = ts->point_data;
+ 	bool any = false;
+ 	int i, ret;
+@@ -370,40 +368,31 @@ static irqreturn_t nvt_ts_work_func(int irq, void *data)
+ 	nvt_ref_trace_event(NVT_REF_EV_TOUCH_PACKET, ts->mmap->EVENT_BUF_ADDR,
+ 			    ret, &pkt[1], 16);
+ 
+-	if (!nvt_packet_checksum_ok(pkt)) {
++	if (nvt_sref_is_esd_handshake(pkt, sizeof(ts->point_data))) {
++		atomic64_inc(&ts->diag_esd_frames);
++		goto out;
++	}
++
++	if (!nvt_sref_decode_frame(pkt, sizeof(ts->point_data),
++				   ts->platdata.abs_x_max,
++				   ts->platdata.abs_y_max, contacts)) {
+ 		atomic64_inc(&ts->diag_bad_frames);
+ 		goto out;
+ 	}
+ 
+ 	atomic64_inc(&ts->diag_valid_frames);
+ 	for (i = 0; i < TOUCH_MAX_FINGER_NUM; i++) {
+-		u32 pos = 1 + 6 * i;
+-		u8 id = pkt[pos] >> 3;
+-		u8 status = pkt[pos] & 0x07;
++		const struct nvt_sref_contact *c = &contacts[i];
+ 
+-		if (id == 0 || id > TOUCH_MAX_FINGER_NUM)
++		input_mt_slot(ts->input_dev, i);
++		input_mt_report_slot_state(ts->input_dev, MT_TOOL_FINGER, c->active);
++		if (!c->active)
+ 			continue;
+-
+-		if (status == 1 || status == 2) {
+-			u32 x = ((u32)pkt[pos + 1] << 4) | ((pkt[pos + 3] >> 4) & 0x0F);
+-			u32 y = ((u32)pkt[pos + 2] << 4) | (pkt[pos + 3] & 0x0F);
+-			u32 w = pkt[pos + 4] ? pkt[pos + 4] : 10;
+-			u32 p = pkt[pos + 5] ? pkt[pos + 5] : 50;
+-
+-			if (x > ts->platdata.abs_x_max || y > ts->platdata.abs_y_max)
+-				continue;
+-
+-			input_mt_slot(ts->input_dev, id - 1);
+-			input_mt_report_slot_state(ts->input_dev, MT_TOOL_FINGER, true);
+-			input_report_abs(ts->input_dev, ABS_MT_POSITION_X, x);
+-			input_report_abs(ts->input_dev, ABS_MT_POSITION_Y, y);
+-			input_report_abs(ts->input_dev, ABS_MT_TOUCH_MAJOR, w);
+-			input_report_abs(ts->input_dev, ABS_MT_PRESSURE, p);
+-			any = true;
+-		} else {
+-			input_mt_slot(ts->input_dev, id - 1);
+-			input_mt_report_slot_state(ts->input_dev, MT_TOOL_FINGER, false);
+-		}
++		input_report_abs(ts->input_dev, ABS_MT_POSITION_X, c->x);
++		input_report_abs(ts->input_dev, ABS_MT_POSITION_Y, c->y);
++		input_report_abs(ts->input_dev, ABS_MT_TOUCH_MAJOR, c->width);
++		input_report_abs(ts->input_dev, ABS_MT_PRESSURE, c->pressure);
++		any = true;
+ 	}
+ 	input_report_key(ts->input_dev, BTN_TOUCH, any);
+ 	input_mt_sync_frame(ts->input_dev);
+@@ -416,7 +405,7 @@ static irqreturn_t nvt_ts_work_func(int irq, void *data)
+ 
+ static int nvt_ts_resume(struct nvt_ts_data *ts)
+ {
+-	int ret;
++	int ret, rek_ret;
+ 
+ 	if (ts->shutdown_called || ts->power_status == POWER_ON_STATUS)
+ 		return 0;
+@@ -428,6 +417,7 @@ static int nvt_ts_resume(struct nvt_ts_data *ts)
+ 		ret = nvt_check_chip_ver_trim();
+ 		if (ret) {
+ 			ts->power_status = POWER_OFF_STATUS;
++			atomic64_inc(&ts->diag_resume_failures);
+ 			mutex_unlock(&ts->lock);
+ 			return ret;
+ 		}
+@@ -437,20 +427,28 @@ static int nvt_ts_resume(struct nvt_ts_data *ts)
+ 	if (ret) {
+ 		input_err(true, &ts->client->dev,
+ 			  "download firmware failed (%d)\n", ret);
++		ts->power_status = POWER_OFF_STATUS;
++		atomic64_inc(&ts->diag_resume_failures);
+ 		mutex_unlock(&ts->lock);
+ 		return ret;
+ 	}
+ 
+ 	/* Exact Samsung nt36xxx.c:3841 sequence: wait for REK/NORMAL_RUN (0xA1..0xA3). */
+-	nvt_check_fw_reset_state(RESET_STATE_REK);
++	rek_ret = nvt_check_fw_reset_state(RESET_STATE_REK);
++	if (rek_ret)
++		input_err(true, &ts->client->dev,
++			  "nvt_ts_resume: RESET_STATE_REK not reached (last=0x%02x)\n",
++			  ts->last_reset_state);
+ 	nvt_ts_mode_restore(ts);
+ 	nvt_set_page(ts->mmap->EVENT_BUF_ADDR);
++	atomic64_inc(&ts->diag_resume_cycles);
+ 	mutex_unlock(&ts->lock);
+ 
+ 	nvt_irq_enable(ts, true);
+ 	input_info(true, &ts->client->dev,
+-		   "nvt_ts_resume : end (last_reset_state=0x%02x)\n",
+-		   ts->last_reset_state);
++		   "nvt_ts_resume : end (cycle=%lld last_reset_state=0x%02x rek_rc=%d)\n",
++		   atomic64_read(&ts->diag_resume_cycles),
++		   ts->last_reset_state, rek_ret);
+ 	return 0;
+ }
+ 
+@@ -462,7 +460,12 @@ static void nvt_ts_suspend(struct nvt_ts_data *ts)
+ 	nvt_irq_enable(ts, false);
+ 	mutex_lock(&ts->lock);
+ 	ts->power_status = POWER_OFF_STATUS;
++	ts->last_reset_state = 0;
+ 	nvt_release_all_fingers(ts);
++	atomic64_inc(&ts->diag_suspend_cycles);
++	input_info(true, &ts->client->dev,
++		   "nvt_ts_suspend : end (cycle=%lld)\n",
++		   atomic64_read(&ts->diag_suspend_cycles));
+ 	mutex_unlock(&ts->lock);
+ }
+ 
+@@ -499,19 +502,23 @@ static int nvt_diag_stats_show(struct seq_file *s, void *unused)
+ {
+ 	struct nvt_ts_data *ts = s->private;
+ 
+-	seq_printf(s, "irq=%lld spi_reads=%lld spi_errors=%lld spi_payload_bytes=%lld valid=%lld bad_checksum=%lld esd=0\n",
++	seq_printf(s, "irq=%lld spi_reads=%lld spi_errors=%lld spi_payload_bytes=%lld valid=%lld bad_checksum=%lld esd=%lld\n",
+ 		   atomic64_read(&ts->diag_irq_count),
+ 		   atomic64_read(&ts->diag_spi_reads),
+ 		   atomic64_read(&ts->diag_spi_errors),
+ 		   atomic64_read(&ts->diag_spi_bytes),
+ 		   atomic64_read(&ts->diag_valid_frames),
+-		   atomic64_read(&ts->diag_bad_frames));
+-	seq_printf(s, "boot_ready_ns=%lld irq_enable_ns=%lld last_irq_ns=%lld panel_powered_ns=%lld panel_powering_off_ns=%lld\n",
++		   atomic64_read(&ts->diag_bad_frames),
++		   atomic64_read(&ts->diag_esd_frames));
++	seq_printf(s, "boot_ready_ns=%lld irq_enable_ns=%lld last_irq_ns=%lld panel_powered_ns=%lld panel_powering_off_ns=%lld suspend_cycles=%lld resume_cycles=%lld resume_failures=%lld\n",
+ 		   atomic64_read(&ts->diag_boot_ready_ns),
+ 		   atomic64_read(&ts->diag_irq_enable_ns),
+ 		   atomic64_read(&ts->diag_last_irq_ns),
+ 		   atomic64_read(&ts->diag_panel_powered_ns),
+-		   atomic64_read(&ts->diag_panel_powering_off_ns));
++		   atomic64_read(&ts->diag_panel_powering_off_ns),
++		   atomic64_read(&ts->diag_suspend_cycles),
++		   atomic64_read(&ts->diag_resume_cycles),
++		   atomic64_read(&ts->diag_resume_failures));
+ 	seq_printf(s, "profile=SamsungREF/NT36675 event_buf=0x%05x hw_crc=%u powered=%u suspended=%u irq_enabled=%u\n",
+ 		   ts->mmap ? ts->mmap->EVENT_BUF_ADDR : 0,
+ 		   ts->hwinfo ? ts->hwinfo->hw_crc : 0,
+@@ -793,7 +800,7 @@ static int nvt_ts_probe(struct spi_device *client)
+ 	input_set_abs_params(ts->input_dev, ABS_MT_PRESSURE, 0, 255, 0, 0);
+ 
+ 	ret = input_mt_init_slots(ts->input_dev, TOUCH_MAX_FINGER_NUM,
+-				  INPUT_MT_DIRECT);
++				  INPUT_MT_DIRECT | INPUT_MT_DROP_UNUSED);
+ 	if (ret)
+ 		return ret;
+ 
+diff --git a/drivers/input/touchscreen/novatek-samsungref/nt36xxx.h b/drivers/input/touchscreen/novatek-samsungref/nt36xxx.h
+index 747d9abac..7f014b7ad 100644
+--- a/drivers/input/touchscreen/novatek-samsungref/nt36xxx.h
++++ b/drivers/input/touchscreen/novatek-samsungref/nt36xxx.h
+@@ -123,6 +123,10 @@ struct nvt_ts_data {
+ 	atomic64_t diag_spi_bytes;
+ 	atomic64_t diag_valid_frames;
+ 	atomic64_t diag_bad_frames;
++	atomic64_t diag_esd_frames;
++	atomic64_t diag_suspend_cycles;
++	atomic64_t diag_resume_cycles;
++	atomic64_t diag_resume_failures;
+ 	atomic64_t diag_boot_ready_ns;
+ 	atomic64_t diag_irq_enable_ns;
+ 	atomic64_t diag_last_irq_ns;
+diff --git a/drivers/input/touchscreen/novatek-samsungref/nt36xxx_touch_decode.h b/drivers/input/touchscreen/novatek-samsungref/nt36xxx_touch_decode.h
+new file mode 100644
+index 000000000..4c80a8834
+--- /dev/null
++++ b/drivers/input/touchscreen/novatek-samsungref/nt36xxx_touch_decode.h
+@@ -0,0 +1,112 @@
++/* SPDX-License-Identifier: GPL-2.0-only */
++/*
++ * OpenTouch-SamsungREF — Host-testable 10-slot multitouch frame decoder
++ * matching Samsung 4.19.157 nt36xxx.c:nvt_ts_touch_report() two-pass
++ * press_id[] tracking so lifted 0xFF slots are always explicitly released.
++ */
++#ifndef _SAMSUNGREF_NT36XXX_TOUCH_DECODE_H
++#define _SAMSUNGREF_NT36XXX_TOUCH_DECODE_H
++
++#ifdef __KERNEL__
++#include <linux/string.h>
++#include <linux/types.h>
++#else
++#include <stdbool.h>
++#include <stddef.h>
++#include <stdint.h>
++#include <string.h>
++typedef uint8_t u8;
++typedef uint16_t u16;
++typedef uint32_t u32;
++#endif
++
++#define NVT_SREF_MAX_FINGERS		10
++#define NVT_SREF_POINT_DATA_LEN		108
++#define NVT_SREF_CHECKSUM_LEN		65
++
++struct nvt_sref_contact {
++	bool active;
++	u8 slot;
++	u16 x;
++	u16 y;
++	u8 width;
++	u8 pressure;
++};
++
++static inline bool nvt_sref_is_esd_handshake(const u8 *pkt, size_t len)
++{
++	unsigned int i;
++
++	if (!pkt || len < 7)
++		return false;
++	for (i = 1; i <= 6; i++) {
++		if (pkt[i] != 0x77)
++			return false;
++	}
++	return true;
++}
++
++static inline bool nvt_sref_checksum_ok(const u8 *pkt, size_t len)
++{
++	u8 sum = 0;
++	unsigned int i;
++
++	if (!pkt || len <= NVT_SREF_CHECKSUM_LEN)
++		return false;
++	for (i = 1; i <= NVT_SREF_CHECKSUM_LEN; i++)
++		sum += pkt[i];
++	return sum == 0;
++}
++
++/*
++ * Decode a 108-byte Novatek touch packet (pkt[0] = cmd/dummy, pkt[1..108] = payload)
++ * into a 10-slot array. Every slot not actively present in the packet is guaranteed
++ * to have contacts[slot].active == false so callers release lifted 0xFF slots cleanly.
++ */
++static inline bool nvt_sref_decode_frame(const u8 *pkt, size_t len,
++					 u16 max_x, u16 max_y,
++					 struct nvt_sref_contact contacts[NVT_SREF_MAX_FINGERS])
++{
++	bool seen[NVT_SREF_MAX_FINGERS] = { false };
++	unsigned int i;
++
++	if (!pkt || !contacts || len < NVT_SREF_POINT_DATA_LEN + 1 ||
++	    !max_x || !max_y)
++		return false;
++
++	if (!nvt_sref_checksum_ok(pkt, len))
++		return false;
++
++	memset(contacts, 0, sizeof(*contacts) * NVT_SREF_MAX_FINGERS);
++
++	for (i = 0; i < NVT_SREF_MAX_FINGERS; i++) {
++		u32 pos = 1 + 6 * i;
++		u8 id = pkt[pos] >> 3;
++		u8 status = pkt[pos] & 0x07;
++		u32 x, y;
++
++		if (id == 0 || id > NVT_SREF_MAX_FINGERS)
++			continue;
++		if (status != 1 && status != 2 && status != 6)
++			continue;
++		if (seen[id - 1])
++			continue;
++
++		x = ((u32)pkt[pos + 1] << 4) | ((pkt[pos + 3] >> 4) & 0x0F);
++		y = ((u32)pkt[pos + 2] << 4) | (pkt[pos + 3] & 0x0F);
++		if (x > max_x || y > max_y)
++			continue;
++
++		seen[id - 1] = true;
++		contacts[id - 1].active = true;
++		contacts[id - 1].slot = (u8)(id - 1);
++		contacts[id - 1].x = (u16)x;
++		contacts[id - 1].y = (u16)y;
++		contacts[id - 1].width = pkt[pos + 4] ? pkt[pos + 4] : 10;
++		contacts[id - 1].pressure = pkt[pos + 5] ? pkt[pos + 5] : 50;
++	}
++
++	return true;
++}
++
++#endif /* _SAMSUNGREF_NT36XXX_TOUCH_DECODE_H */
+-- 
+2.56.1
+
