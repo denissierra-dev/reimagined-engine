@@ -1,0 +1,34 @@
+From 51cd41ae3ca84623a3cba551bf4ff3921a4f0325 Mon Sep 17 00:00:00 2001
+From: Khaje Core E8 CI <khaje-core-ci@localhost>
+Date: Sun, 13 Dec 2026 13:40:21 -0600
+Subject: [PATCH] arm64: dts: qcom: place gpu status property before zap-shader
+ subnode
+
+Fixes dtc syntax error ('Properties must precede subnodes') inherited
+from OpenGPU G4 commit 7c9946750808, caught during offline dtc -@ and
+libufdt validation for Mission 7.40 GPU-CTRL.
+---
+ arch/arm64/boot/dts/qcom/sm6225-samsung-a235m.dts | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+
+diff --git a/arch/arm64/boot/dts/qcom/sm6225-samsung-a235m.dts b/arch/arm64/boot/dts/qcom/sm6225-samsung-a235m.dts
+index 2558f5742..44776575a 100644
+--- a/arch/arm64/boot/dts/qcom/sm6225-samsung-a235m.dts
++++ b/arch/arm64/boot/dts/qcom/sm6225-samsung-a235m.dts
+@@ -561,11 +561,12 @@ &gpu {
+ 	reg = <0x0 0x05900000 0x0 0x90000>,
+ 	      <0x0 0x05961000 0x0 0x800>;
+ 	reg-names = "kgsl_3d0_reg_memory", "cx_dbgc";
++	status = "disabled";
++
+ 	zap-shader {
+ 		memory-region = <&pil_gpu_mem>;
+ 		firmware-name = "qcom/samsung/sm-a235m/a610_zap.mdt";
+ 	};
+-	status = "disabled";
+ };
+ 
+ /*
+-- 
+2.56.1
+
