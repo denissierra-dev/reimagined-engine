@@ -1,0 +1,32 @@
+From 3efad869364d3287000ccd67f2b83972b3795aef Mon Sep 17 00:00:00 2001
+From: Codex Integration <codex-integration@localhost>
+Date: Mon, 7 Dec 2026 21:09:23 -0600
+Subject: [PATCH 9102/9106] drm/msm: handle missing Khaje GMU wrapper safely
+
+(cherry picked from commit a52ce68bebfc1ed22e6c29941573499dcb305081)
+---
+ drivers/gpu/drm/msm/adreno/a6xx_gpu.c | 8 ++++++--
+ 1 file changed, 6 insertions(+), 2 deletions(-)
+
+diff --git a/drivers/gpu/drm/msm/adreno/a6xx_gpu.c b/drivers/gpu/drm/msm/adreno/a6xx_gpu.c
+index fe223823d..bd5aceecb 100644
+--- a/drivers/gpu/drm/msm/adreno/a6xx_gpu.c
++++ b/drivers/gpu/drm/msm/adreno/a6xx_gpu.c
+@@ -2334,8 +2334,12 @@ struct msm_gpu *a6xx_gpu_init(struct drm_device *dev)
+ 	/* Check if there is a GMU phandle and set it up */
+ 	struct device_node *node __free(device_node) =
+ 		of_parse_phandle(pdev->dev.of_node, "qcom,gmu", 0);
+-	/* FIXME: How do we gracefully handle this? */
+-	BUG_ON(!node);
++	if (!node) {
++		DRM_DEV_ERROR(&pdev->dev,
++			      "missing required qcom,gmu wrapper phandle\n");
++		kfree(a6xx_gpu);
++		return ERR_PTR(-EINVAL);
++	}
+ 
+ 	adreno_gpu->gmu_is_wrapper = of_device_is_compatible(node, "qcom,adreno-gmu-wrapper");
+ 
+-- 
+2.56.1
+

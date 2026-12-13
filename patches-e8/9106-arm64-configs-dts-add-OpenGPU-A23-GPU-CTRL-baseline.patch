@@ -1,0 +1,115 @@
+From 48f204c3850fe1de1787695c13f736e59a73fc89 Mon Sep 17 00:00:00 2001
+From: Khaje Core E8 CI <khaje-core-ci@localhost>
+Date: Sun, 13 Dec 2026 13:37:44 -0600
+Subject: [PATCH 9106/9106] arm64: configs/dts: add OpenGPU-A23 GPU-CTRL
+ baseline
+
+Mission 7.40 GPU-CTRL control candidate atop frozen SamsungREF66-v3:
+- Promote CONFIG_SM_GPUCC_6225=y for future initramfs-only GPU bring-up
+- Enable CONFIG_DYNAMIC_DEBUG=y for OpenGPU-A23 stage traces
+- Add opengpu-a235m-diag.config fragment (G4 parity 2339640b6)
+- Add sm6225-samsung-a235m-e8-dut-gpu-ctrl.dts keeping gpu, adreno_smmu,
+  gmu_wrapper and gpucc strictly disabled (zero regression control)
+---
+ arch/arm64/boot/dts/qcom/Makefile             |  1 +
+ .../sm6225-samsung-a235m-e8-dut-gpu-ctrl.dts  | 35 +++++++++++++++++++
+ arch/arm64/configs/khaje-core-a235m.config    |  5 +--
+ arch/arm64/configs/opengpu-a235m-diag.config  | 10 ++++++
+ 4 files changed, 49 insertions(+), 2 deletions(-)
+ create mode 100644 arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-e8-dut-gpu-ctrl.dts
+ create mode 100644 arch/arm64/configs/opengpu-a235m-diag.config
+
+diff --git a/arch/arm64/boot/dts/qcom/Makefile b/arch/arm64/boot/dts/qcom/Makefile
+index d6155a924..e745ef065 100644
+--- a/arch/arm64/boot/dts/qcom/Makefile
++++ b/arch/arm64/boot/dts/qcom/Makefile
+@@ -207,6 +207,7 @@ dtb-$(CONFIG_ARCH_QCOM)	+= sm6225-samsung-a235m-e8-u.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= sm6225-samsung-a235m-e8-d.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= sm6225-samsung-a235m-e8-du.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= sm6225-samsung-a235m-e8-dut-ft1.dtb
++dtb-$(CONFIG_ARCH_QCOM)	+= sm6225-samsung-a235m-e8-dut-gpu-ctrl.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= openufs-a23-experimental.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= sm6350-sony-xperia-lena-pdx213.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= sm6375-sony-xperia-murray-pdx225.dtb
+diff --git a/arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-e8-dut-gpu-ctrl.dts b/arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-e8-dut-gpu-ctrl.dts
+new file mode 100644
+index 000000000..6a0813652
+--- /dev/null
++++ b/arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-e8-dut-gpu-ctrl.dts
+@@ -0,0 +1,35 @@
++// SPDX-License-Identifier: GPL-2.0
++/*
++ * Samsung Galaxy A23 4G (SM-A235M, Khaje / SM6225)
++ * Mission 7.40 — OpenGPU-A23 GPU-CTRL Control Device Tree
++ *
++ * Preserves the frozen E8-DUT-SamsungREF66-v3 baseline (OpenDisplay 90 Hz,
++ * OpenUFS strictly RO, OpenUSB Dual-ACM, TSENS, Interconnect, SamsungREF66-v3
++ * 10-finger touch) while keeping all Adreno 610 hardware nodes explicitly
++ * disabled pending graphic SMMU ownership verification.
++ */
++
++/dts-v1/;
++
++#include "sm6225-samsung-a235m-e8-dut-ft1.dts"
++
++/ {
++	model = "Samsung Galaxy A23 4G (SM-A235M, E8-DUT-GPU-CTRL)";
++};
++
++/* Explicitly assert all GPU-subsystem hardware nodes remain disabled in GPU-CTRL */
++&gpu {
++	status = "disabled";
++};
++
++&adreno_smmu {
++	status = "disabled";
++};
++
++&gmu_wrapper {
++	status = "disabled";
++};
++
++&gpucc {
++	status = "disabled";
++};
+diff --git a/arch/arm64/configs/khaje-core-a235m.config b/arch/arm64/configs/khaje-core-a235m.config
+index 4ce1598da..39705bd00 100644
+--- a/arch/arm64/configs/khaje-core-a235m.config
++++ b/arch/arm64/configs/khaje-core-a235m.config
+@@ -16,7 +16,7 @@ CONFIG_QCOM_CLK_SMD_RPM=y
+ CONFIG_QCOM_GDSC=y
+ CONFIG_SM_GCC_6225=y
+ CONFIG_SM_DISPCC_6225=y
+-CONFIG_SM_GPUCC_6225=m
++CONFIG_SM_GPUCC_6225=y
+ 
+ # OpenDisplay DRM/KMS (built-in for initramfs-only E8-D / E8-DU bring-up)
+ CONFIG_QCOM_OCMEM=y
+@@ -114,6 +114,7 @@ CONFIG_MMC_SDHCI_MSM=y
+ CONFIG_USB_DWC3=y
+ CONFIG_USB_DWC3_QCOM=y
+ 
+-# Diagnostic pstore/ramoops
++# Diagnostic pstore/ramoops and dynamic debug for staged OpenGPU bring-up
+ CONFIG_PSTORE=y
+ CONFIG_PSTORE_RAM=y
++CONFIG_DYNAMIC_DEBUG=y
+diff --git a/arch/arm64/configs/opengpu-a235m-diag.config b/arch/arm64/configs/opengpu-a235m-diag.config
+new file mode 100644
+index 000000000..ce63c5b24
+--- /dev/null
++++ b/arch/arm64/configs/opengpu-a235m-diag.config
+@@ -0,0 +1,10 @@
++# OpenGPU diagnostics for A235M control and future gated probes.
++# Merge after the selected A235M base/OpenUSB fragments; this does not enable GPU.
++CONFIG_DRM=y
++CONFIG_DRM_MSM=y
++CONFIG_DEBUG_FS=y
++CONFIG_DYNAMIC_DEBUG=y
++CONFIG_PSTORE=y
++CONFIG_PSTORE_RAM=y
++CONFIG_PSTORE_CONSOLE=y
++CONFIG_PSTORE_PMSG=y
+-- 
+2.56.1
+

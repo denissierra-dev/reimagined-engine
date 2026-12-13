@@ -1,0 +1,128 @@
+From 826121fdfaf21c382b0c964571f4cac782fb6d72 Mon Sep 17 00:00:00 2001
+From: Khaje Core E8 CI <khaje-core-ci@localhost>
+Date: Sun, 13 Dec 2026 13:37:12 -0600
+Subject: [PATCH 9101/9106] drm/msm: add evidence-based Khaje A610 v2 support
+
+Reconciled from OpenGPU G4 commit 48aee3683909 onto consolidated
+SamsungREF66-v3 baseline (9ba5c9a9d) for Mission 7.40 GPU-CTRL.
+Keeps &gpu and &adreno_smmu disabled.
+---
+ .../devicetree/bindings/display/msm/gpu.yaml       |  1 +
+ arch/arm64/boot/dts/qcom/sm6225-samsung-a235m.dts  |  9 +++++++++
+ arch/arm64/boot/dts/qcom/sm6225.dtsi               | 14 ++++++++------
+ drivers/gpu/drm/msm/adreno/adreno_device.c         | 14 ++++++++++++++
+ 4 files changed, 32 insertions(+), 6 deletions(-)
+
+diff --git a/Documentation/devicetree/bindings/display/msm/gpu.yaml b/Documentation/devicetree/bindings/display/msm/gpu.yaml
+index 56b9b247e..6d6f72357 100644
+--- a/Documentation/devicetree/bindings/display/msm/gpu.yaml
++++ b/Documentation/devicetree/bindings/display/msm/gpu.yaml
+@@ -167,6 +167,7 @@ allOf:
+           contains:
+             enum:
+               - qcom,adreno-610.0
++              - qcom,adreno-610.1
+               - qcom,adreno-619.1
+     then:
+       properties:
+diff --git a/arch/arm64/boot/dts/qcom/sm6225-samsung-a235m.dts b/arch/arm64/boot/dts/qcom/sm6225-samsung-a235m.dts
+index 464735532..164bd866c 100644
+--- a/arch/arm64/boot/dts/qcom/sm6225-samsung-a235m.dts
++++ b/arch/arm64/boot/dts/qcom/sm6225-samsung-a235m.dts
+@@ -554,3 +554,12 @@ &mdss_dsi0_phy {
+ &adreno_smmu {
+ 	status = "disabled";
+ };
++
++/* Match the A235M FDT resources; keep the experimental GPU off by default. */
++&gpu {
++	compatible = "qcom,adreno-610.1", "qcom,adreno";
++	reg = <0x0 0x05900000 0x0 0x90000>,
++	      <0x0 0x05961000 0x0 0x800>;
++	reg-names = "kgsl_3d0_reg_memory", "cx_dbgc";
++	status = "disabled";
++};
+diff --git a/arch/arm64/boot/dts/qcom/sm6225.dtsi b/arch/arm64/boot/dts/qcom/sm6225.dtsi
+index 82a4a7d0d..a8a356e59 100644
+--- a/arch/arm64/boot/dts/qcom/sm6225.dtsi
++++ b/arch/arm64/boot/dts/qcom/sm6225.dtsi
+@@ -396,43 +396,45 @@ &gpu {
+ 	interconnects = <&bimc MASTER_GRAPHICS_3D RPM_ALWAYS_TAG
+ 			 &bimc SLAVE_EBI_CH0 RPM_ALWAYS_TAG>;
+ 
++	/* Derived from KGSL bus-level indices and vectors-KBps in A235M FDT. */
++
+ 	gpu_opp_table: opp-table {
+ 		compatible = "operating-points-v2";
+ 
+ 		opp-320000000 {
+ 			opp-hz = /bits/ 64 <320000000>;
+ 			required-opps = <&rpmpd_opp_low_svs>;
+-			opp-peak-kBps = <4273437>;
++			opp-peak-kBps = <4376000>;
+ 		};
+ 
+ 		opp-465000000 {
+ 			opp-hz = /bits/ 64 <465000000>;
+ 			required-opps = <&rpmpd_opp_svs>;
+-			opp-peak-kBps = <6000000>;
++			opp-peak-kBps = <6144000>;
+ 		};
+ 
+ 		opp-600000000 {
+ 			opp-hz = /bits/ 64 <600000000>;
+ 			required-opps = <&rpmpd_opp_svs_plus>;
+-			opp-peak-kBps = <7945312>;
++			opp-peak-kBps = <8136000>;
+ 		};
+ 
+ 		opp-785000000 {
+ 			opp-hz = /bits/ 64 <785000000>;
+ 			required-opps = <&rpmpd_opp_nom>;
+-			opp-peak-kBps = <12148437>;
++			opp-peak-kBps = <12440000>;
+ 		};
+ 
+ 		opp-1025000000 {
+ 			opp-hz = /bits/ 64 <1025000000>;
+ 			required-opps = <&rpmpd_opp_turbo>;
+-			opp-peak-kBps = <14093750>;
++			opp-peak-kBps = <14432000>;
+ 		};
+ 
+ 		opp-1114800000 {
+ 			opp-hz = /bits/ 64 <1114800000>;
+ 			required-opps = <&rpmpd_opp_turbo_plus>;
+-			opp-peak-kBps = <16343750>;
++			opp-peak-kBps = <16736000>;
+ 		};
+ 	};
+ };
+diff --git a/drivers/gpu/drm/msm/adreno/adreno_device.c b/drivers/gpu/drm/msm/adreno/adreno_device.c
+index b7b527e21..41b32fb76 100644
+--- a/drivers/gpu/drm/msm/adreno/adreno_device.c
++++ b/drivers/gpu/drm/msm/adreno/adreno_device.c
+@@ -267,6 +267,20 @@ static const struct adreno_info gpulist[] = {
+ 		.quirks = ADRENO_QUIRK_LMLOADKILL_DISABLE,
+ 		.init = a5xx_gpu_init,
+ 		.zapfw = "a540_zap.mdt",
++	}, {
++		.machine = "qcom,sm6225",
++		.chip_ids = ADRENO_CHIP_IDS(0x06010001),
++		.family = ADRENO_6XX_GEN1,
++		.revn = 610,
++		.fw = {
++			[ADRENO_FW_SQE] = "a630_sqe.fw",
++		},
++		.gmem = (SZ_128K + SZ_4K),
++		.inactive_period = DRM_MSM_INACTIVE_PERIOD,
++		.init = a6xx_gpu_init,
++		.zapfw = "a610_zap.mdt",
++		.hwcg = a612_hwcg,
++		/* Khaje has an OPP table; do not apply Bengal fuse bins. */
+ 	}, {
+ 		.chip_ids = ADRENO_CHIP_IDS(0x06010000),
+ 		.family = ADRENO_6XX_GEN1,
+-- 
+2.56.1
+

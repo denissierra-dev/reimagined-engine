@@ -12,7 +12,7 @@ env:
   CCACHE_SLOPPINESS: file_macro,locale,time_macros,include_file_mtime,include_file_ctime
   CCACHE_NOHASHDIR: "1"
   CCACHE_BASEDIR: /tmp
-  EXPECTED_TREE: "e000839b1a58d293387c6361a2adae0836191d2e"
+  EXPECTED_TREE: "22807838db17524e1bc64daae5817572e159e62e"
 
 jobs:
   build:
@@ -82,7 +82,9 @@ jobs:
               "CONFIG_DRM_MSM_DSI", "CONFIG_DRM_MSM_DSI_7NM_PHY",
               "CONFIG_DRM_PANEL_NOVATEK_NT36672C_PM6585JB3",
               "CONFIG_BACKLIGHT_CLASS_DEVICE", "CONFIG_BACKLIGHT_S2DPS01A01",
-              "CONFIG_SM_DISPCC_6225", "CONFIG_I2C_QCOM_GENI",
+              "CONFIG_SM_DISPCC_6225", "CONFIG_SM_GPUCC_6225", "CONFIG_DYNAMIC_DEBUG",
+              "CONFIG_ARM_SMMU", "CONFIG_ARM_SMMU_QCOM", "CONFIG_ARM_SMMU_DISABLE_BYPASS_BY_DEFAULT",
+              "CONFIG_I2C_QCOM_GENI",
               "CONFIG_QCOM_GENI_SE", "CONFIG_SPI_QCOM_GENI", "CONFIG_FW_LOADER",
               "CONFIG_INPUT_EVDEV", "CONFIG_INPUT_TOUCHSCREEN",
               "CONFIG_TOUCHSCREEN_NOVATEK_SAMSUNGREF_DIAG",
@@ -91,7 +93,6 @@ jobs:
               "CONFIG_MFD_SPMI_PMIC", "CONFIG_REGULATOR_QCOM_SMD_RPM",
           ]
           req_m = [
-              "CONFIG_SM_GPUCC_6225",
               "CONFIG_MFD_S2MU106", "CONFIG_S2MU106_POWER", "CONFIG_CHARGER_HL7132",
               "CONFIG_MFD_OPENPOWER_A23_AUX", "CONFIG_QCOM_IPA", "CONFIG_QCOM_Q6V5_PAS",
           ]
@@ -131,6 +132,7 @@ jobs:
             qcom/sm6225-samsung-a235m-e8-d.dtb \
             qcom/sm6225-samsung-a235m-e8-du.dtb \
             qcom/sm6225-samsung-a235m-e8-dut-ft1.dtb \
+            qcom/sm6225-samsung-a235m-e8-dut-gpu-ctrl.dtb \
             qcom/openufs-a23-experimental.dtb 2>&1 | tee /tmp/build/build.log
           ccache -s | tee /tmp/build/ccache.log
 
@@ -149,6 +151,11 @@ jobs:
           nm "$out/vmlinux" | grep -q ' nvt_diag_snapshot_show$'
           nm "$out/vmlinux" | grep -q ' msm_gpio34_ft4_show$'
           nm "$out/vmlinux" | grep -q ' msm_gpio34_ft4_record$'
+          grep -qx 'CONFIG_SM_GPUCC_6225=y' "$out/.config"
+          grep -qx 'CONFIG_DYNAMIC_DEBUG=y' "$out/.config"
+          grep -qx 'CONFIG_ARM_SMMU_DISABLE_BYPASS_BY_DEFAULT=y' "$out/.config"
+          nm "$out/vmlinux" | grep -q ' adreno_gpu_init$'
+          nm "$out/vmlinux" | grep -q ' gpu_cc_sm6225_probe$'
           for f in arch/arm64/boot/Image arch/arm64/boot/Image.gz vmlinux System.map \
                    Module.symvers modules.order modules.builtin .config \
                    arch/arm64/boot/dts/qcom/sm6225-samsung-a235m.dtb \
@@ -158,6 +165,7 @@ jobs:
                    arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-e8-d.dtb \
                    arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-e8-du.dtb \
                    arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-e8-dut-ft1.dtb \
+                   arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-e8-dut-gpu-ctrl.dtb \
                    arch/arm64/boot/dts/qcom/openufs-a23-experimental.dtb; do
             test -s "$out/$f"
           done
@@ -242,6 +250,7 @@ jobs:
           overall_rc=0
           : > "$GITHUB_WORKSPACE/schema-logs/RESULT.txt"
           for schema in \
+            Documentation/devicetree/bindings/display/msm/gpu.yaml \
             Documentation/devicetree/bindings/input/touchscreen/novatek,nt36672c-spi.yaml \
             Documentation/devicetree/bindings/usb/qcom,dwc3.yaml \
             Documentation/devicetree/bindings/phy/qcom,usb-snps-femto-v2.yaml \
@@ -266,6 +275,7 @@ jobs:
             qcom/sm6225-samsung-a235m-e8-d.dtb \
             qcom/sm6225-samsung-a235m-e8-du.dtb \
             qcom/sm6225-samsung-a235m-e8-dut-ft1.dtb \
+            qcom/sm6225-samsung-a235m-e8-dut-gpu-ctrl.dtb \
             qcom/openufs-a23-experimental.dtb; do
             name="$(basename "$dtb" .dtb)"
             make O=/tmp/dt-build ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- -j"$(nproc)"               CHECK_DTBS=y "$dtb" 2>&1 | tee "$GITHUB_WORKSPACE/schema-logs/dtbs-$name.log"

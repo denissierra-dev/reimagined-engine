@@ -1,0 +1,94 @@
+From a0a0af4907d0c60cd7454744de5964f10791cbe1 Mon Sep 17 00:00:00 2001
+From: Khaje Core E8 CI <khaje-core-ci@localhost>
+Date: Sun, 13 Dec 2026 13:37:13 -0600
+Subject: [PATCH 9105/9106] arm64: dts: qcom: bound Khaje GPU wrapper and ZAP
+ path
+
+Reconciled from OpenGPU G4 commit 7c9946750808 onto consolidated
+SamsungREF66-v3 baseline for Mission 7.40 GPU-CTRL. Limits &gmu_wrapper
+to 0x0596a000..0x05990000 (no GPUCC overlap) and sets zap-shader path.
+---
+ .../boot/dts/qcom/sm6225-samsung-a235m.dts    | 14 ++++++
+ tools/opengpu/package-a235m-firmware.sh       | 46 +++++++++++++++++++
+ 2 files changed, 60 insertions(+)
+ create mode 100755 tools/opengpu/package-a235m-firmware.sh
+
+diff --git a/arch/arm64/boot/dts/qcom/sm6225-samsung-a235m.dts b/arch/arm64/boot/dts/qcom/sm6225-samsung-a235m.dts
+index 164bd866c..2558f5742 100644
+--- a/arch/arm64/boot/dts/qcom/sm6225-samsung-a235m.dts
++++ b/arch/arm64/boot/dts/qcom/sm6225-samsung-a235m.dts
+@@ -561,5 +561,19 @@ &gpu {
+ 	reg = <0x0 0x05900000 0x0 0x90000>,
+ 	      <0x0 0x05961000 0x0 0x800>;
+ 	reg-names = "kgsl_3d0_reg_memory", "cx_dbgc";
++	zap-shader {
++		memory-region = <&pil_gpu_mem>;
++		firmware-name = "qcom/samsung/sm-a235m/a610_zap.mdt";
++	};
+ 	status = "disabled";
+ };
++
++/*
++ * The inherited SM6115 wrapper window overlaps GPUCC. Khaje A610's wrapper
++ * path only accesses GMU-AO power counters and the GPU CX busy status; the
++ * highest reachable register is at wrapper offset 0x24c38. Limit the mapped
++ * window to the GPU aperture boundary (0x05990000).
++ */
++&gmu_wrapper {
++	reg = <0x0 0x0596a000 0x0 0x26000>;
++};
+diff --git a/tools/opengpu/package-a235m-firmware.sh b/tools/opengpu/package-a235m-firmware.sh
+new file mode 100755
+index 000000000..239e39d67
+--- /dev/null
++++ b/tools/opengpu/package-a235m-firmware.sh
+@@ -0,0 +1,46 @@
++#!/bin/sh
++# Stage locally extracted, unmodified A235M GPU firmware into an initramfs tree.
++# No firmware blobs are stored or distributed by this repository.
++set -eu
++
++if [ "$#" -ne 2 ]; then
++	echo "usage: $0 PRIVATE_FIRMWARE_DIR INITRAMFS_ROOT" >&2
++	exit 2
++fi
++
++src=$1
++root=$2
++
++check_hash() {
++	file=$1
++	expected=$2
++	actual=$(sha256sum "$src/$file" | cut -d ' ' -f 1)
++	if [ "$actual" != "$expected" ]; then
++		echo "SHA-256 mismatch: $file" >&2
++		exit 1
++	fi
++}
++
++check_hash a630_sqe.fw 57eece0d8032b0ab2467d856c304ce22f502ae8d4b2f8169b9d1ca890ceb463c
++check_hash a610_zap.mdt e9a82404910d937895e2fb8b5fc4daba91e671752d61112a70c58844e395f642
++check_hash a610_zap.b00 422ed7993d7cd924ba3200b1acd18c120b0a40f4357b55362eddcbe4a0c8e019
++check_hash a610_zap.b01 492631ad5b23452ecc3f9f4899b0bc4608d6cc21ae67236bc743af32d481271c
++check_hash a610_zap.b02 84c657996f3ec60a90d0c7223faad9b0700074fe00dc55596e0d3ba69b914d33
++
++zap_dir=$root/lib/firmware/qcom/samsung/sm-a235m
++mkdir -p "$root/lib/firmware/qcom" "$zap_dir"
++install -m 0644 "$src/a630_sqe.fw" "$root/lib/firmware/qcom/a630_sqe.fw"
++for suffix in mdt b00 b01 b02; do
++	install -m 0644 "$src/a610_zap.$suffix" "$zap_dir/a610_zap.$suffix"
++done
++
++(
++	cd "$root"
++	sha256sum lib/firmware/qcom/a630_sqe.fw \
++		lib/firmware/qcom/samsung/sm-a235m/a610_zap.mdt \
++		lib/firmware/qcom/samsung/sm-a235m/a610_zap.b00 \
++		lib/firmware/qcom/samsung/sm-a235m/a610_zap.b01 \
++		lib/firmware/qcom/samsung/sm-a235m/a610_zap.b02
++) > "$root/opengpu-a235m-firmware.sha256"
++
++echo "A235M firmware staged after hash verification; keep this initramfs private and preserve source files."
+-- 
+2.56.1
+
