@@ -1,0 +1,121 @@
+From 367548010bf2929a84cb7a1e73896691a6defd4e Mon Sep 17 00:00:00 2001
+From: Khaje Core <khaje-core@localhost>
+Date: Sat, 12 Dec 2026 19:56:19 -0600
+Subject: [PATCH] drm/panel: nt36672c-pm6585jb3: defer touch notify to
+ enable/disable for TDDI sync
+
+---
+ .../panel/panel-novatek-nt36672c-pm6585jb3.c  | 62 ++++++++++++++++++-
+ 1 file changed, 59 insertions(+), 3 deletions(-)
+
+diff --git a/drivers/gpu/drm/panel/panel-novatek-nt36672c-pm6585jb3.c b/drivers/gpu/drm/panel/panel-novatek-nt36672c-pm6585jb3.c
+index b449f3198..7e23da43b 100644
+--- a/drivers/gpu/drm/panel/panel-novatek-nt36672c-pm6585jb3.c
++++ b/drivers/gpu/drm/panel/panel-novatek-nt36672c-pm6585jb3.c
+@@ -3,6 +3,7 @@
+ #include <linux/backlight.h>
+ #include <linux/delay.h>
+ #include <linux/gpio/consumer.h>
++#include <linux/ktime.h>
+ #include <linux/module.h>
+ #include <linux/mutex.h>
+ #include <linux/notifier.h>
+@@ -29,6 +30,7 @@ struct nt36672c_pm6585jb3 {
+ 	struct drm_dsc_config dsc;
+ 	const char *vendor_on;
+ 	bool prepared;
++	bool enabled;
+ };
+ 
+ /*
+@@ -295,7 +297,9 @@ static int nt36672c_prepare(struct drm_panel *panel)
+ 		goto err_power;
+ 	}
+ 	ctx->prepared = true;
+-	nt36672c_panel_touch_notify(NT36672C_PANEL_POWERED);
++	dev_info(&ctx->dsi->dev,
++		 "NT36672C prepare complete (boottime_ns=%llu); deferring touch notify to enable\n",
++		 ktime_get_boottime_ns());
+ 	return 0;
+ 
+ err_power:
+@@ -308,6 +312,50 @@ static int nt36672c_prepare(struct drm_panel *panel)
+ 	return ret;
+ }
+ 
++static int nt36672c_enable(struct drm_panel *panel)
++{
++	struct nt36672c_pm6585jb3 *ctx = to_nt36672c(panel);
++
++	if (!ctx->prepared) {
++		dev_warn(&ctx->dsi->dev,
++			 "NT36672C enable requested while panel unprepared\n");
++		return -EINVAL;
++	}
++	if (ctx->enabled)
++		return 0;
++
++	/*
++	 * In Linux 6.6 drm_atomic_helper_commit_modeset_enables(), panel
++	 * enable() runs after dpu_encoder_virt_atomic_enable(), so DSI HS
++	 * video scanout and VSYNC are already active for TDDI touch bring-up.
++	 */
++	ctx->enabled = true;
++	dev_info(&ctx->dsi->dev,
++		 "NT36672C enable: DSI/DPU video active (boottime_ns=%llu), notifying touch\n",
++		 ktime_get_boottime_ns());
++	nt36672c_panel_touch_notify(NT36672C_PANEL_POWERED);
++	dev_info(&ctx->dsi->dev,
++		 "NT36672C enable: touch notify complete (boottime_ns=%llu)\n",
++		 ktime_get_boottime_ns());
++	return 0;
++}
++
++static int nt36672c_disable(struct drm_panel *panel)
++{
++	struct nt36672c_pm6585jb3 *ctx = to_nt36672c(panel);
++
++	if (!ctx->enabled)
++		return 0;
++
++	/* Quiesce touch IRQ/SPI before DPU/DSI video stop and panel unprepare. */
++	dev_info(&ctx->dsi->dev,
++		 "NT36672C disable: quiescing touch before DSI/DPU stop (boottime_ns=%llu)\n",
++		 ktime_get_boottime_ns());
++	ctx->enabled = false;
++	nt36672c_panel_touch_notify(NT36672C_PANEL_POWERING_OFF);
++	return 0;
++}
++
+ static int nt36672c_unprepare(struct drm_panel *panel)
+ {
+ 	struct nt36672c_pm6585jb3 *ctx = to_nt36672c(panel);
+@@ -315,8 +363,14 @@ static int nt36672c_unprepare(struct drm_panel *panel)
+ 
+ 	if (!ctx->prepared)
+ 		return 0;
+-	/* Quiesce IRQ/SPI before DSI shutdown, GPIO24 reset and rail removal. */
+-	nt36672c_panel_touch_notify(NT36672C_PANEL_POWERING_OFF);
++	if (ctx->enabled) {
++		/* Safety fallback if unprepare() is ever reached without disable(). */
++		dev_warn(&ctx->dsi->dev,
++			 "NT36672C unprepare while enabled; quiescing touch (boottime_ns=%llu)\n",
++			 ktime_get_boottime_ns());
++		ctx->enabled = false;
++		nt36672c_panel_touch_notify(NT36672C_PANEL_POWERING_OFF);
++	}
+ 	ret = mipi_dsi_dcs_set_display_off(ctx->dsi);
+ 	msleep(20);
+ 	if (!ret)
+@@ -362,6 +416,8 @@ static int nt36672c_get_modes(struct drm_panel *panel,
+ 
+ static const struct drm_panel_funcs nt36672c_funcs = {
+ 	.prepare = nt36672c_prepare,
++	.enable = nt36672c_enable,
++	.disable = nt36672c_disable,
+ 	.unprepare = nt36672c_unprepare,
+ 	.get_modes = nt36672c_get_modes,
+ };
+-- 
+2.56.1
+
