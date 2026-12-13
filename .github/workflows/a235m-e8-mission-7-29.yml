@@ -2,7 +2,7 @@ name: Khaje Core A235M — Mission 7.39 E8-DUT-FT1 OpenTouch Build & DT Validati
 
 on:
   push:
-    branches: [ ci/a235m-e8-mission-7.39, ci/a235m-e8-mission-7.39.6, ci/a235m-e8-mission-7.39.11-ft7, ci/a235m-e8-mission-7.39.14-ft8a ]
+    branches: [ ci/a235m-e8-mission-7.39, ci/a235m-e8-mission-7.39.6, ci/a235m-e8-mission-7.39.11-ft7, ci/a235m-e8-mission-7.39.14-ft8a, ci/a235m-e8-mission-7.39.16-ft9 ]
   workflow_dispatch:
 
 env:
@@ -12,7 +12,7 @@ env:
   CCACHE_SLOPPINESS: file_macro,locale,time_macros
   CCACHE_NOHASHDIR: "1"
   CCACHE_BASEDIR: /tmp/linux-6.6
-  EXPECTED_TREE: "adbf9a83515dcb26afc6ee1004040b0125d89dd8"
+  EXPECTED_TREE: "68c2b2431e597c6a6d6dc53655586f8c501e89b7"
 
 jobs:
   build:

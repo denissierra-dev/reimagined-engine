@@ -1,0 +1,130 @@
+From e697b68e337143c1c77155c9fc7ca45ba6a35436 Mon Sep 17 00:00:00 2001
+From: Khaje Core E8 CI <khaje-core-ci@localhost>
+Date: Sat, 12 Dec 2026 21:17:13 -0600
+Subject: [PATCH] spi: spi-geni-qcom: set GPI rx_len and wait for RX completion
+ in SPI_DUPLEX
+
+In GENI_GPI_DMA mode, spi->flags sets SPI_CONTROLLER_MUST_TX, so every
+
+receive transfer takes the SPI_DUPLEX branch in setup_gsi_xfer().
+
+Previously, peripheral.rx_len remained 0 for SPI_DUPLEX (causing gpi.c
+
+to emit GO TRE dword[2] TRE_RX_LEN=0), and only tx_desc registered a
+
+completion callback, finalizing the transfer before RX DMA completed.
+
+Populate peripheral.rx_len for all SPI_RX-capable commands (both
+
+SPI_DUPLEX and SPI_RX), matching Samsung 4.19.157 and PIO/SE_DMA mode,
+
+and wait for both TX and RX DMA callbacks before calling
+
+spi_finalize_current_transfer() in SPI_DUPLEX.
+---
+ drivers/spi/spi-geni-qcom.c | 47 +++++++++++++++++++++++++++++--------
+ 1 file changed, 37 insertions(+), 10 deletions(-)
+
+diff --git a/drivers/spi/spi-geni-qcom.c b/drivers/spi/spi-geni-qcom.c
+index ef1a05837..c16d2184a 100644
+--- a/drivers/spi/spi-geni-qcom.c
++++ b/drivers/spi/spi-geni-qcom.c
+@@ -100,6 +100,8 @@ struct spi_geni_master {
+ 	bool abort_failed;
+ 	struct dma_chan *tx;
+ 	struct dma_chan *rx;
++	unsigned int gsi_pending;
++	int gsi_status;
+ 	int cur_xfer_mode;
+ };
+ 
+@@ -231,6 +233,9 @@ static void handle_gpi_timeout(struct spi_master *spi, struct spi_message *msg)
+ 
+ 	dmaengine_terminate_sync(mas->tx);
+ 	dmaengine_terminate_sync(mas->rx);
++	spin_lock_irq(&mas->lock);
++	mas->gsi_pending = 0;
++	spin_unlock_irq(&mas->lock);
+ }
+ 
+ static void spi_geni_handle_err(struct spi_master *spi, struct spi_message *msg)
+@@ -435,22 +440,32 @@ static void
+ spi_gsi_callback_result(void *cb, const struct dmaengine_result *result)
+ {
+ 	struct spi_master *spi = cb;
++	struct spi_geni_master *mas = spi_master_get_devdata(spi);
++	unsigned long flags;
++	bool done = false;
++	int status = 0;
+ 
+-	spi->cur_msg->status = -EIO;
+ 	if (result->result != DMA_TRANS_NOERROR) {
+ 		dev_err(&spi->dev, "DMA txn failed: %d\n", result->result);
+-		spi_finalize_current_transfer(spi);
+-		return;
++		status = -EIO;
++	} else if (result->residue) {
++		dev_err(&spi->dev, "DMA xfer has pending: %d\n", result->residue);
++		status = -EIO;
++	} else {
++		dev_dbg(&spi->dev, "DMA txn completed\n");
+ 	}
+ 
+-	if (!result->residue) {
+-		spi->cur_msg->status = 0;
+-		dev_dbg(&spi->dev, "DMA txn completed\n");
+-	} else {
+-		dev_err(&spi->dev, "DMA xfer has pending: %d\n", result->residue);
++	spin_lock_irqsave(&mas->lock, flags);
++	if (status)
++		mas->gsi_status = status;
++	if (mas->gsi_pending && --mas->gsi_pending == 0) {
++		spi->cur_msg->status = mas->gsi_status;
++		done = true;
+ 	}
++	spin_unlock_irqrestore(&mas->lock, flags);
+ 
+-	spi_finalize_current_transfer(spi);
++	if (done)
++		spi_finalize_current_transfer(spi);
+ }
+ 
+ static int setup_gsi_xfer(struct spi_transfer *xfer, struct spi_geni_master *mas,
+@@ -459,7 +474,7 @@ static int setup_gsi_xfer(struct spi_transfer *xfer, struct spi_geni_master *mas
+ 	unsigned long flags = DMA_PREP_INTERRUPT | DMA_CTRL_ACK;
+ 	struct dma_slave_config config = {};
+ 	struct gpi_spi_config peripheral = {};
+-	struct dma_async_tx_descriptor *tx_desc, *rx_desc;
++	struct dma_async_tx_descriptor *tx_desc, *rx_desc = NULL;
+ 	int ret;
+ 
+ 	config.peripheral_config = &peripheral;
+@@ -479,6 +494,9 @@ static int setup_gsi_xfer(struct spi_transfer *xfer, struct spi_geni_master *mas
+ 		peripheral.rx_len = 0;
+ 	} else if (xfer->rx_buf) {
+ 		peripheral.cmd = SPI_RX;
++	}
++
++	if (peripheral.cmd & SPI_RX) {
+ 		if (!(mas->cur_bits_per_word % MIN_WORD_LEN)) {
+ 			peripheral.rx_len = ((xfer->len << 3) / mas->cur_bits_per_word);
+ 		} else {
+@@ -529,6 +547,15 @@ static int setup_gsi_xfer(struct spi_transfer *xfer, struct spi_geni_master *mas
+ 		return -EIO;
+ 	}
+ 
++	spin_lock_irq(&mas->lock);
++	mas->gsi_pending = (peripheral.cmd == SPI_DUPLEX) ? 2 : 1;
++	mas->gsi_status = 0;
++	spin_unlock_irq(&mas->lock);
++
++	if (peripheral.cmd == SPI_DUPLEX) {
++		rx_desc->callback_result = spi_gsi_callback_result;
++		rx_desc->callback_param = spi;
++	}
+ 	tx_desc->callback_result = spi_gsi_callback_result;
+ 	tx_desc->callback_param = spi;
+ 
+-- 
+2.56.1
+
