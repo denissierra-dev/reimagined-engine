@@ -1,0 +1,217 @@
+From 7cb758b1dff5d9c731e69ca59ca2ed17d6fa3199 Mon Sep 17 00:00:00 2001
+From: Khaje Core E8 CI <khaje-core-ci@localhost>
+Date: Sun, 13 Dec 2026 10:58:44 -0600
+Subject: [PATCH] input: touchscreen: novatek-nt36672c-spi: release
+ SWRST_N8_ADDR after BOOT_RDY
+
+Add the isolated BOOT_RDY -> SWRST_N8_ADDR release sequence observed in
+the working E8-DUT-SamsungREF66-v2 wire trace (SAMSUNGREF_66_V2_BOOT_TRACE
+seq 89..92):
+  1. Write BOOT_RDY_ADDR (0x03F10D) = 0x01
+  2. Wait 5 ms
+  3. Write SWRST_N8_ADDR (0x03F0FE) = 0x00
+  4. Wait 10 ms
+
+Propagate any SPI write error immediately without executing subsequent
+delays or writes, and add host unit tests in nt36672c-core-test.c
+covering normal write/delay ordering and SPI error handling.
+
+No other functional changes are bundled so E8-DUT-FT11 isolates the
+causal effect of releasing SWRST_N8_ADDR on native OpenTouch-A23.
+---
+ .../input/touchscreen/novatek-nt36672c-core.h | 29 ++++++
+ .../input/touchscreen/novatek-nt36672c-spi.c  | 24 +++--
+ tests/opentouch/nt36672c-core-test.c          | 88 +++++++++++++++++++
+ 3 files changed, 136 insertions(+), 5 deletions(-)
+
+diff --git a/drivers/input/touchscreen/novatek-nt36672c-core.h b/drivers/input/touchscreen/novatek-nt36672c-core.h
+index 9ac9856af..0577a6d38 100644
+--- a/drivers/input/touchscreen/novatek-nt36672c-core.h
++++ b/drivers/input/touchscreen/novatek-nt36672c-core.h
+@@ -352,6 +352,35 @@ static inline void nvt_bld_crc_decode(u8 flag, const u8 ilm_buf[4],
+ 			    diag->r_dlm == 0xffffffffU);
+ }
+ 
++struct nvt_boot_ready_ops {
++	int (*write_u8)(void *ctx, u32 addr, u8 value);
++	void (*delay_us)(void *ctx, unsigned long min_us, unsigned long max_us);
++};
++
++/*
++ * Boot-ready release sequence following HW-CRC arming: assert BOOT_RDY=0x01,
++ * wait 5 ms, clear SWRST_N8_ADDR=0x00, wait 10 ms. Any SPI write failure
++ * aborts immediately without executing subsequent delays or writes.
++ */
++static inline int nvt_execute_boot_ready(const struct nvt_boot_ready_ops *ops,
++					 void *ctx, u32 boot_rdy_addr,
++					 u32 swrst_addr)
++{
++	int ret;
++
++	if (!ops || !ops->write_u8 || !ops->delay_us)
++		return -1;
++	ret = ops->write_u8(ctx, boot_rdy_addr, 0x01);
++	if (ret)
++		return ret;
++	ops->delay_us(ctx, 5000, 6000);
++	ret = ops->write_u8(ctx, swrst_addr, 0x00);
++	if (ret)
++		return ret;
++	ops->delay_us(ctx, 10000, 11000);
++	return 0;
++}
++
+ struct nvt_boot_ops {
+ 	int (*reset_bootloader)(void *ctx);
+ 	int (*write_firmware)(void *ctx);
+diff --git a/drivers/input/touchscreen/novatek-nt36672c-spi.c b/drivers/input/touchscreen/novatek-nt36672c-spi.c
+index 43aec53ae..d660854fe 100644
+--- a/drivers/input/touchscreen/novatek-nt36672c-spi.c
++++ b/drivers/input/touchscreen/novatek-nt36672c-spi.c
+@@ -307,6 +307,23 @@ static int nvt_set_crc_bank(struct nvt_ts *ts, u32 des_addr, u32 len_addr,
+ 	return nvt_write_mem(ts, golden_addr, crc, sizeof(crc));
+ }
+ 
++static int nvt_boot_ready_write_u8(void *ctx, u32 addr, u8 value)
++{
++	return nvt_write_u8(ctx, addr, value);
++}
++
++static void nvt_boot_ready_delay_us(void *ctx, unsigned long min_us,
++				    unsigned long max_us)
++{
++	(void)ctx;
++	usleep_range(min_us, max_us);
++}
++
++static const struct nvt_boot_ready_ops nvt_spi_boot_ready_ops = {
++	.write_u8 = nvt_boot_ready_write_u8,
++	.delay_us = nvt_boot_ready_delay_us,
++};
++
+ static int nvt_arm_hw_crc_and_boot_ready(struct nvt_ts *ts,
+ 					 const struct nvt_fw_image *image)
+ {
+@@ -336,11 +353,8 @@ static int nvt_arm_hw_crc_and_boot_ready(struct nvt_ts *ts,
+ 	ret = nvt_write_mem(ts, event_base | NVT_EVENT_HOST_CMD, &command, 1);
+ 	if (ret)
+ 		return ret;
+-	ret = nvt_write_u8(ts, NVT_BOOT_RDY_ADDR, 1);
+-	if (ret)
+-		return ret;
+-	usleep_range(5000, 6000);
+-	return 0;
++	return nvt_execute_boot_ready(&nvt_spi_boot_ready_ops, ts,
++				      NVT_BOOT_RDY_ADDR, ts->swrst_addr);
+ }
+ 
+ /*
+diff --git a/tests/opentouch/nt36672c-core-test.c b/tests/opentouch/nt36672c-core-test.c
+index 5166327ea..8bb78c439 100644
+--- a/tests/opentouch/nt36672c-core-test.c
++++ b/tests/opentouch/nt36672c-core-test.c
+@@ -422,6 +422,93 @@ static void test_trim_id(void)
+ 	assert(!nvt_chip_id_supported(id_672a));
+ }
+ 
++struct mock_boot_ready_step {
++	int is_delay;
++	u32 addr;
++	u8 value;
++	unsigned long min_us;
++	unsigned long max_us;
++};
++
++struct mock_boot_ready_ctx {
++	struct mock_boot_ready_step steps[8];
++	unsigned int count;
++	unsigned int fail_write_index; /* 1-based write index to fail, 0 = none */
++	unsigned int write_calls;
++	int fail_errno;
++};
++
++static int mock_br_write_u8(void *ctx, u32 addr, u8 value)
++{
++	struct mock_boot_ready_ctx *m = ctx;
++
++	m->write_calls++;
++	assert(m->count < 8);
++	m->steps[m->count].is_delay = 0;
++	m->steps[m->count].addr = addr;
++	m->steps[m->count].value = value;
++	m->count++;
++	if (m->fail_write_index && m->write_calls == m->fail_write_index)
++		return m->fail_errno;
++	return 0;
++}
++
++static void mock_br_delay_us(void *ctx, unsigned long min_us,
++			     unsigned long max_us)
++{
++	struct mock_boot_ready_ctx *m = ctx;
++
++	assert(m->count < 8);
++	m->steps[m->count].is_delay = 1;
++	m->steps[m->count].min_us = min_us;
++	m->steps[m->count].max_us = max_us;
++	m->count++;
++}
++
++static const struct nvt_boot_ready_ops mock_br_ops = {
++	.write_u8 = mock_br_write_u8,
++	.delay_us = mock_br_delay_us,
++};
++
++static void test_boot_ready_swrst_sequence(void)
++{
++	struct mock_boot_ready_ctx m;
++	int ret;
++
++	/* 1. Normal path: BOOT_RDY=0x01 -> 5ms -> SWRST_N8_ADDR=0x00 -> 10ms. */
++	memset(&m, 0, sizeof(m));
++	ret = nvt_execute_boot_ready(&mock_br_ops, &m, 0x3f10d, 0x3f0fe);
++	assert(ret == 0);
++	assert(m.count == 4 && m.write_calls == 2);
++	assert(!m.steps[0].is_delay && m.steps[0].addr == 0x3f10d && m.steps[0].value == 0x01);
++	assert(m.steps[1].is_delay && m.steps[1].min_us == 5000 && m.steps[1].max_us == 6000);
++	assert(!m.steps[2].is_delay && m.steps[2].addr == 0x3f0fe && m.steps[2].value == 0x00);
++	assert(m.steps[3].is_delay && m.steps[3].min_us == 10000 && m.steps[3].max_us == 11000);
++
++	/* 2. SPI error on BOOT_RDY write aborts immediately before delay or SWRST write. */
++	memset(&m, 0, sizeof(m));
++	m.fail_write_index = 1;
++	m.fail_errno = -5; /* -EIO */
++	ret = nvt_execute_boot_ready(&mock_br_ops, &m, 0x3f10d, 0x3f0fe);
++	assert(ret == -5);
++	assert(m.count == 1 && m.write_calls == 1);
++	assert(!m.steps[0].is_delay && m.steps[0].addr == 0x3f10d && m.steps[0].value == 0x01);
++
++	/* 3. SPI error on SWRST_N8_ADDR write propagates immediately without final delay. */
++	memset(&m, 0, sizeof(m));
++	m.fail_write_index = 2;
++	m.fail_errno = -110; /* -ETIMEDOUT */
++	ret = nvt_execute_boot_ready(&mock_br_ops, &m, 0x3f10d, 0x3f0fe);
++	assert(ret == -110);
++	assert(m.count == 3 && m.write_calls == 2);
++	assert(!m.steps[0].is_delay && m.steps[0].addr == 0x3f10d);
++	assert(m.steps[1].is_delay && m.steps[1].min_us == 5000);
++	assert(!m.steps[2].is_delay && m.steps[2].addr == 0x3f0fe && m.steps[2].value == 0x00);
++
++	/* 4. Null ops validation. */
++	assert(nvt_execute_boot_ready(NULL, &m, 0x3f10d, 0x3f0fe) != 0);
++}
++
+ static void test_reference_firmware(const char *path)
+ {
+ 	struct nvt_fw_image image;
+@@ -457,6 +544,7 @@ int main(int argc, char **argv)
+ 	test_decoder();
+ 	test_trim_id();
+ 	test_boot_regressions();
++	test_boot_ready_swrst_sequence();
+ 	if (argc == 2)
+ 		test_reference_firmware(argv[1]);
+ 	puts("NT36672C core tests: PASS");
+-- 
+2.56.1
+
