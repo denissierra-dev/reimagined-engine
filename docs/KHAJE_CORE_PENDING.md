@@ -223,3 +223,246 @@ Khaje Core permanece estrictamente en **estado experimental offline**. Ningún c
 - **Pendiente (requiere autorización expresa antes de flashear):**
   1. Validación física única controlada de **`E8-DUT-FT3`** con brillo inicial al ~30 % (`bl_set 76`), `FT1–FT12`, prueba interactiva visual **`touch_test`** con el propietario (centro + 4 esquinas, deslizamientos H/V, figuras, 2/5/10 dedos, liberación, 60 s sin contactos fantasma, Tux), `panel_cycle 3`, estabilidad conjunta `120 s + 600 s` y recuperación Stock `4.19.157-perf`.
   2. Investigación térmica pendiente OpenDisplay/OpenPower del borde inferior LCD (`83 %` vs `30 %`).
+
+
+---
+
+## Actualización Misión 7.39.13 (2026-12-12)
+
+- **Cerrado (solo auditoría estática + diagnósticos vivos no destructivos en Stock `4.19.157-perf`):**
+  - Reconstrucción verificada del worktree FT7-B (`0001`–`0060`, tree `8c839a69...` `EXACT PASS`), Auditorías A–F completas (`first-boot/mission-7.39.13/`), y verificación criptográfica pendiente de Stock (`BOOT`/`DTBO`/`6/6` GPT `MATCH`, SELinux `Enforcing`).
+  - Descartada la ausencia de `HOST_CMD` SEC como bloqueante (`DISPROVEN`); debilitada la configuración software de `GPIO34`/TLMM (`tlmm_ctl=0xc0`, `intr_cfg=0x7b` coinciden bit-a-bit con `pinctrl-khaje.c`).
+- **Pendiente (requiere autorización expresa antes de implementar, compilar o flashear):**
+  1. **Propuesta `E8-DUT-FT8` / Parche `0061` (FT8-A):** Mover `NT36672C_PANEL_POWERED` a `.enable()` y `POWERING_OFF` a `.disable()` en `panel-novatek-nt36672c-pm6585jb3.c` (1 solo archivo, sin tocar tablas DSI ni 90 Hz) para ejecutar la descarga SRAM y `BOOT_RDY=1` con DSI HS Video / VSYNC activo y comprobar si `0x22D60` progresa de `0xA0` a `0xA1..0xA3`.
+  2. **Experimento reservado FT8-B (`0062`):** Solo si FT8-A muestra `bad_checksum > 0` o repetición de 18 B en lecturas `110 B`, poblar `peripheral.rx_len` en la rama `SPI_DUPLEX` de `drivers/spi/spi-geni-qcom.c` (igualando Samsung `4.19.157`).
+  3. **Investigación térmica pendiente** OpenDisplay/OpenPower del borde inferior LCD (`83 %` vs `30 %`).
+
+
+---
+
+## Actualización Misión 7.39.14 (2026-12-12)
+
+- **Cerrado offline (`E8-DUT-FT8-A`, Parche `0061`):**
+  - Verificado orden exacto DRM/DPU/DSI/Panel en Linux `6.6.163`, implementados `.enable()`/`.disable()` exclusivamente en `panel-novatek-nt36672c-pm6585jb3.c`, compilado en CI `49053747803` (`W=1`, `0` warnings en OpenDisplay/OpenTouch, DTB idéntico a FT7-B) y empaquetado en host privado (`boot-e8-dut-ft8a-private-linux-6.6.img`: `fab87663...`, `unpack_bootimg` `3/3`, `4/4` `libufdt` `PASS`, `slack = +3 870 B`).
+- **Pendiente (requiere autorización expresa independiente antes de flashear):**
+  1. **Validación física controlada de `E8-DUT-FT8-A`** (etapas `1`–`13` en `first-boot/mission-7.39.14/E8_DUT_FT8A_PHYSICAL_TEST_PLAN.md`, brillo ~30 %, observación de cronología `nt36672c_enable` → `RESET_STATE`, `GPIO34`, `touch_test 60`, coexistencia UFS RO y recuperación Stock con verificación KernelSU).
+  2. **Evaluación condicional de Parche `0062` (FT8-B):** Solo si `E8-DUT-FT8-A` genera IRQs con `bad_checksum > 0` o repetición de 18 B en lecturas `110 B` (`spi-geni-qcom.c` `SPI_DUPLEX` `rx_len`).
+  3. **Investigación térmica pendiente** OpenDisplay/OpenPower del borde inferior LCD (`83 %` vs `30 %`).
+
+
+---
+
+## Actualización Misión 7.39.15 (2026-12-12)
+
+- **Cerrado físicamente (`E8-DUT-FT8-A`, Parche `0061`):**
+  - Validación física completa + restauración Stock `4.19.157-perf` verificada criptográficamente (`BOOT`/`DTBO`/`6/6` GPT `EXACT MATCH`, SELinux `Enforcing`).
+  - **H1 (`.prepare()` vs `.enable()` aislada) queda `WEAKENED` como causa suficiente:** pese a confirmarse el desplazamiento cronológico en hardware, `RESET_STATE` permaneció en `0xA0` (`2.2..224.2 s`) y `touch_test 60` + captura de 2 s bajo contacto confirmado arrojaron `0` IRQs y `0` transiciones `GPIO34`.
+- **Pendiente (causa raíz OpenTouch-A23 ABIERTA; sin parche `0062` autorizado todavía):**
+  1. **Misión `7.39.16` propuesta:** Auditar qué hace transicionar `RESET_STATE` de `0xA0` a `0xA3` en Stock `4.19.157-perf` (descarga diferida tras `fb0`/scanout activo, comandos `HOST_CMD`/inicialización post-`boot_ready`, secuencia exacta de escritura SRAM/SPI y traza `dmesg` de Stock en ciclo pantalla OFF→ON).
+  2. **Evaluar Parche `0062` (`SPI_DUPLEX` `rx_len`)** únicamente tras confirmar si interviene en el arranque/descarga o cuando aparezcan tramas SPI con `irq > 0`.
+  3. **Investigación térmica pendiente** OpenDisplay/OpenPower del borde inferior LCD (`83 %` vs `30 %`).
+
+
+---
+
+## Actualización Misión 7.39.16 (2026-12-12)
+
+- **Cerrado offline (`E8-DUT-FT9`, Parche `0062`):**
+  - Confirmados dos defectos en `drivers/spi/spi-geni-qcom.c` (`SPI_DUPLEX` con `peripheral.rx_len = 0` → `TRE_RX_LEN = 0` y ausencia de espera `rx_desc`), implementado Parche `0062` conservando `0061`, compilado en CI `49060768131` (`0` warnings `W=1`) y validado offline (`boot-e8-dut-ft9-private-linux-6.6.img`: `e767f7c2...`, `unpack_bootimg` `3/3`, `4/4` `libufdt` `PASS`).
+  - Demostrado en `msm_atomic.c:236, 291` + `dpu_encoder_phys_vid.c:480, 643` que FT8-A solo demostró orden de callbacks DRM y que `enable_timing(1)` / primer `VBLANK` ocurren **después** de `nt36672c_enable()`.
+- **Pendiente (requiere autorización expresa independiente antes de flashear):**
+  1. **Validación física controlada de `E8-DUT-FT9`** (`first-boot/mission-7.39.16/E8_DUT_FT9_PHYSICAL_TEST_PLAN.md`): verificar desaparición de la corrupción `6 × 18 B` en `nvt_probe packet`, `0` errores DMA RX, estado real de `RESET_STATE` y `touch_test 60`.
+  2. Si `E8-DUT-FT9` confirma SPI RX íntegro con `RESET_STATE=0xA0` y `0` IRQs, diseñar sincronización real post-`enable_timing(1)` / primer `VBLANK` (sin retrasos arbitrarios).
+  3. Investigación térmica pendiente OpenDisplay/OpenPower del borde inferior LCD (`83 %` vs `30 %`).
+
+
+---
+
+## Actualización Misión 7.39.17 (2026-12-12)
+
+- **Cerrado físicamente (`E8-DUT-FT9`, Parche `0062`):**
+  - Validación física completa + restauración Stock `4.19.157-perf` verificada criptográficamente (`BOOT`/`DTBO`/`6/6` GPT `EXACT MATCH`, `SELinux Enforcing`, `NVT-ts` `889` IRQs).
+  - **Escenario B con matiz E:** `0` regresiones ni residuos DMA en `spi-geni-qcom.c`, pero `RESET_STATE=0xA0`, `0` IRQs `GPIO34` y persistencia del patrón `6 × 18 B` en `nvt_probe packet` (`TRE_RX_LEN=0` queda descartado como origen del patrón).
+- **Pendiente (causa raíz OpenTouch-A23 ABIERTA; Parche `0063` NO implementado todavía):**
+  1. **Propuesta `E8-DUT-FT10` (`0063`):** sincronización TDDI efectiva posterior a `hw_intf->ops.enable_timing(1)` y al **primer `VBLANK` físico** (`work_struct` diferida + `drm_crtc_vblank_count()`, sin retrasos arbitrarios), detallada en `first-boot/mission-7.39.17/OPENTOUCH_FT9_ROOT_CAUSE_AND_FT10_PROPOSAL.md`.
+  2. Complemento opcional no destructivo en Stock vivo: capturar traza `dmesg` de `NVT-ts`/`sde_dsi` en un ciclo pantalla OFF→ON.
+  3. Investigación térmica pendiente OpenDisplay/OpenPower del borde inferior LCD (`83 %` vs `30 %`).
+
+
+---
+
+## Actualización Misión 7.39.18 (2026-12-12)
+
+- **Cerrado offline (`E8-DUT-FT10`, Parche `0063`):**
+  - Implementada sincronización TDDI diferida y cancelable post-`hw_intf->ops.enable_timing(1)` + primer `VBLANK` físico real (workqueue `nt36672c-tddi`, timeout `2000 ms`, `boottime_ns` completo hasta primera IRQ/paquete/Input), compilada en CI `49065470703` (`0` warnings `W=1`, DTB idéntico a FT9) y validada offline (`boot-e8-dut-ft10-private-linux-6.6.img`: `c09489e4...`, `unpack_bootimg` `3/3`, `4/4` `libufdt` `PASS`).
+  - Completada auditoría estática independiente `6 × 18 B` (`OPENTOUCH_SPI_REPEATED_DATA_AUDIT.md`, sin cambios SPI en FT10).
+- **Pendiente (requiere autorización expresa independiente antes de flashear):**
+  1. **Validación física controlada de `E8-DUT-FT10`** (`first-boot/mission-7.39.18/E8_DUT_FT10_PHYSICAL_TEST_PLAN.md`): verificar cronología `enable_timing(1)` → `VBLANK` → descarga SRAM, transición `RESET_STATE`, `GPIO34`, `touch_test 60`, `nvt_probe packet` aislado y recuperación Stock KernelSU.
+  2. Investigación térmica pendiente OpenDisplay/OpenPower del borde inferior LCD (`83 %` vs `30 %`).
+
+
+---
+
+## Actualización Misión 7.39.19 (2026-12-12)
+
+- **Cerrado físicamente (`E8-DUT-FT10`, Parche `0063`):**
+  - Validación física completa + restauración Stock `4.19.157-perf` verificada criptográficamente (`BOOT`/`DTBO`/`6/6` GPT `EXACT MATCH`, `SELinux Enforcing`, `MPON`, `pstore` vacío).
+  - **`VBLANK` real confirmado (`+446 ms` antes de descarga SRAM, `0` timeouts), pero ausencia de contactos** (`RESET_STATE=0xA0`, `0` IRQs `GPIO34`, patrón `6 × 18 B` persistente). Sin Parche `0064`.
+- **Pendiente (siguiente investigación — SIN compilar ni flashear hasta aprobar diseño y dependencias):**
+  1. **`OpenTouch-SamsungREF`** (`first-boot/mission-7.39.19/OPENTOUCH_SAMSUNG_REF_PROPOSAL.md`): instrumentación diferencial del controlador Samsung `4.19.157` (`nt36523_spi`) y evaluación de su port diagnóstico temporal a Linux `6.6.163` (preservando OpenTouch-A23 como controlador definitivo experimental).
+  2. Investigación térmica pendiente OpenDisplay/OpenPower del borde inferior LCD (`83 %` vs `30 %`).
+
+
+---
+
+## Actualización Misión 7.39.20 (2026-12-12)
+
+- **Cerrado offline (`first-boot/mission-7.39.20/`):** auditoría completa REF0/REF1/REF2 de `OpenTouch-SamsungREF`, parche diagnóstico `4.19` verificado en seco (`24be0a28...`), formato JSONL común `khaje-nvt-trace-v1` y herramienta `tools/samsungref_diff.py` (`self-test: PASS`).
+- **Pendiente (requiere autorización independiente antes de compilar o flashear):**
+  1. Decidir si ejecutar primero **REF2** (port diagnóstico temporal `CONFIG_TOUCHSCREEN_NOVATEK_SAMSUNGREF_DIAG` sobre Linux `6.6.163` reutilizando la rama CI caliente `ci/a235m-e8-mission-7.39.18-ft10` — prueba binaria más rápida con infraestructura CI ya operativa) y/o **REF1** (workflow CI dedicado Clang 10.0 / GCC 4.9 para compilar Samsung `4.19.157` instrumentado).
+  2. Investigación térmica pendiente OpenDisplay/OpenPower del borde inferior LCD (`83 %` vs `30 %`).
+
+
+---
+
+## Actualización Misión 7.39.21 (2026-12-12)
+
+- **Cerrado offline (`E8-DUT-SamsungREF66`):**
+  - Capturada línea base Stock `4.19.157` (`1 359` `spi_transfer_start`, `190` `drm_vblank_event`, `0xA0 → 0xA3` en `+16.7 ms` en ciclo OFF→ON).
+  - Implementado y compilado `OpenTouch-SamsungREF` (`CONFIG_TOUCHSCREEN_NOVATEK_SAMSUNGREF_DIAG=y`, `NT36672C_SPI=n`, OpenTouch-A23 preservado intacto) en CI `49070899122` (rama caliente `ci/a235m-e8-mission-7.39.18-ft10`), empaquetado localmente (`boot-e8-dut-samsungref66-private-linux-6.6.img`: `36e6c070...`, `unpack_bootimg` `3/3`, `4/4` `libufdt` `PASS`).
+- **Pendiente (requiere autorización expresa independiente antes de flashear):**
+  1. **Validación física controlada de `E8-DUT-SamsungREF66`** (`first-boot/mission-7.39.21/SAMSUNGREF_66_PHYSICAL_TEST_PLAN.md`): prueba binaria discriminante (driver Novatek vs entorno plataforma `6.6.163`) + exportación `/sys/kernel/debug/nvt_ref_trace/events` + restauración Stock KernelSU.
+  2. Investigación térmica pendiente OpenDisplay/OpenPower del borde inferior LCD (`83 %` vs `30 %`).
+
+## Actualización Misión 7.39.22 (2026-12-13)
+- **Pendiente (esperando autorización):** `E8-DUT-SamsungREF66-v2` — corregir únicamente `nvt_parse_bin_header()` (usar parser exacto de Samsung `4.19.157`: `end=le32(fw[0..3])`, `0x30..end`, `fw[0x28]`) y exponer el ring buffer `khaje-nvt-trace-v1` bajo `/sys/kernel/debug/spi0.0/probe` (allowlist E6), reutilizando la rama CI caliente `ci/a235m-e8-mission-7.39.18-ft10` (`ccache` `1.2 GB`).
+- Causa raíz OpenTouch-A23 permanece abierta hasta ejecutar la prueba binaria completa con `SamsungREF66-v2`.
+
+## Actualización Misión 7.39.23 (2026-12-13)
+- **`E8-DUT-SamsungREF66-v2`** compilado y validado offline (`BOOT 00a9ce26...`, `DTBO 2758b258...`). Esperando autorización independiente para validación física controlada.
+
+## Actualización Misión 7.39.24 (2026-12-13)
+- **Resuelto (prueba binaria discriminante):** `E8-DUT-SamsungREF66-v2` validó físicamente First Touch y multitáctil (`6,541` IRQs, `7` dedos simultáneos, `0` fantasmas, `0` errores SPI/SMMU/DSI/UFS) en Linux `6.6.163`, demostrando que la plataforma `6.6.163` está sana y aislando la causa raíz exacta de `OpenTouch-A23` (`SWRST_N8_ADDR 0x03f0fe = 0x00` faltante tras `BOOT_RDY = 1` + puerta `RESET_STATE_REK >= 0xA1`). Stock `4.19.157-perf` restaurado y verificado `100 %`.
+- **Pendiente (requiere nueva autorización expresa):**
+  1. **Parche `0064` sobre `OpenTouch-A23`** (`novatek-nt36672c-spi.c`): añadir `nvt_write_u8(ts, ts->swrst_addr, 0x00)` + `10 ms` tras `BOOT_RDY = 1`, limpiar 3 B en `0x22d60`, exigir `RESET_STATE_REK >= 0xA1` (observado `0xA3`) y `nvt_set_page(EVENT_BUF_ADDR)` antes de `enable_irq()`, deshabilitar `CONFIG_TOUCHSCREEN_NOVATEK_SAMSUNGREF_DIAG`, añadir tests unitarios, compilar en CI, empaquetar localmente y ejecutar validación física completa `FT1–FT12` (incluyendo multitáctil 10 dedos y 3 ciclos de panel).
+  2. Investigación térmica pendiente OpenDisplay/OpenPower del borde inferior LCD (`83 %` vs `30 %`).
+
+## Actualización Misión 7.39.25 (2026-12-13)
+- **Listo offline (`E8-DUT-FT11`, `OFFLINE-GO = GO`, sin flashear):** Parche aislado `0064` (`BOOT_RDY 0x03F10D=0x01 → 5 ms → SWRST_N8_ADDR 0x03F0FE=0x00 → 10 ms` + tests unitarios) compilado en CI `49137515060`, empaquetado localmente (`BOOT 3fe1267b...`, `DTBO E3-G 2758b258...`) y validado offline (`65/65` SHA-256). Esperando autorización expresa del propietario para ejecutar el plan físico `FT11` (`19` pruebas).
+- **Puntos abiertos reservados fuera de `0064`:**
+  1. Si `FT11` falla: auditar anomalía `1,008 ms` vs `188 ms` SRAM download + buffer en stack de `nvt_set_page()` bajo GPI DMA `0062`, pre-trim `ENG_RST`/`0x3F004`, limpieza 3 B en `0x22D60` y espera `RESET_STATE_REK >= 0xA1`.
+  2. `SamsungREF66-v2` (referencia provisional congelada): documentados máximo físico de `7` dedos (no `10`) e investigación abierta sobre `active_contacts_end=7`.
+  3. Investigación térmica pendiente OpenDisplay/OpenPower del borde inferior LCD (`83 %` vs `30 %`).
+
+## Actualización Post-FT11 y Preparación `E8-DUT-SamsungREF66-v3` (2026-12-13)
+- **Cerrado:** prueba física `E8-DUT-FT11` (`FAIL_NO_CONTACTS`, `0064` refutado como causa única; 7 puntos forenses documentados en `mission-7.39.25/E8_DUT_FT11_PHYSICAL_TEST_REPORT.md`) + recuperación Stock KernelSU `100 %`. Desarrollo nativo `OpenTouch-A23` pausado temporalmente (preservando `0051–0064` intactos).
+- **Pendiente inmediato (esperando autorización expresa):**
+  1. **Validación física controlada de `E8-DUT-SamsungREF66-v3`** (`BOOT ea57fd58...`, `DTBO 2758b258...`): comprobar liberación limpia de los 10 slots (`active_contacts_end=0`), multitáctil, `0` fantasmas (`60 s`) y **`3/3` ciclos `panel_cycle 3`** con recuperación táctil real + restauración Stock KernelSU. *(Ninguno de los 2 puntos se declara resuelto hasta pasar esta prueba física.)*
+  2. Tras validar estabilidad de `SamsungREF66-v3`, congelar la referencia funcional provisional (`Display 90 Hz + UFS RO + Touch 90 Hz`) y preparar handoff para **OpenGPU-A23 (Adreno 610)** (manteniendo GPU/SMMU gráfico deshabilitados hasta autorización).
+  3. Retomar posteriormente `OpenTouch-A23` nativo (auditoría de `828–1,008 ms` vs `188 ms`, buffer DMA stack en `nvt_set_page()`, `ENG_RST`/`0x3F004`, `RESET_COMPLETE`, `REK`).
+  4. Investigación térmica pendiente OpenDisplay/OpenPower del borde inferior LCD (`83 %` vs `30 %`).
+
+
+## Actualización de Pendientes — Cierre Misión 7.39.26 y Handoff OpenGPU-A23 (2026-12-13)
+- **Cerrado y congelado provisionalmente:** validación física de `E8-DUT-SamsungREF66-v3` (10 dedos simultáneos, liberación parcial y completa de slots `active=0 btn=0`, `0` fantasmas `60 s`, `3/3` ciclos `OFF→ON` `0xA3`/`resume_failures=0`, `uptime 627.82 s`, `0` errores SPI/SMMU, OpenDisplay 90 Hz + OpenUFS RO `6/6 MATCH`, restauración Stock KernelSU `100 %`). Etiqueta `e8-dut-samsungref66-v3-provisional-freeze`.
+- **Siguiente paso habilitado (esperando autorización expresa):**
+  1. **OpenGPU-A23 (Adreno 610, SM6225):** integrar selectivamente la serie auditada `integration/a23-6.6-opengpu-g4` (`48aee3683..2339640b6`), promover `CONFIG_SM_GPUCC_6225=y`, mantener `&gmu_wrapper` acotado (`0x0596a000..0x05990000`) e IOMMU aislado obligatorio (`&adreno_smmu`), y ejecutar validación escalonada (`G5-A gpucc+adreno_smmu` → `G5-B gpu+ZAP` con los 5 firmwares privados locales verificados `5/5` en Stock → `G5-C /dev/dri/renderD128`). GPU y SMMU gráfico permanecen **deshabilitados** hasta autorización.
+  2. **Reanudación futura de `OpenTouch-A23` nativo (`0051–0064`, `e8-dut-ft11`):** ahora con evidencia física adicional de que descargas SRAM de `1,166–1,580 ms` sí alcanzan `0xA3` en `SamsungREF` durante ciclos `OFF→ON`, descartando la duración pura como causa suficiente del bloqueo `FT11` y concentrando la auditoría futura en DMA stack safety (`nvt_set_page()`), `ENG_RST`/`0x3F004`, `RESET_COMPLETE` y `REK`.
+  3. **Investigación térmica OpenDisplay/OpenPower:** calentamiento localizado en el borde inferior del LCD dependiente del brillo (`83 %` vs `30 %`; `bl=77` mantuvo `display-thermal` en `33.6 °C`).
+
+
+## Actualización de Pendientes — Misión 7.40 Offline (`E8-DUT-GPU-CTRL` listo, `GPU-PROBE` `BLOCKED`, 2026-12-13)
+- **Preparado offline (esperando autorización física):** validación física de control **`E8-DUT-GPU-CTRL`** (`BOOT 56cd1654...`, `DTBO E3-G 2758b258...`) para confirmar cero regresiones sobre OpenDisplay 90 Hz, OpenUFS RO `6/6`, OpenUSB Dual-ACM y `SamsungREF66-v3` con los 4 nodos GPU en `disabled`.
+- **Bloqueo principal de `GPU-PROBE` (sin cambios):** ownership y reset del SMMU gráfico (`adreno_smmu@59a0000`). Ruta escalonada documentada en `first-boot/mission-7.40/OPENGPU_SMMU_OWNERSHIP_AUDIT_7_40.md`:
+  1. Fase `7.40-A`: `E8-DUT-GPU-CTRL` PASS.
+  2. Fase `7.40-B`: `GPUCC-ONLY` (`&gpucc` `okay` aislado, `&adreno_smmu`/`&gpu`/`&gmu_wrapper` `disabled`) para validar `PLL0`/`PLL1`/`GPU_CX_GDSC`/`GPU_GX_GDSC`/`GPU_CC_HLOS1_VOTE_GPU_SMMU_CLK`.
+  3. Fase `7.40-C`: observación pasiva no destructiva de `IDR1.NUMCB`/SMR/S2CR en `59a0000` (o diagnóstico `4.19.157-SMMU-DIAG.patch`) antes de autorizar cualquier reset en `adreno_smmu`.
+  4. Fase `7.40-D`: `GPU-PROBE` a 320 MHz `low_svs` con los 5 firmwares privados locales (`5/5` SHA-256 verificados).
+- **Auditoría pendiente independiente:** revisión de los `4` worktrees pre-OpenTouch (`6.0 GiB`) conservados tras la consolidación de OpenTouch.
+- **Cerrado y congelado (`2026-12-13`):** `E8-DUT-GPU-CTRL-v2` superó físicamente todas las pruebas sin regresiones y fue congelado como **`e8-dut-gpu-ctrl-v2-stable`** (Stock `4.19.157-perf` restaurado y verificado vía KernelSU).
+- **Desbloqueo técnico identificado para `GPU-PROBE` (`OPENGPU_SMMU_SAMSUNG_VS_UPSTREAM_DESIGN.md`):** evidencia viva en `/proc/interrupts` de Stock `4.19.157-perf` probó `CB0` (`hwirq 199`) = `gfx3d_user` (`SID 0`) y `CB1` (`hwirq 200`) = `gfx3d_secure` (`SID 2`, master-side HLOS), y Samsung `arm-smmu.c` no depende de KGSL. **Siguiente paso esperando autorización:** implementar `Patch 9108` (handoff + reset selectivo `skip_init` para `adreno_smmu` SM6225 en Linux `6.6.163` sin portar KGSL ni tocar `apps_smmu`) y compilar en la rama CI caliente (`1.5 GiB` `ccache`) el escalón 1 (`E8-DUT-GPU-SMMU-PROBE`: `&gpucc` + `&adreno_smmu`, `&gpu` `disabled`) y/o escalón 2 (`E8-DUT-GPU-PROBE-320MHZ`).
+
+
+## Actualización de Pendientes — Misión 7.40.1 (`Patch 9108` + `Patch 9109` Listos Offline, 2026-12-13)
+- **Implementado y validado offline (`OFFLINE-GO = GO`, NO flasheado):** `Patch 9108` (`7d0508a11`, SMMU gráfico SM6225 selectivo `skip_init` + handoff + fallo cerrado en `CB0` sin hardware bypass) y `Patch 9109` (`8fcd722ac`, DTBs escalonados) en CI Run `49206145000`. Referencia `E8-DUT-GPU-CTRL-v2` (`e8-dut-gpu-ctrl-v2-stable`) preservada intacta.
+- **Siguiente paso físico (esperando autorización expresa):** ejecutar exclusivamente **Escalón 1 — `E8-DUT-GPU-SMMU-PROBE`** (`BOOT 0c94b121...`, `DTBO 2758b258...`) para confirmar en hardware real `gpucc-sm6225`, `NUMSMRG`/`NUMCB`, `handoff_smrs`, `cb0_free=1`, `sACR.CACHE_LOCK` y ausencia de errores XPU/NOC/SMMU sin activar aún GPU ni GMU.
+- **Compuerta estricta para Escalón 2 (`E8-DUT-GPU-PROBE-320MHZ`, `BOOT 8f16f94d...`):** empaquetado y validado offline con `&gmu_wrapper` acotado, OPP único `320 MHz / low_svs / 4,376,000 kB/s` y `5/5` firmwares Adreno 610 exclusivamente en el initramfs privado local; **permanece GATED** hasta superar Escalón 1 y auditar sus registros.
+- **Sin cambios en pendientes abiertos:** propiedad real de `CB2..CB7` (prohibido reutilizar), calentamiento localizado en borde inferior del LCD (mantener brillo inicial al `30 %`), desarrollo futuro de `OpenTouch-A23` nativo (`0051–0064`), y auditoría de los `4` worktrees pre-OpenTouch (`6.0 GiB`).
+- **Cerrado físicamente (`2026-12-13`, PASS):** **Escalón 1 — `E8-DUT-GPU-SMMU-PROBE`** validó `gpucc-sm6225` (`320 MHz` en `gpu_cc_pll0_out_main`) y `adreno_smmu@59a0000` (`NUMSMRG=4`, `NUMCB=5`, `handoff_smrs=0`, `cb0_free=1`, `ID7=0x24`, `sCR0=0x00200406`, `sACR=0x1c`, `sGFSR=0`, `runtime_status=suspended`, `0` errores SMMU/NOC/XPU/TZ), y restauró Stock `4.19.157-perf` (`100 % MATCH` vía KernelSU). **Compuerta hacia Escalón 2 (`E8-DUT-GPU-PROBE-320MHZ`, `BOOT 8f16f94d...`) SUPERADA (`GO`, esperando autorización física expresa, sin recompilar ni crear ramas).** `CB1..CB4` permanecen estrictamente prohibidos; los 3 bancos restantes hasta 8 no existen en el espacio no-seguro (`IDR1.NUMCB=5`).
+- **Cerrado físicamente (`2026-12-13`, `GPU-PROBE-PASS`):** **Escalón 2 — `E8-DUT-GPU-PROBE-320MHZ`** logró inicialización completa de Adreno 610 v2 (`0x06010001`) a `320 MHz` con `CB0` Stage-1 aislado (`0` fallos SMMU, `CB1..CB4` intocados), SQE + ZAP + ringbuffers + `gpu-irq` (`hwirq 209`) + `renderD128` y restauración Stock `100 % MATCH` vía KernelSU.
+- **Pendientes para `FIRST-RENDER-PASS` (sin parches aún, requiere autorización):**
+  1. Incorporar un diagnóstico determinista minimalista en el initramfs (`DRM_IOCTL_MSM_GEM_NEW` + `DRM_IOCTL_MSM_SUBMIT` sobre `/dev/dri/renderD128` con espera de fence y verificación de salida a `320 MHz`, sin benchmarks).
+  2. Corregir en parche independiente autorizado `clk_zonda_pll_set_rate()` (`clk-alpha-pll.c:2217`) para omitir el polling `wait_for_pll_enable_lock()` cuando `gpu_cc_pll0` está apagado durante `a6xx_pm_resume -> dev_pm_opp_set_opp()`.
+
+
+## Actualización Misión 7.40.2 — Pendientes tras preparación offline `FIRST-RENDER` (`2026-12-13`)
+- **Pendiente inmediato (bloqueado a autorización expresa):** flasheo único controlado de `E8-DUT-GPU-FIRST-RENDER-320MHZ` (`BOOT f1b83dca...` + `DTBO E3-G 2758b258...`) para ejecutar `gpu_info`, `gpu_probe_submit` (2 pasadas con runtime PM suspend/resume), `gpu_render_visual` (confirmación visual humana + SHA-256 `f183cedb...`), coexistencia con OpenDisplay 90 Hz / `SamsungREF66-v3` / OpenUFS RO y restauración Stock `4.19.157-perf`.
+- **Evaluación diferida de `clk_zonda_pll_set_rate()`:** deliberadamente sin parchear en 7.40.2; se observará en hardware si re-dispara warnings durante múltiples submits/runtime PM o si afecta el renderizado.
+- **Reservado para misiones futuras (después de `FIRST-RENDER-PASS`):** OPPs `> 320 MHz`, pipeline 3D con shaders / Mesa Freedreno / Vulkan, y migración futura desde `SamsungREF66-v3` a OpenTouch nativo.
+- **Cierre Misión 7.40.2 (`2026-12-13`):** **`FIRST-RENDER-PASS`** completado y verificado físicamente en silicio a `320 MHz` (CP/SQE PM4 Type-7 + 100 % GPU-written PRIME scanout `89.919 Hz` + confirmación visual humana + Stock `8/8 MATCH`). Confirmado que `clk_zonda_pll_set_rate()` solo dispara 1 warning puntual en el arranque y `0` durante los envíos/runtime PM. Siguientes metas abiertas: evaluación limpia de `clk_zonda_pll_set_rate()`/`devfreq`, OPPs superiores a `320 MHz`, pipeline 3D con shaders / Mesa Freedreno y migración futura desde `SamsungREF66-v3` a OpenTouch nativo.
+
+
+## Actualización Misión 7.40.3 — Cierre `FIRST-3D-PASS` y paso a 7.40.4 GPU DVFS (`2026-12-14`)
+- **`FIRST-3D-PASS` completado y congelado (`320 MHz`):** OpenGL ES 3.2 (`FD610`, `44.45 FPS`), video H.264 por shader GPU (`30.00 FPS`), Vulkan Turnip (`1.0.296`, `1024/1024`) y Stock `8/8 MATCH`.
+- **Siguiente paso inmediato (Misión 7.40.4 — GPU DVFS):** parche mínimo en `clk_zonda_pll_set_rate()` (`if (!clk_hw_is_enabled(hw)) return 0;`), validación progresiva de los 6 OPPs originales de Samsung (`320, 465, 600, 785, 1025, 1114.8 MHz`), luego Misión 7.40.5 (estabilidad sostenida y cierre OpenGPU-A23) y auditoría de compatibilidad Android 17.
+
+
+---
+
+## Actualización post-OpenGPU-A23 — Pendientes para Android 17 (2026-12-14)
+
+- **Cerrado:** OpenGPU-A23 (`7.40` → `7.40.5`, `DRM/MSM` + `Mesa Freedreno/Turnip` + `DVFS 6/6 OPPs` + estabilidad sostenida) **completado y congelado** (`e8-dut-gpu-dvfs-stable`).
+- **Pendientes P0 antes de intentar arranque Android 17** (ver `first-boot/mission-7.40.5/KHAJE_CORE_6_6_ANDROID_17_COMPATIBILITY_AUDIT.md`):
+  1. **Kernel `khaje-core-a17.config`:** habilitar `SECURITY_SELINUX=y`, `SECURITY_NETWORK=y`, `F2FS_FS=y`, `EROFS_FS=y`, `EXT4_FS_SECURITY=y`, `BLK_DEV_DM=y`, `DM_VERITY=y`, `DM_CRYPT=y`, `FS_ENCRYPTION=y`, `FS_VERITY=y`, `DMABUF_HEAPS=y` (`SYSTEM`+`CMA`), `PSI=y`, `PM_WAKELOCKS=y`, `PM_AUTOSLEEP=y`, `UCLAMP_TASK=y`, `USERFAULTFD=y`, `NF_TABLES=y`, `ZRAM=y`, `CGROUP_MISC=y`.
+  2. **Pila gráfica Android abierta (SIN blobs propietarios KGSL):** compilar `Mesa Freedreno/Turnip (Android Bionic)` + `minigbm_msm` (`IAllocator`/`IMapper` AIDL) + `drm_hwcomposer` (`HWC3` AIDL) + manifiesto VINTF AIDL actualizado.
+  3. **Almacenamiento RW y cifrado (`userdata`):** Stock cifra `/data` en `f2fs` con `inlinecrypt` + `dm-default-key` (UFS ICE). No montar `userdata` de Stock hasta validar `QCOM_ICE`/`fscrypt` o usar partición/imagen de laboratorio aislada.
+  4. **Mejoras menores opcionales:** corregir en `msm_gpu_devfreq.c` el rounding `ceil` de `msm_devfreq_active()` para OPPs fraccionales (`+97/+98 Hz`) y auditar calentamiento localizado del borde inferior LCD (OpenDisplay/OpenPower).
+
+
+---
+
+## Actualización Fase A17-1 — Pendientes hacia Android 16/17 (2026-12-14)
+
+- **Cerrado offline en Fase A17-1 (`CI Run 49357078116`, `OFFLINE-GO = GO`, NO flasheado):**
+  - Fragmento independiente `arch/arm64/configs/khaje-core-a17.config` (Parche `9201`, `283/283` símbolos resueltos, `267/279` conformidad AOSP `v/6.6 + c/6.12`, `0` regresiones en `69/69` símbolos hardware E8).
+  - Auditoría completa ACK `android15-6.6` y preparación de contratos kernel para pila gráfica abierta (`first-boot/mission-a17-1/A17_1_ACK_COMPARISON_AND_SUBSYSTEM_AUDIT.md` y `A17_1_OPEN_GRAPHICS_STACK_PREP.md`).
+- **Pendientes ordenados por prioridad para Fases A17-2 / A17-3 / A17-4:**
+  1. **Backports ACK `android15-6.6` identificados (12 brechas exactas frente a `v/6.6 + c/6.12`):**
+     - **P0 (si hay metadata encryption en `/data`):** portar `drivers/md/dm-default-key.c` (452 líneas en ACK `android15-6.6`; `DM_TARGET_PASSES_CRYPTO` y `blk_crypto_*` ya existen en `6.6.163`; en UFS SM-A235M no se usa `wrappedkey_v0`).
+     - **P1 (VINTF / telemetría):** `CONFIG_CPU_FREQ_TIMES`, `CONFIG_UID_SYS_STATS`, `CONFIG_TRACE_GPU_MEM` (prompt Kconfig + trazas), y opcionalmente `DMABUF_HEAPS_PAGE_POOL` / `DEFERRED_FREE`.
+     - **P1 (toolchain GKI/VINTF estricto):** `CC_IS_CLANG`, `LD_IS_LLD`, `AS_IS_LLVM`, `CFI_CLANG`, `SHADOW_CALL_STACK` (CI actual usa GCC 13 con `ccache` caliente; no bloquea arranque funcional pero sí VINTF GKI estricto).
+     - **P2 (legacy / opcional):** `ASHMEM`, `NETFILTER_XT_MATCH_QUOTA2/_LOG` (Android 14+ usa eBPF), `DM_USER` (no necesario en dispositivo A-only).
+  2. **Fase A17-2 (Pila gráfica Android abierta, SIN blobs KGSL):** compilar `Mesa Freedreno/Turnip` para Android Bionic + `minigbm` (`msm.c`, `IAllocator` v2 / `IMapper` v5 AIDL) + `drm_hwcomposer` (`hwc3` `IComposer3` AIDL) + manifiesto VINTF AIDL + `.idc` táctil `NVT-ts-samsungref`.
+  3. **Fase A17-3 (`QCOM_ICE` / `SCSI_UFS_CRYPTO` y estrategia `userdata`):** mantener `# CONFIG_SCSI_UFS_CRYPTO is not set` y `# CONFIG_QCOM_ICE is not set` hasta validar físicamente `qcom_scm_ice_available()` / nodo DT `ice`; **nunca montar ni modificar el `userdata` cifrado de Stock**.
+  4. **Validación física de regresión (pendiente de autorización expresa):** probar el kernel A17-1 (`Image.gz` `9307bd9d...`) con initramfs diagnóstico (sin modificar `userdata`) para confirmar 0 regresiones en Display 90 Hz / Touch / GPU DVFS / UFS RO antes de pasar a `SurfaceFlinger`.
+- **Resultado físico DUT Regression A17-1 (`2026-12-14`):** **`DUT-NO-GO`** — regresión crítica 100 % aislada: `CONFIG_DRM_VGEM=y` en `khaje-core-a17.config` (no requerido por AOSP `v/6.6` ni `c/6.12`) ocupó `/dev/dri/card0` y `/dev/dri/renderD128` (`minor 0`), desplazando `drm/msm` a `minor 1`. Stock `4.19.157-perf` restaurado y verificado **`8/8 MATCH`**.
+- **Acción inmediata requerida antes de A17-2 (esperando revisión/autorización):**
+  1. Cambiar `CONFIG_DRM_VGEM=y` a `# CONFIG_DRM_VGEM is not set` en `arch/arm64/configs/khaje-core-a17.config` (Parche `9202` o actualización de `9201`), recompilar aprovechando `ccache` (`2.0 GB` caliente en `ci/a235m-e8-mission-7.39.18-ft10`) y re-ejecutar la batería física completa A17-1 DUT Regression (incluyendo `OpenDisplay 90 Hz`, `OpenTouch` real, `OpenGPU` Freedreno 3D + Video + Vulkan, `GPU DVFS` 6 OPPs) hasta obtener **`DUT-GO`**.
+  2. Mantener **A17-2 pausado** hasta revisar el informe final y lograr `DUT-GO`.
+- **Resuelto y verificado físicamente (`2026-12-14`, `DUT-GO`):** `A17-1-FIX1-NOVGEM` (`Parche 9202`, `# CONFIG_DRM_VGEM is not set`, `6.6.163-00080-g13037a7b9914`) superó el 100 % de la regresión física (`8/8` subsistemas `PASS`: Boot, OpenUSB, OpenDisplay `89.928 Hz` + brillo `actual_brightness`, OpenTouch `10` dedos / `1 995` IRQs, OpenGPU Freedreno ES 3.2 + Video `30 FPS` + Turnip `1024/1024`, GPU DVFS `6/6` OPPs + `112` transiciones, OpenUFS RO `6/6 MATCH`, OpenPower `TSENS 37.8–41.7 °C`, `0` fallos SMMU/PLL/hang, Stock `8/8 EXACT MATCH`).
+- **Compuerta hacia Fase A17-2 SUPERADA (`DUT-GO`, esperando autorización explícita del propietario para iniciar A17-2):**
+  1. Portar backports ACK `android15-6.6` priorizados (`dm-default-key`, `TRACE_GPU_MEM`, `CPU_FREQ_TIMES`, `UID_SYS_STATS`).
+  2. Compilar pila gráfica abierta Android Bionic (**Mesa Freedreno/Turnip + `minigbm_msm` + `drm_hwcomposer` HWC3 AIDL + VINTF AIDL**).
+  3. Aplicar como cambio independiente la auditoría de descubrimiento dinámico DRM en herramientas de diagnóstico (`A17_1_DRM_DYNAMIC_DISCOVERY_AUDIT.md`).
+- **Cerrado offline en Misión A17-2 (`CI Run 49386472931`, `OFFLINE-GO`, 2026-12-14):**
+  - Portados y compilados los 4 backports ACK prioritarios (`DM_DEFAULT_KEY`, `CPU_FREQ_TIMES`, `UID_SYS_STATS`, `TRACE_GPU_MEM`, Parches `9203–9207`), elevando la conformidad contra `compatibility_matrix.202404.xml` de la GSI AOSP 17 QPR2 a **`270/278` (GCC)** y **`275/278` diseñados en la variante Clang/LLVM** (`.github/workflows/a235m-a17-clang-llvm.yml`).
+  - Publicado handoff gráfico hacia `OpenAndroid-A23` (`first-boot/mission-a17-2/A17_2_ANDROID_GRAPHICS_HANDOFF.md`) sin duplicar trabajo ni modificar `/mnt/khaje-linux/home/OpenAndroid-A23/`.
+- **Pendientes siguientes (esperando revisión de informes y autorización expresa):**
+  1. **Variante Clang/LLVM:** registrar/disparar `.github/workflows/a235m-a17-clang-llvm.yml` en `main` para validar compilación real con `clang` + `ld.lld` + `CFI_CLANG` + `SHADOW_CALL_STACK` sin alterar el baseline GCC.
+  2. **Validación sintética de `dm-default-key` (laboratorio):** probar `dm-default-key` + `fscrypt` exclusivamente sobre imagen loopback sintética (nunca sobre `userdata` real, manteniendo `QCOM_ICE`/`SCSI_UFS_CRYPTO` desactivados).
+  3. **Integración `/vendor` en `OpenAndroid-A23`:** compilación Bionic de Mesa Freedreno/Turnip, `minigbm_msm` (`IAllocator` AIDL + `IMapper5`), `drm_hwcomposer` (`HWC3`), política `SELinux 202404` y manifiesto VINTF `target-level="202404"`.
+
+
+---
+
+## Actualización Pendientes tras Misión A17-2 DUT Validation (2026-12-14)
+
+- **Cerrado físicamente en silicio (`SM-A235M`):**
+  - Regresión completa A17-2 GCC (`6.6.163-00085-gb4005532f5a0`): `8/8` subsistemas **PASS** sin regresiones.
+  - `DM_DEFAULT_KEY` + `blk-crypto-fallback` (RAM-only, `v2` `aes-xts-plain64`, rechazo `wrappedkey_v0` y clave inválida): **PASS**.
+  - `UID_SYS_STATS` (`uid_cputime`, `uid_io` con `syscfs`, `uid_procstat`): **PASS**.
+- **Pendiente para cerrar `DUT-INCOMPLETE` → `DUT-GO` en A17-3:**
+  1. **`CPU_FREQ_TIMES`:** Habilitar el driver/nodo DT `qcom-cpufreq-hw` (OSM/EPSS) para `SM6225` (actualmente `cpu0..7` carecen de `/sys/devices/system/cpu/cpu0/cpufreq`, por lo que `/proc/self/time_in_state` permanece vacío). Requiere autorización explícita para modificar el DTB congelado.
+  2. **`TRACE_GPU_MEM`:** Habilitar `CONFIG_FTRACE` / `CONFIG_TRACING` en `khaje-core-a17.config` (exponiendo `tracefs`) e instrumentar el productor `trace_gpu_mem_total()` en `drivers/gpu/drm/msm/` (actualmente `0` productores in-tree en Linux `6.6.163`).
+  3. **Seguimiento Clang/LLVM:** Verificar el resultado final de CI Run [`49420831716`](https://github.com/denissierra-dev/reimagined-engine/actions/runs/49420831716) (`CFI_CLANG` + `SHADOW_CALL_STACK`) y contrastar su `.config` contra `compatibility_matrix.202404.xml`.
+  4. **Seguridad / Almacenamiento:** Mantener `QCOM_ICE` y `SCSI_UFS_CRYPTO` deshabilitados y `userdata` intacta hasta que se autorice la fase de arranque Android con OpenAndroid-A23.

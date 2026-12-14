@@ -266,3 +266,218 @@ La compilación exitosa de `Image`, módulos y `sm6225-samsung-a235m.dtb` confir
   - `sm6225-samsung-a235m-e8-dut-ft1-symbols.dtb` (`81 280 B`): `0edfe9ce8b4dcc836b3985837719bf879da864f26586f078eb7ac750e59664b6`
   - `dtbo-control-e3-g.img` (`4 096 B`): `2758b258a3d342ec730f610f514eec66d94956fc86f2ff8087aa44e9c2b0af6a`
   - Validaciones offline: `unpack_bootimg` `3/3` `MATCH`, `4/4` motores overlay `PASS` (`slack = +3 870 B`), `19/19` SHA-256 `OK`, `10/10` referencias congeladas `MATCH`.
+
+
+---
+
+## Actualización Misión 7.39.13 — Reconstrucción FT7-B (`0001`–`0060`) y OpenTouch Runtime Activation Audit (2026-12-12)
+
+- **Worktree aislado reconstruido:** `/mnt/khaje-linux/home/KhajeCore-A23/worktrees/linux-6.6-e8-ft7b` (rama `khaje-core/sm6225-6.6-e8-ft7b-ref`, parches `0001`–`0060` sobre Linux `6.6.163` `e2bb30811`). Árbol Git verificado bit-a-bit contra CI [`48944457260`](https://github.com/denissierra-dev/reimagined-engine/actions/runs/48944457260): **`8c839a69d2c91e3481088082369a95ee6c1a605b` (`EXACT PASS`)**.
+- **Sin compilación ni flasheo durante Misión `7.39.13`:** No se creó ni compiló el parche `0061`; se preservaron intactas todas las referencias congeladas (`E8-U5-RO`, `E8-D-DRM-DIAG7`, `E8-DU-STABLE`) y el candidato vigente privado `E8-DUT-FT7` (`e2476641...`).
+- **Hash verificado del firmware privado local (`nt36672_a23_csot.bin`):** `3f5b36e3aeac67a0b3bc89bd7120b28e0f904faf3df2821131606a23b88064ee` (`...67a0b3bc...`, nunca publicado en Git/CI).
+- **Verificación criptográfica Stock `4.19.157-perf` completada (SELinux `Enforcing` intacto):** `BOOT` (`fdf58351...`), `DTBO` (`9d490f7e...`), `/proc/reset_reason = MPON` y `6/6` prefijos GPT `sda`–`sdf` = **`EXACT MATCH`**.
+
+
+---
+
+## Actualización Misión 7.39.14 — Parche `0061` y Candidato Offline Privado `E8-DUT-FT8-A` (2026-12-12)
+
+- **CI run [`49053747803`](https://github.com/denissierra-dev/reimagined-engine/actions/runs/49053747803)** (`ci/a235m-e8-mission-7.39.14-ft8a`, HEAD `d14e16a7`, rama kernel `khaje-core/sm6225-6.6-e8-ft8a`, `61` parches `0001`–`0061` sobre `6.6.163`, tree `adbf9a83515dcb26afc6ee1004040b0125d89dd8`):
+  - `build`: **`success`** (`45m22s`), `kernel_release = 6.6.163-00061-g54837e7ba0c8`, `1 130` módulos, `19 400` símbolos, `0` warnings `W=1` en OpenDisplay/OpenTouch, `8/8` símbolos verificados en `System.map`, `NT36672C core tests: PASS`.
+  - `devicetree`: **`success`** (`4m44s`), `9/9` `dt_binding_check` `rc=0`, `7/7` `dtbs_check` `rc=0`, DTB CI **`EXACT MATCH` bit-a-bit con FT7-B** (`667d4a3d...`).
+- **Candidato privado local `E8-DUT-FT8-A` (estrictamente en host `/mnt/khaje-linux`, nunca en Git/GitHub, NO flasheado):**
+  - `boot-e8-dut-ft8a-private-linux-6.6.img` (`15 466 496 B`): **`fab8766370c0f701dd9b17f002055391e456768ce598ada6d10cb62dbd5623b6`**
+  - `dtbo-control-e3-g.img` (`4 096 B`): `2758b258a3d342ec730f610f514eec66d94956fc86f2ff8087aa44e9c2b0af6a`
+  - `Image.gz` (`15 275 788 B`): `cf143c2a96ea8376c4e218a6c05b0d75f919c11b81872e5c2ff01a5bf79c1d80`
+  - Validaciones offline: `unpack_bootimg` `3/3` `MATCH`, `fdtoverlay` + `libufdt` A12/A15 + Samsung legacy `dbg`/`ubsan_mem` **`PASS` (`slack = +3 870 B`)**, `6/6` referencias congeladas y Stock intactas.
+
+
+---
+
+## Actualización Misión 7.39.15 — Validación Física `E8-DUT-FT8-A` y Recuperación Stock (2026-12-12)
+
+- **Flasheo único controlado (`BOOT` `fab87663...` + `DTBO` `2758b258...`, sin `--repartition`):** `PASS` en primer intento; arrancó `Linux 6.6.163-00061-g54837e7ba0c8` en `8.5 s` con brillo ~30 % (`bl_set 76`).
+- **Resultados físicos (`first-boot/mission-7.39.15/`):**
+  - Cronología TDDI del Parche `0061` confirmada en hardware: `prepare` (`1.544045 s`) → `dpu_encoder_virt_atomic_enable()` → `enable` (`1.544172 s`, `+126 µs`) → descarga FW Novatek (`2.002..2.210 s`) → `fb0` (`2.342 s`).
+  - OpenDisplay `90 Hz` (`drm_pattern` `180/180` vblanks `89.995 Hz`, `drm_penguin` `335` frames), OpenUFS RO (`6/6` LUNs `18/18` SHA-256 `MATCH`, `0` fallos SMMU), térmica `33.6–35.9 °C`, `pstore` vacío: **`PASS`**.
+  - OpenTouch-A23 (`touch_test 60` + `gpio34_capture 2000 1000` bajo contacto físico confirmado): **`FAIL_NO_CONTACTS`** (`0` eventos, `irq_delta=0`, `0` transiciones TLMM, `RESET_STATE` fijo en `0xA0` de `2.2 s` a `224.2 s`).
+- **Recuperación Stock `4.19.157-perf` verificada por KernelSU (SELinux `Enforcing` intacto):** `BOOT` (`fdf58351...`), `DTBO` (`9d490f7e...`), `/proc/reset_reason=MPON`, `pstore` vacío, **`6/6` prefijos GPT `sda`–`sdf` `EXACT MATCH`** y `NVT-ts` (`msmgpio 34`) activo con `11` IRQs.
+
+
+---
+
+## Actualización Misión 7.39.16 — Parche `0062` (`spi-geni-qcom.c`) y Candidato Privado `E8-DUT-FT9` (2026-12-12)
+
+- **CI run [`49060768131`](https://github.com/denissierra-dev/reimagined-engine/actions/runs/49060768131)** (`ci/a235m-e8-mission-7.39.16-ft9`, HEAD `8be50482`, rama kernel `khaje-core/sm6225-6.6-e8-ft9`, parches `0001`–`0062`, tree `68c2b2431e597c6a6d6dc53655586f8c501e89b7`):
+  - `build`: **`success`** (`33m0s`), `kernel_release = 6.6.163-00062-gbfc6257067d7`, `1 130` módulos, `19 400` símbolos, **`0` warnings `W=1`** en `spi-geni-qcom.c`/`gpi.c`/OpenDisplay/OpenTouch, `NT36672C core tests: PASS`.
+  - `devicetree`: **`success`** (`3m57s`), `9/9` `dt_binding_check` `rc=0`, `7/7` `dtbs_check` `rc=0`, DTB CI **`EXACT MATCH` bit-a-bit con FT7-B y FT8-A**.
+- **Candidato privado local `E8-DUT-FT9` (estrictamente host privado, NO flasheado):**
+  - `boot-e8-dut-ft9-private-linux-6.6.img` (`15 466 496 B`): **`e767f7c2b2a8c7aaf976f20c2a6f533dd9173c461a9d19ce7e400fcc358eefd3`**
+  - `dtbo-control-e3-g.img` (`4 096 B`): `2758b258a3d342ec730f610f514eec66d94956fc86f2ff8087aa44e9c2b0af6a`
+  - `Image.gz` (`15 275 622 B`): `2e64c81087d15134ea0ba441af3986cdc1632629f3022b50ffb47c3acec708de`
+  - Validaciones offline: `unpack_bootimg` `3/3` `EXACT MATCH`, `fdtoverlay` + `4/4` motores `libufdt` **`PASS` (`slack = +3 870 B`)**, `6/6` referencias congeladas y Stock intactas.
+
+
+---
+
+## Actualización Misión 7.39.17 — Validación Física `E8-DUT-FT9` y Recuperación Stock (2026-12-12)
+
+- **Flasheo único controlado (`BOOT` `e767f7c2...` + `DTBO` `2758b258...`, sin `--repartition`):** `PASS` en primer intento; `Linux 6.6.163-00062-gbfc6257067d7`, brillo ~30 % (`bl_set 76`).
+- **Resultados físicos (`first-boot/mission-7.39.17/`):**
+  - **Parche `0062` (`spi-geni-qcom.c`):** `0` errores, `0` timeouts, `0` residuos DMA (`residue == 0` en `tx_desc` + `rx_desc` con `TRE_RX_LEN` poblado); sin embargo, `nvt_probe packet` (`108 B`, `5.95 ms`) reprodujo el patrón `6 × 18 B`, descartando `TRE_RX_LEN=0` / carrera TX-RX como causa de dicho patrón.
+  - **OpenDisplay `90 Hz` (`90.059 Hz`, `drm_penguin` `335` frames), OpenUFS RO (`6/6` LUNs `MATCH`), térmica (`31.6–34.3 °C`), `pstore` vacío:** **`PASS`**.
+  - **OpenTouch (`touch_test 60`, contacto confirmado):** **`FAIL_NO_CONTACTS`** (`0` eventos, `irq_delta=0`, `GPIO34` `input=1`, `RESET_STATE=0xA0` hasta `t=296.7 s`). **Escenario B con matiz E**; propuesta FT10 (`0063` post-primer `VBLANK`) redactada sin implementar.
+- **Recuperación Stock `4.19.157-perf` verificada por KernelSU (`SELinux Enforcing`):** `BOOT` (`fdf58351...`), `DTBO` (`9d490f7e...`), `MPON`, `pstore` vacío, **`6/6` GPT `EXACT MATCH`** y `NVT-ts` activo (`889` IRQs).
+
+
+---
+
+## Actualización Misión 7.39.18 — Parche `0063` (Sincronización `VBLANK` Real) y Candidato Privado `E8-DUT-FT10` (2026-12-12)
+
+- **CI run [`49065470703`](https://github.com/denissierra-dev/reimagined-engine/actions/runs/49065470703)** (`ci/a235m-e8-mission-7.39.18-ft10`, HEAD `b5dbd45a`, rama/etiqueta kernel `e8-dut-ft10`, parches `0001`–`0063`, tree `26623e6adfedc0fff343eba24f54396157f55c87`):
+  - `build`: **`success`** (`32m40s`), `kernel_release = 6.6.163-00063-g3a3757117d6a`, `1 130` módulos, `19 402` símbolos, **`0` warnings `W=1`** en `0063`/`0062`/OpenDisplay/OpenTouch, `8/8` símbolos verificados, `NT36672C core tests: PASS`.
+  - `devicetree`: **`success`** (`3m56s`), `9/9` `dt_binding_check` `rc=0`, `7/7` `dtbs_check` `rc=0`, DTB CI **`EXACT MATCH` bit-a-bit con FT9**.
+- **Candidato privado local `E8-DUT-FT10` (estrictamente host privado, NO flasheado):**
+  - `boot-e8-dut-ft10-private-linux-6.6.img` (`15 466 496 B`): **`c09489e42b0976e074d786c74ebfea92773d240af32a0590494d5a8623c27c37`**
+  - `dtbo-control-e3-g.img` (`4 096 B`): `2758b258a3d342ec730f610f514eec66d94956fc86f2ff8087aa44e9c2b0af6a`
+  - `Image.gz` (`15 276 318 B`): `62d34c4a42c617db650afc95973621b0c78567237fe2e8a9be8a6684432e62f1`
+  - Validaciones offline: `unpack_bootimg` `3/3` `EXACT MATCH`, `fdtoverlay` + `4/4` `libufdt` **`PASS` (`slack = +3 870 B`)**, `6/6` referencias congeladas y Stock intactas.
+- **Optimización CI/ramas adoptada:** etiquetas Git `e8-dut-ft7b`..`e8-dut-ft10` creadas sin borrar ramas históricas; reutilización de `ci/a235m-e8-mission-7.39.18-ft10` en FT11+ para aprovechar la caché `ccache` caliente en GitHub Actions.
+
+
+---
+
+## Actualización Misión 7.39.19 — Validación Física `E8-DUT-FT10` y Recuperación Stock (2026-12-12)
+
+- **Flasheo único controlado (`BOOT` `c09489e4...` + `DTBO` `2758b258...`, sin `--repartition`):** `PASS`; `Linux 6.6.163-00063-g3a3757117d6a`, brillo ~30 % (`bl_set 76`).
+- **Resultados físicos (`first-boot/mission-7.39.19/`):**
+  - **Parche `0063` (`VBLANK` real):** cronología confirmada con `0` timeouts (`prepare` `1.5617 s` → `enable` `1.5618 s` → `enable_timing(1)` `1.5714 s` → `vblank_seq=2` `1.5717 s` → `fb0` `1.6845 s` → `SRAM download start` `2.0181 s` `+446 ms` después → `boot-ready` `3.0260 s` → `IRQ 89` `3.0261 s`).
+  - **OpenDisplay `90 Hz` (`89.875 Hz`, `drm_penguin` `335` frames), OpenUFS RO (`6/6` `MATCH`), térmica (`31.2–33.2 °C`), `0` errores DMA/SMMU/DSI:** **`PASS`**.
+  - **OpenTouch (`touch_test 60`, confirmación física en tiempo real):** **`FAIL_NO_CONTACTS`** (`0` eventos, `irq_delta=0`, `GPIO34 input=1`, `RESET_STATE=0xA0` hasta `193.08 s`, patrón `6 × 18 B` persistente). Sin Parche `0064`; diseñada investigación **`OpenTouch-SamsungREF`** (`OPENTOUCH_SAMSUNG_REF_PROPOSAL.md`).
+- **Recuperación Stock `4.19.157-perf` verificada por KernelSU (`SELinux Enforcing`):** `BOOT` (`fdf58351...`), `DTBO` (`9d490f7e...`), `MPON`, `pstore` vacío y **`6/6` GPT `EXACT MATCH`**.
+
+
+---
+
+## Actualización Misión 7.39.20 — Diseño `OpenTouch-SamsungREF` (REF0/REF1/REF2, sin compilar ni flashear) (2026-12-12)
+
+- **Auditoría REF0 (`nt36523_spi`, `10` archivos / `15 195` líneas):** dependencias clasificadas y documentadas en `first-boot/mission-7.39.20/SAMSUNGREF_DEPENDENCY_MATRIX.md`.
+- **Instrumentación REF1 (`4.19.157`):** capacidades tracefs en vivo auditadas (`CONFIG_FTRACE=y`, `events/spi`/`irq`/`drm` disponibles, pero sin `KPROBES` ni payloads SPI); capturado en `dmesg` Stock vivo que `0xA0 → 0xA3` ocurre en `19 ms` (`2.941 s → 2.960 s`). Parche diagnóstico independiente `0001-samsungref-4.19-nt36523-bounded-ring-trace.patch` (`24be0a28...`) verificado con `patch --dry-run` sin modificar `/mnt/khaje-linux/home/kernel-4.19.157`.
+- **Diseño REF2 (`6.6.163`) y herramienta diferencial:** diseñado `CONFIG_TOUCHSCREEN_NOVATEK_SAMSUNGREF_DIAG` (excluyente con OpenTouch-A23) y validada `tools/samsungref_diff.py` (`self-test: PASS`). Sin compilación ni flasheo.
+
+
+---
+
+## Actualización Misión 7.39.21 — Candidato Diagnóstico `E8-DUT-SamsungREF66` sobre Linux `6.6.163` (2026-12-12)
+
+- **CI run [`49070899122`](https://github.com/denissierra-dev/reimagined-engine/actions/runs/49070899122)** (rama caliente reutilizada `ci/a235m-e8-mission-7.39.18-ft10`, HEAD `cc409c76`, etiqueta `e8-dut-samsungref66`, serie diagnóstica `9001`, tree `30c49439623f0b7bfde98bdb7fcb7276501686a1`):
+  - `build`: **`success`** (`32m44s`, `ccache` `121/8961` = `1.35 %` por regeneración de `autoconf.h` al cambiar Kconfig; caché caliente `1.2 GB` lista para builds siguientes sin cambio de `.config`), `kernel_release = 6.6.163-00064-g8b20d582e622`, `1 130` módulos, `19 402` símbolos, exclusión mutua probada en `System.map`, `NT36672C core tests: PASS`.
+  - `devicetree`: **`success`** (`4m26s`), `9/9` `dt_binding_check` `rc=0`, `7/7` `dtbs_check` `rc=0`, DTB CI **`EXACT MATCH` bit-a-bit con FT10**.
+- **Candidato privado local `E8-DUT-SamsungREF66` (estrictamente host privado, NO flasheado):**
+  - `boot-e8-dut-samsungref66-private-linux-6.6.img` (`15 466 496 B`): **`36e6c070b7a420ec8adf805e24286d328ac20825e2ec4d0b79d1fbedf55fe14c`**
+  - `dtbo-control-e3-g.img` (`4 096 B`): `2758b258a3d342ec730f610f514eec66d94956fc86f2ff8087aa44e9c2b0af6a`
+  - `Image.gz` (`15 277 017 B`): `77d2f8ca897b88af8c9ff7db0dac6c3e7c09de92dc94d564d09c47e25632f4c3`
+  - Validaciones offline: `unpack_bootimg` `3/3` `EXACT MATCH`, `fdtoverlay` + `4/4` `libufdt` **`PASS` (`slack = +3 870 B`)**, `6/6` referencias congeladas y Stock intactas.
+
+## Misión 7.39.22 — Validación física `E8-DUT-SamsungREF66` (2026-12-13)
+- Flasheado `E8-DUT-SamsungREF66` (`BOOT 36e6c070...`, `DTBO E3-G 2758b258...`). Arranque Dual-ACM `PASS`, exclusión mutua `NVT-ts-samsungref` `PASS`, VBLANK `0063` `PASS`, Trim ID `0c0000726603` `PASS`, OpenDisplay `90.000 Hz` `PASS`, OpenUFS RO `6/6 MATCH`, `34.7–36.3 °C`.
+- **Veredicto:** `INCONCLUSIVE_PORT_BLOCKER` por bug de port en `nvt_parse_bin_header()` (`-22` al leer `fwdata[0x76]`) y denegación de `/sys/kernel/debug/nvt_ref_trace/events` en allowlist E6. Sin cambios de código en esta misión.
+- Stock `4.19.157-perf` restaurado y verificado por KernelSU (`BOOT`/`DTBO`/`6/6` GPT `EXACT MATCH`, SELinux `Enforcing`, `pstore` vacío, `reset_reason=MPON`).
+
+## Misión 7.39.23 — `E8-DUT-SamsungREF66-v2` (Parche `9002`, 2026-12-13)
+- CI Run `49075496185` (`ci/a235m-e8-mission-7.39.18-ft10`, `57a308e`, `tree 237953d4...`, `6.6.163-00065-g4ecc303d76ac`): `build` **`8m11s`** (`ccache` **`87.22 %` hits** `7 816 / 8 961`), `devicetree` `5m56s`, `DTB_CI == FT10`, `unpack_bootimg` `3/3`, `fdtoverlay` + 4 motores `libufdt` `PASS`.
+- Hashes privados offline: `BOOT = 00a9ce2637da6c048c48e5073d2bb20a200ad8cfe399dfce3fd7f8d81d01f3c5`, `DTBO E3-G = 2758b258a3d342ec730f610f514eec66d94956fc86f2ff8087aa44e9c2b0af6a`. `OFFLINE-GO = GO` (sin flashear).
+
+## Misión 7.39.24 — Validación física `E8-DUT-SamsungREF66-v2` (2026-12-13)
+- Flasheado candidato único autorizado `E8-DUT-SamsungREF66-v2` (`BOOT 00a9ce26...`, `DTBO E3-G 2758b258...`, `6.6.163-00065-g4ecc303d76ac`, `DTB_CI == FT10`, `bl=77`).
+- **Veredicto:** **`PASS_FIRST_TOUCH_ON_LINUX_6_6`** (`NVT-ts-samsungref`): `18` particiones SRAM (`102,445 B`, `188 ms`), `RESET_STATE 0xA0 → 0xA3` (`+28.5 ms`), `6,541` IRQs `GPIO34`, `6,540/6,541` tramas válidas (`99.985 %`), `706,597 B` SPI GPI DMA (`0` errores), `max_simultaneous=7`, `0` fantasmas (`60 s`), OpenDisplay `90.002 Hz`, OpenUFS RO `6/6 MATCH`, TSENS `31.2–34.7 °C`, `uptime = 982.65 s`. Exportados `SAMSUNGREF_66_V2_BOOT_TRACE.jsonl` (`108` eventos, `dropped=0`) y `SAMSUNGREF_66_V2_TOUCH_TRACE.jsonl` (`4,096` eventos).
+- Stock `4.19.157-perf` restaurado y verificado vía KernelSU (`BOOT`/`DTBO`/`6/6` GPT `EXACT MATCH`, `SELinux Enforcing`, `MPON`, `pstore` vacío). `36/36` SHA-256 en `first-boot/mission-7.39.24/MISSION_7_39_24_SHA256SUMS.txt`.
+
+## Misión 7.39.25 — `E8-DUT-FT11` (`OpenTouch-A23` Nativo, Parche `0064`, 2026-12-13)
+- CI Run `49137515060` (`ci/a235m-e8-mission-7.39.18-ft10`, `a537d8f`, `kernel_tree 1453c4a9ba1df6d0ad0fea5e436e2ee632b5f9f1`, `6.6.163-00064-g1c631fedb689`, etiqueta `e8-dut-ft11`): `build` **`9m22s`** (`ccache` **`87.25 %` hits** `7,816/8,958`, `W=1` `0` warnings en Novatek, `NT36672C core tests: PASS`), `devicetree` **`4m36s`** (`9/9` bindings `rc=0`, `7/7` dtbs `rc=0`, `DTB_CI == FT10`), exclusión mutua probada (`NT36672C_SPI=y`, `0` símbolos `samsungref`).
+- Empaquetado privado local (`OFFLINE-GO = GO`, NO flasheado): `BOOT = 3fe1267b8d753bda8de0861c371aeb4c15ea05dd0840fface373c811b0726625`, `DTBO E3-G = 2758b258a3d342ec730f610f514eec66d94956fc86f2ff8087aa44e9c2b0af6a`, `Image.gz = 9dee5c34974cb3faf87401c46ab14b9d1ccd215bf822ddd30addb24f7fe138c1`, `unpack_bootimg 3/3`, `fdtoverlay` + `4/4` `libufdt` `PASS` (`slack=+3870 B`), `65/65` SHA-256 en `first-boot/mission-7.39.25/MISSION_7_39_25_SHA256SUMS.txt`.
+
+## Cierre Físico `E8-DUT-FT11` y Build `E8-DUT-SamsungREF66-v3` (Parche `9003`, 2026-12-13)
+- `E8-DUT-FT11` flasheado bajo autorización única: `FAIL_NO_CONTACTS` (`irq=0`, `828 ms` SRAM download, `0xA0`, `ufs_ro_verify 6/6 MATCH`, TSENS `32.4–34.7 °C`); Stock `4.19.157-perf` restaurado y verificado vía KernelSU (`84/84` SHA-256 en `mission-7.39.25`).
+- CI Run `49140946782` (`ci/a235m-e8-mission-7.39.18-ft10`, `84b36eb`, `kernel_tree e000839b1a58d293387c6361a2adae0836191d2e`, `6.6.163-00067-g027c16d2ba72`, etiqueta `e8-dut-samsungref66-v3`, `0051–0064` + `9001–9003`): `build` **`7m08s`** (`ccache` **`87.23 %` hits** `7,817/8,961`), `devicetree` **`4m54s`** (`9/9` bindings `rc=0`, `7/7` dtbs `rc=0`, `DTB_CI == FT10`).
+- Empaquetado privado local (`OFFLINE-GO = GO`, NO flasheado): `BOOT = ea57fd583c3d653e14c2c8137709eec19c07600c5069e6c2122297c0dbd0b8e4`, `DTBO E3-G = 2758b258a3d342ec730f610f514eec66d94956fc86f2ff8087aa44e9c2b0af6a`, `Image.gz = c17a4c70ab4889a14111166b9c19488fa7a0236e58bea8e086b1e15b54d87af6`, initramfs `diag5+panel_cycle = fe8514856d7b676bee2e4b0efd316a852e8ca5dbd8c45d93b64b2fd18287b802`, `unpack_bootimg 3/3`, `fdtoverlay` + `4/4` `libufdt` `PASS` (`slack=+3870 B`).
+
+
+## Cierre Físico y Congelación Provisional `E8-DUT-SamsungREF66-v3` (Misión 7.39.26, 2026-12-13)
+- Flasheo físico único bajo autorización (`BOOT ea57fd583c3d653e14c2c8137709eec19c07600c5069e6c2122297c0dbd0b8e4`, `DTBO E3-G 2758b258a3d342ec730f610f514eec66d94956fc86f2ff8087aa44e9c2b0af6a`): **PASS** (`uptime 627.82 s`, `10` dedos `slots_mask=0x3ff`, `0` fantasmas `60 s`, `3/3` ciclos `OFF→ON` `0xA3` con `resume_failures=0`, liberación de slots `active=0 btn=0` verificada en `evdev`, `8,520` IRQs, `0` errores SPI/SMMU, OpenDisplay `89.882 Hz`, OpenUFS RO `6/6 MATCH`, TSENS `32.0–33.6 °C`).
+- Congelación Git (sin ramas ni worktrees nuevos): etiqueta anotada `e8-dut-samsungref66-v3-provisional-freeze` en kernel (`9ba5c9a9d`, `khaje-core/sm6225-6.6-e8-ft10`) y CI (`84b36eb`, `ci/a235m-e8-mission-7.39.18-ft10`).
+- Restauración Stock `4.19.157-perf` verificada vía KernelSU (`BOOT`, `DTBO`, `6/6` GPT, `SELinux Enforcing`, `MPON`, `pstore` vacío) y auditoría OpenGPU-A23 preparada (`CONFIG_SM_GPUCC_6225=m` identificado como pendiente para fase G5; `5/5` hashes de firmware Adreno 610 verificados en solo lectura en Stock). Manifiesto final actualizado en `first-boot/mission-7.39.26/MISSION_7_39_26_SHA256SUMS.txt`.
+
+
+## Misión 7.40 — Build `E8-DUT-GPU-CTRL` (OpenGPU G4 Reconciliado, Parches `9101–9107`, 2026-12-13)
+- CI Run `49154689708` (`ci/a235m-e8-mission-7.39.18-ft10`, `f7c5ffe`, `kernel_tree e66f0bad06284e5d80d2ad83bf334f87136e589f`, `6.6.163-00074-gffc067a89b6a`, etiqueta `e8-dut-gpu-ctrl-v2`, `0001–0064` + `9001–9003` + `9101–9107`): `build` `39m35s` (`ccache` frío tras `CONFIG_DYNAMIC_DEBUG=y`, `1.5 GiB` almacenados para futuras compilaciones OpenGPU, `0` warnings `W=1` OpenGPU, `NT36672C core tests: PASS`), `devicetree` `5m18s` (`10/10` bindings `rc=0` incl. `binding_gpu=0`, `8/8` DTBs `rc=0` incl. `e8-dut-gpu-ctrl`).
+- Empaquetado privado local (`OFFLINE-GO = GO`, NO flasheado, sin firmware GPU): `BOOT = 56cd16546b2a4c96313dbc2568dd684446a1d29c316ac870e28b03c46f9f1f1d`, `DTBO E3-G = 2758b258a3d342ec730f610f514eec66d94956fc86f2ff8087aa44e9c2b0af6a`, `Image.gz = a408e69fec5067d8350a1f50be340c68028156149a4954891d0e74d28ff53d5b`, `DTB symbols = c034a1a03d89b7e169cedc8bb00d36f91dccbfdcbb83769c9f12956ad5ae0867`, `unpack_bootimg 3/3`, `fdtoverlay` + `4/4` `libufdt` `PASS` (`slack=+3870 B`), manifiesto en `first-boot/mission-7.40/MISSION_7_40_SHA256SUMS.txt`.
+- **Cierre físico `E8-DUT-GPU-CTRL-v2` (2026-12-13):** **PASS** (`uptime 154.11 s`, `90.126 Hz`, OpenUFS RO `6/6`, `SamsungREF66-v3` `811` IRQs / `0` errores SPI, los 4 nodos GPU `disabled`, TSENS `30.5–32.0 °C`), Stock `4.19.157-perf` restaurado y verificado vía KernelSU (`BOOT`/`DTBO`/`6/6` GPT `MATCH`). Congelado en etiqueta **`e8-dut-gpu-ctrl-v2-stable`** en kernel (`51cd41ae3`) y CI (`f7c5ffe`, publicada en `origin`).
+
+
+## Misión 7.40.1 — `Patch 9108` + `Patch 9109` y Dos Candidatos Escalonados Offline (`E8-DUT-GPU-SMMU-PROBE` y `E8-DUT-GPU-PROBE-320MHZ`, 2026-12-13)
+- **CI Run [`49206145000`](https://github.com/denissierra-dev/reimagined-engine/actions/runs/49206145000)** (`ci/a235m-e8-mission-7.39.18-ft10`, `38d227c`, kernel `8fcd722ac`, `kernel_tree 52e2c510c7f41327fbf4d4c124ba39a4856c0803`, `6.6.163-00076-ge053c9c76ffb`, etiquetas `e8-dut-gpu-smmu-probe` y `e8-dut-gpu-probe-320mhz`, sin ramas ni worktrees nuevos): `build` **`7m01s`** (`ccache` caliente **`87.22 %`**, `7,816/8,961` direct hits, `1.5 GiB` reutilizados, **`0` warnings `W=1`** en `arm-smmu`/OpenGPU, `9/9` símbolos `System.map` OK, `NT36672C core tests: PASS`), `devicetree` **`6m24s`** (`10/10` bindings `rc=0`, `10/10` DTBs `rc=0` incl. `e8-dut-gpu-smmu-probe=rc:0,diag:2` y `e8-dut-gpu-probe-320mhz=rc:0,diag:2`).
+- **Escalón 1 — `E8-DUT-GPU-SMMU-PROBE` (`OFFLINE-GO = GO`, NO flasheado, sin FW GPU):** `BOOT = 0c94b1217bac23ac94331455a91fd70410d12c24877cdbde8efb14548255b94c` (`16,076,800 B`), `DTBO E3-G = 2758b258a3d342ec730f610f514eec66d94956fc86f2ff8087aa44e9c2b0af6a`, `Image.gz = 2394ca52bab40bde6174e31994e1c4014f9cd4b85c4f4fb76d08a193192ea7a4`, `DTB symbols = fe4c1368e5490c02832a73ba8f4b94f0e3e862fc3e2e3e24e9abeafcab402e7d`, `unpack_bootimg 3/3`, `fdtoverlay` + `4/4` `libufdt` `PASS` (`slack=3870`).
+- **Escalón 2 (GATED) — `E8-DUT-GPU-PROBE-320MHZ` (`OFFLINE-GO = GO`, prohibido flashear antes de PASS + auditoría de Escalón 1):** `BOOT = 8f16f94d618fd1e68824b96bc042bea7578a07e30e70ea4c35d53b40831d47cf` (`16,097,280 B`), initramfs privado GPU-FW (`5/5` blobs Adreno 610 + Touch FW, `122,628 B`, `350d975cbb092f4992989463bdfc9aedf22c32f85d25aa0e0f1a5c31a9e7a977`), `DTB symbols = aedeeb3849ac69c2b2d21749b862fd94d160f1f2852ab9e63e73fa4a402534c9`, `unpack_bootimg 3/3`, `fdtoverlay` + `4/4` `libufdt` `PASS` (`slack=3870`). Manifiesto en `first-boot/mission-7.40.1/MISSION_7_40_1_SHA256SUMS.txt`.
+- **Cierre físico Escalón 1 — `E8-DUT-GPU-SMMU-PROBE` (`2026-12-13`):** **PASS TOTAL** (`uptime 126.02 s`, `5990000.clock-controller -> sm6225-gpucc` `probe=0` en `5.49 ms`, `gpu_cc_pll0=640 MHz`, `gpu_cc_pll0_out_main=320 MHz`, `gpu_cc_pll1=690 MHz`; `59a0000.iommu -> arm-smmu` `probe=0` en `4.44 ms`, `num_smrg=4`, `num_cb=5 (s2=0)`, `handoff_smrs=0`, `reserved_cbs=0`, `cb0_free=1`, `id7=0x24` MMU-500 r2p4, `scr0=0x00200406` `USFCFG=1`, `sacr=0x1c` `CACHE_LOCK=0`, `sgfsr=0`, `Stage-1 48-bit VA -> 36-bit IPA`, `runtime_status=suspended`, `IRQ 91` global fault = `0`; `&gpu`/`&gmu_wrapper` `disabled`; `0` regresiones en OpenDisplay `89.955 Hz` brillo `30 %`, OpenUFS RO `6/6 MATCH`, `SamsungREF66-v3` `0xA3`/`0` errores SPI, TSENS `30.1–31.6 °C`). Stock `4.19.157-perf` restaurado y verificado vía KernelSU (`BOOT`/`DTBO`/`6/6` GPT `MATCH`, `Enforcing`, `MPON`, `pstore` vacío). Informe: `first-boot/mission-7.40.1/E8_DUT_GPU_SMMU_PROBE_PHYSICAL_TEST_REPORT.md`.
+- **Cierre físico Escalón 2 — `E8-DUT-GPU-PROBE-320MHZ` (`2026-12-13`):** **`GPU-PROBE-PASS`** (`FIRST-RENDER-PASS`: pendiente por falta de cliente `DRM_IOCTL_MSM_SUBMIT` en el initramfs E6). `uptime 147.93 s`, `5900000.gpu -> adreno` enlazado a `drm/msm` (`bound 5900000.gpu (ops a3xx_ops)`), `adreno_smmu` inicializó Stage-1 exclusivo en **`CB0` (`IRQ 92 / hwirq 199 = 0` fallos; `CB1..CB4` intocados)**, `qcom/a630_sqe.fw` cargado, ruta diferida `adreno_load_gpu -> a6xx_pm_resume -> msm_gpu_hw_init` (ZAP PAS 13 + SQE + ringbuffers) finalizó con `ret=0` (`5900000.gpu` activo `87 ms`, `596a000.gmu` activo `82 ms`, `59a0000.iommu` activo `140 ms`, transición limpia a `suspended`), `IRQ 107` (`GICv3 209`, `gpu-irq`) registrada, **`renderD128` expuesto**, OPP único `320 MHz` (`available_frequencies=320000000`, `cur_freq=320000097`), `0` errores SMMU/NOC/XPU/TZ/GPU hang, `0` regresiones en OpenDisplay `89.835 Hz` (`30 %`), OpenUFS RO `6/6 MATCH`, `SamsungREF66-v3` (`67` IRQs, `0` errores SPI) y TSENS `32.0–33.2 °C`. Hallazgo puntual sin parchear: `WARNING: gpu_cc_pll0 failed to enable!` en `clk_zonda_pll_set_rate()` llamado por `a6xx_pm_resume` antes de `clk_bulk_prepare_enable()`. Stock `4.19.157-perf` restaurado y verificado vía KernelSU (`BOOT`/`DTBO`/`6/6` GPT `MATCH`, `Enforcing`, `MPON`, `pstore` vacío). Informe: `first-boot/mission-7.40.1/E8_DUT_GPU_PROBE_320MHZ_PHYSICAL_TEST_REPORT.md`.
+
+
+## Misión 7.40.2 — Empaquetado Offline `E8-DUT-GPU-FIRST-RENDER-320MHZ` (Solo Initramfs, Cero Rebuild Kernel, `2026-12-13`)
+- **Kernel reutilizado sin cambios:** `6.6.163-00076-ge053c9c76ffb` (CI `49206145000`, etiqueta `e8-dut-gpu-probe-320mhz-pass`, `Image.gz` `2394ca52bab40bde6174e31994e1c4014f9cd4b85c4f4fb76d08a193192ea7a4`, DTB `sm6225-samsung-a235m-e8-dut-gpu-probe-320mhz-symbols.dtb` `aedeeb3849ac69c2b2d21749b862fd94d160f1f2852ab9e63e73fa4a402534c9`).
+- **Compilación local freestanding initramfs (`mission-7.40.2/initramfs-src/`):**
+  - Host unit/security suite (`test_host`, `gcc -O2 -Wall -Wextra -Werror`): **`96 PASS / 0 FAIL`**, incluyendo `13/13` `_Static_assert` ABI UAPI 6.6.163, PM4 Type-7 parity/headers, stream 49 dwords, generador visual `1080×2408` (`pitch=4352`, SHA-256 `f183cedb...`) y política Fase E.
+  - AArch64 freestanding (`aarch64-linux-gnu-gcc -Os -Wall -Wextra -Werror -ffreestanding -nostdlib -static`): `0` warnings, `/init` stripped `131 760 B` (`a5e80070...`, `GNU_STACK RW`, `0755`).
+- **Candidato privado local (`NO FLASHEADO`, nunca en GitHub):**
+  - `initramfs-e6-drm-touch-opengpu-first-render-private.cpio.gz`: `132 366 B` (`cf90ac03088ec7079becaf033df7f8878220d2b3ef26b6638b7ff78dbc027e59`, `6/6` FWs + `/init` re-verificados).
+  - `boot-e8-dut-gpu-first-render-320mhz-private-linux-6.6.img`: `16 109 568 B` (`f1b83dcadb8b57d900cc2f83ee36454b302661c4e1fb73f0df867b743151b66c`), `unpack_bootimg 3/3`, mapa sin solapes, `fdtoverlay` + `4/4 libufdt` PASS (`used=81168 slack=3870`).
+  - `dtbo-control-e3-g.img`: `2758b258a3d342ec730f610f514eec66d94956fc86f2ff8087aa44e9c2b0af6a`.
+- **Resultado físico (`2026-12-13`):** **`FIRST-RENDER-PASS`** en `E8-DUT-GPU-FIRST-RENDER-320MHZ` (`gpu_probe_submit` `3/3 PASS`, `gpu_render_visual` `mismatches=0/2600640` SHA-256 `f183cedb...` MATCH + confirmación visual humana a `89.919 Hz`, `gpu-irq=11`, `0` fallos SMMU, TSENS `30.8–32.8 °C`, `OpenUFS RO 6/6 MATCH`, Stock `4.19.157-perf` restaurado `8/8 MATCH`).
+
+
+## Misión 7.40.3 — Build Userspace ARM64 `Mesa 24.3.4` + `FFmpeg 6.1.2` + `E8-DUT-GPU-FIRST-3D-320MHZ` (`2026-12-14`)
+- **Kernel reutilizado sin cambios:** `6.6.163-00076-ge053c9c76ffb` (`Image.gz` `2394ca52...`, DTB `aedeeb38...`, `CONFIG_RD_XZ=y`).
+- **Userspace ARM64 compilado sin LLVM:** `libdrm 2.4.123` (`freedreno-kgsl=false`) + `Mesa 24.3.4` (`freedreno` + `turnip`, `llvm=disabled`, `glvnd=false`) + `FFmpeg 6.1.2` (solo `mov`/`h264`) + `khaje_gl3d_diag` + `khaje_gl_video_diag` + `khaje_vk_diag` (`12/12` `DT_NEEDED`, `0` faltantes, `0` `/bin/sh`, `101/101` host tests `/init`).
+- **Candidato privado congelado (`FIRST-3D-PASS`):** `initramfs` `cpio.xz` CRC32 `7.44 MiB` (`ec419fe1...`, `7.56 MiB` margen libre), `BOOT` `22.68 MiB` (`3b57c835a99b5b5d2e12d2a05dbe0ace87efc331d5738c9ba703ea0ba97e843f`), `unpack_bootimg 3/3`, `4/4 libufdt PASS`. Validado físicamente (`OpenGL ES 3.2 44.45 FPS`, video H.264 `30.00 FPS`, Vulkan Turnip `1024/1024`, `1 600` `gpu-irq`, `0` SMMU faults, Stock `8/8 MATCH`).
+
+
+---
+
+## Misiones 7.40.4 + 7.40.5 — Compilación CI y Congelación `E8-DUT-GPU-DVFS` (2026-12-14)
+
+- **CI Run:** [`49346139988`](https://github.com/denissierra-dev/reimagined-engine/actions/runs/49346139988) (`ci/a235m-e8-mission-7.39.18-ft10` @ `eb22491`, etiqueta `e8-dut-gpu-dvfs-stable`)
+- **Kernel:** `khaje-core/sm6225-6.6-e8-ft10` @ `ebeff0f91` (`kernel_tree=84bc11c46936ad693da4b14a5d2a403fc8be8ed0`, `6.6.163-00078-g49c896ddda90`, Parches `9110` + `9111`)
+- **Métricas CI:** `build 7m09s` (`ccache 87.27 %`, `0` advertencias `W=1`), `devicetree 7m21s` (`10/10` bindings + `11/11` DTBs `rc=0`), host tests `/init` `105 PASS / 0 FAIL`, `unpack_bootimg 3/3`, `4/4` motores `libufdt PASS`.
+- **Artefactos privados congelados (`chmod 0444`, solo host local):**
+  - `BOOT` (`E8-DUT-GPU-DVFS`): `7544f48ae6631696eeb9dcf80fce8b2a862036a636c29f8a2e9aef3c1c84b339`
+  - `DTBO`: `2758b258a3d342ec730f610f514eec66d94956fc86f2ff8087aa44e9c2b0af6a`
+  - Congelados previos verificados intactos: `FIRST-RENDER-PASS` (`f1b83dca...`) y `FIRST-3D-PASS` (`3b57c835...`).
+
+
+---
+
+## Fase A17-1 — Compilación Offline Kernel Android 16/17 (`khaje-core-a17.config`, Parche `9201`, 2026-12-14)
+
+- **CI Run:** [`49357078116`](https://github.com/denissierra-dev/reimagined-engine/actions/runs/49357078116) (`ci/a235m-e8-mission-7.39.18-ft10` @ `887b7e0147ebde9b274c9c4c7415802a1197d480`)
+- **Kernel:** `khaje-core/sm6225-6.6-e8-ft10` @ `b8f6137e0` (`kernel_tree=87ae106690063f72d16158ce73d878404938d3fc`, `6.6.163-00079-g7d59bda3b275`, Parche `9201` sobre base congelada `e8-dut-gpu-dvfs-stable`)
+- **Validación local previa (ARM64 GCC):** `merge_config.sh` + `olddefconfig` (`283/283` símbolos A17-1 `0` discrepancias, `69/69` símbolos E8 `0` regresiones) + compilación limpia de `security/selinux/`, `fs/f2fs/`, `fs/erofs/`, `fs/crypto/`, `fs/verity/`, `drivers/md/`, `drivers/dma-buf/heaps/`, `drivers/android/`, `kernel/sched/build_utility.o` (PSI), `kernel/power/wakelock.o`, `kernel/cgroup/`, `drivers/block/zram/`, `drivers/gpu/drm/vgem/`.
+- **Métricas CI (`49357078116`):** `build` **`PASS (41m43s)`** (`KCONFIG AUDIT PASSED: 95 =y, 6 =m, 5 disabled`, `1 235` módulos `.ko`, `19 392` símbolos exportados, `ccache 2.0/4.0 GB` regenerado y almacenado tras cambio de `.config`, `NT36672C core tests: PASS`, `7/7` símbolos A17-1 confirmados en `vmlinux`), `devicetree` **`PASS (6m9s)`** (`10/10` bindings `rc=0`, `11/11` DTBs `rc=0`).
+- **Artefactos verificados en `first-boot/mission-a17-1/ci-artifacts/` (`SHA256SUMS` 100 % OK):**
+  - `Image`: `d261b7d5ea33059666c86552097219c4def23d18aaa17d88cddf630789d54ed5`
+  - `Image.gz`: `9307bd9de0f75e3b5f72b52e1a9f689df03b5debde39682118963bf888a5157d`
+  - `vmlinux`: `0d4526f195ddc1618ef9dddfd3e4c2c0264d2efb228095bc15fee166dbfd9492`
+  - `.config`: `0458837de64ebad51404fc8300fb53fd805f5e1188d13323559530face03ac2d`
+  - `sm6225-samsung-a235m-e8-dut-gpu-dvfs.dtb`: `ef083c7853f735be75d3c8349bc07ef6412a89b1c349e6f199a796b656b99805`
+- **Referencias congeladas preservadas (`6/6` `EXACT MATCH` + etiqueta `e8-dut-gpu-dvfs-stable` intacta):** sin flasheo físico ni modificación de `userdata`.
+- **Validación física DUT Regression (`A17-1`, `BOOT 81d2fae7b62485e253e2e161ebd583c5815365158d43c3ada7433aabbeb88459`, `25 010 176 B`, offsets Stock `ramdisk=0x02000000`, 2026-12-14):** **`DUT-NO-GO`** por regresión aislada `CONFIG_DRM_VGEM=y` (`vgem` tomó `minor 0`, desplazando `drm/msm` a `minor 1`). Resto de subsistemas verificados sin regresiones (`8/8` CPUs, `deferred=0`, `OpenUFS RO 6/6 MATCH`, `0` SMMU, `0` warnings `zonda`/`pll0`, `16/16` TSENS `34.3–35.9 °C`, `system_heap_create`/`cma_heap`/`device-mapper`/`zram0`/`binder_init` OK). Stock `4.19.157-perf` restaurado y verificado **`8/8 EXACT MATCH`** vía KernelSU (`Enforcing`, `pstore=0`).
+- **Misión `A17-1-FIX1-NOVGEM` (`CI Run 49373837449`, commit CI `8c6b9e4`, kernel `cd91b553a` / `6.6.163-00080-g13037a7b9914`, Parche `9202`, 2026-12-14):** `build` **`20m8s`** (`ccache 86.64 %`, `8 101/9 350`, `KCONFIG AUDIT PASSED: 95 =y, 6 =m, 6 disabled`, `0` `vgem_init`), `devicetree` **`6m29s`** (`10/10` bindings, `11/11` DTBs `rc=0`, `DTB EXACT_BIT_FOR_BIT`), `Image.gz = 16a623e1...`, `.config = 80f4ec75...`, `BOOT = 2f0059cd...`. Validación física **`DUT-GO`** (`8/8` subsistemas `PASS`, `drm/msm` en `minor 0`, `10` dedos táctil, `6/6` OPPs DVFS + `112` transiciones, `0` fallos SMMU, `OpenUFS RO 6/6 MATCH`, Stock `8/8 EXACT MATCH`).
+- **Misión `A17-2` (`CI Run 49386472931`, commit CI `635083f3`, kernel `c4e5bbdc8` / `6.6.163-00085-gb4005532f5a0`, Parches `9203–9207`, 2026-12-14):** `build` **`39m23s`** (`KCONFIG AUDIT PASSED: 99 =y, 6 =m, 6 disabled`, `1 236` módulos, `19 392` símbolos, `ccache 2.3/4.0 GB`, `default_key_ctr`/`cpufreq_times_create_policy`/`proc_uid_sys_stats_init`/`TRACE_GPU_MEM` verificados en `vmlinux`, `0` `vgem_init`), `devicetree` **`6m36s`** (`10/10` bindings, `11/11` DTBs `rc=0`, `DTB EXACT_BIT_FOR_BIT`). Artefactos en `first-boot/mission-a17-2/ci-artifacts/`: `Image.gz = 01316fff...` (`17 116 796 B`), `.config = f9e3e54f...`, `vmlinux = b44eb366...` (`1 266/1 266` `SHA256SUMS OK`). Workflow variante independiente Clang/LLVM añadido en `.github/workflows/a235m-a17-clang-llvm.yml` (pendiente de ejecución `workflow_dispatch` tras registro en `main`). Veredicto: **`OFFLINE-GO`** (no flasheado).
+
+
+---
+
+## Validación Física A17-2 GCC y Ejecución Paralela Clang/LLVM (2026-12-14)
+
+- **Candidato físico A17-2 GCC:** `boot-a17-2-dut-validation-private-linux-6.6.img` (`80c7ef323f34d0e548eee1a4b4ca06ec391b992ea9a10ae048eaa00c5d10b042`), construido sobre `Image.gz` de CI Run [`49386472931`](https://github.com/denissierra-dev/reimagined-engine/actions/runs/49386472931) (`01316fff...`) + `initramfs-a17-2-dut-validation-private.cpio.xz` (`4096455e...`, `105/105` tests host PASS, `a17_2_test` ARM64 freestanding) + DTB congelado `1e6fc2c4...` + offsets Stock (`kernel=0x8000`, `tags=0x01e00000`, `dtb=0x01f00000`, `ramdisk=0x02000000`), verificado `3/3 cmp` con `unpack_bootimg`.
+- **Resultado físico en SM-A235M:** `8/8` subsistemas de hardware **PASS (0 regresiones)**; `DM_DEFAULT_KEY` + `blk-crypto-fallback` (RAM-only) **PASS**; `UID_SYS_STATS` **PASS**; `CPU_FREQ_TIMES` **INCOMPLETE** (sin `cpufreq` activo en `cpu0..7`); `TRACE_GPU_MEM` **INCOMPLETE** (`CONFIG_FTRACE` deshabilitado y `0` productores en `drm/msm`). Stock `4.19.157-perf` restaurado con **8/8 EXACT MATCH**. Veredicto: **`DUT-INCOMPLETE`**.
+- **Variante independiente Clang/LLVM:** Workflow `.github/workflows/a235m-a17-clang-llvm.yml` registrado en `main` (`93fca5c`) y disparado en CI Run [`49420831716`](https://github.com/denissierra-dev/reimagined-engine/actions/runs/49420831716) (`build-clang` con `CFI_CLANG` + `SHADOW_CALL_STACK`, pasos `1–6` PASS, compilación ARM64 en curso).
