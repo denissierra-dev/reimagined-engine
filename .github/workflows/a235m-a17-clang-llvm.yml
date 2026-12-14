@@ -1,0 +1,114 @@
+name: Khaje Core A235M — A17-2 Independent Clang/LLVM Variant Build
+
+on:
+  workflow_dispatch:
+
+env:
+  CCACHE_DIR: ${{ github.workspace }}/.ccache-clang
+  CCACHE_MAXSIZE: 4G
+  CCACHE_COMPRESS: "1"
+  CCACHE_SLOPPINESS: file_macro,locale,time_macros,include_file_mtime,include_file_ctime
+  CCACHE_NOHASHDIR: "1"
+  CCACHE_BASEDIR: /tmp
+  EXPECTED_TREE: "9a7b47c44c803a18649bf5452faf24e400251fce"
+
+jobs:
+  build-clang:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Restore Clang ccache (isolated from GCC baseline)
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.CCACHE_DIR }}
+          key: a235m-clang-6.6.163-${{ github.run_id }}
+          restore-keys: |
+            a235m-clang-6.6.163-
+
+      - name: Install Clang/LLVM/LLD toolchain and build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            clang lld llvm ccache bc bison flex libssl-dev libelf-dev dwarves \
+            device-tree-compiler cpio kmod rsync xz-utils git
+          clang --version | head -1
+          ld.lld --version | head -1
+          ccache -z
+
+      - name: Reconstruct exact A17-2 source on Linux v6.6.163
+        run: |
+          set -euo pipefail
+          git clone --depth 1 --branch v6.6.163 \
+            https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git /tmp/linux-6.6
+          test "$(git -C /tmp/linux-6.6 rev-parse HEAD)" = e2bb30811e063ce0db964484357973b855b06572
+          git -C /tmp/linux-6.6 config user.name 'Khaje Core A17 Clang CI'
+          git -C /tmp/linux-6.6 config user.email 'khaje-core-ci@localhost'
+          git -C /tmp/linux-6.6 am "$GITHUB_WORKSPACE"/patches-e8/*.patch
+          actual_tree="$(git -C /tmp/linux-6.6 rev-parse HEAD^{tree})"
+          test "$actual_tree" = "$EXPECTED_TREE"
+
+      - name: Resolve Kconfig with Clang/LLVM CFI + SCS variant
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/build-clang
+          cat > /tmp/build-clang/clang-hardening.config << 'EOF'
+          CONFIG_CFI_CLANG=y
+          CONFIG_SHADOW_CALL_STACK=y
+          EOF
+          cd /tmp/linux-6.6
+          ARCH=arm64 LLVM=1 LLVM_IAS=1 scripts/kconfig/merge_config.sh -m -O /tmp/build-clang \
+            arch/arm64/configs/defconfig \
+            arch/arm64/configs/khaje-core-a235m.config \
+            arch/arm64/configs/openmodem-a235m.config \
+            arch/arm64/configs/openbluetooth-a235m.config \
+            arch/arm64/configs/openusb-a235m.config \
+            arch/arm64/configs/openpower-a235m.config \
+            arch/arm64/configs/openufs-a23-experimental.config \
+            arch/arm64/configs/a235m-first-boot-diag.config \
+            arch/arm64/configs/a235m-integration.config \
+            arch/arm64/configs/khaje-core-a17.config \
+            /tmp/build-clang/clang-hardening.config 2>&1 | tee /tmp/build-clang/merge.log
+          make O=/tmp/build-clang ARCH=arm64 LLVM=1 LLVM_IAS=1 olddefconfig 2>&1 | tee /tmp/build-clang/olddefconfig.log
+          for sym in CONFIG_CC_IS_CLANG=y CONFIG_LD_IS_LLD=y CONFIG_AS_IS_LLVM=y CONFIG_CFI_CLANG=y CONFIG_SHADOW_CALL_STACK=y CONFIG_DM_DEFAULT_KEY=y CONFIG_CPU_FREQ_TIMES=y CONFIG_UID_SYS_STATS=y CONFIG_TRACE_GPU_MEM=y; do
+            grep -qx "$sym" /tmp/build-clang/.config || { echo "MISSING $sym"; exit 1; }
+          done
+          ! grep -qx 'CONFIG_DRM_VGEM=y' /tmp/build-clang/.config
+          echo "CLANG/LLVM KCONFIG AUDIT PASSED (9/9 toolchain + ACK symbols verified)"
+
+      - name: Build ARM64 Image, Image.gz, modules and DTBs with Clang/LLVM
+        run: |
+          set -euo pipefail
+          cd /tmp/linux-6.6
+          make O=/tmp/build-clang ARCH=arm64 LLVM=1 LLVM_IAS=1 \
+            CC='ccache clang' -j"$(nproc)" \
+            Image Image.gz modules \
+            qcom/sm6225-samsung-a235m-e8-dut-gpu-dvfs.dtb 2>&1 | tee /tmp/build-clang/build.log
+          ccache -s | tee /tmp/build-clang/ccache.log
+
+      - name: Validate Clang/LLVM build products and collect artifacts
+        run: |
+          set -euo pipefail
+          out=/tmp/build-clang
+          art="$GITHUB_WORKSPACE/artifacts-clang"
+          mkdir -p "$art/logs" "$art/dtbs"
+          ! llvm-nm "$out/vmlinux" | grep -q ' vgem_init$'
+          llvm-nm "$out/vmlinux" | grep -q ' default_key_ctr$'
+          llvm-nm "$out/vmlinux" | grep -q ' cpufreq_times_create_policy$'
+          llvm-nm "$out/vmlinux" | grep -q ' proc_uid_sys_stats_init$'
+          cp "$out/arch/arm64/boot/Image" "$out/arch/arm64/boot/Image.gz" \
+             "$out/.config" "$out/System.map" "$out/Module.symvers" "$art/"
+          cp "$out/arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-e8-dut-gpu-dvfs.dtb" "$art/dtbs/"
+          cp "$out"/*.log "$art/logs/"
+          cd "$art"
+          find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
+          cat SHA256SUMS
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: a235m-a17-2-clang-llvm-${{ github.sha }}
+          path: artifacts-clang/
+          if-no-files-found: warn
+          retention-days: 14
