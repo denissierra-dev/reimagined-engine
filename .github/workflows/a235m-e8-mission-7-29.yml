@@ -12,7 +12,7 @@ env:
   CCACHE_SLOPPINESS: file_macro,locale,time_macros,include_file_mtime,include_file_ctime
   CCACHE_NOHASHDIR: "1"
   CCACHE_BASEDIR: /tmp
-  EXPECTED_TREE: "e66f0bad06284e5d80d2ad83bf334f87136e589f"
+  EXPECTED_TREE: "52e2c510c7f41327fbf4d4c124ba39a4856c0803"
 
 jobs:
   build:
@@ -133,6 +133,8 @@ jobs:
             qcom/sm6225-samsung-a235m-e8-du.dtb \
             qcom/sm6225-samsung-a235m-e8-dut-ft1.dtb \
             qcom/sm6225-samsung-a235m-e8-dut-gpu-ctrl.dtb \
+            qcom/sm6225-samsung-a235m-e8-dut-gpu-smmu-probe.dtb \
+            qcom/sm6225-samsung-a235m-e8-dut-gpu-probe-320mhz.dtb \
             qcom/openufs-a23-experimental.dtb 2>&1 | tee /tmp/build/build.log
           ccache -s | tee /tmp/build/ccache.log
 
@@ -156,6 +158,10 @@ jobs:
           grep -qx 'CONFIG_ARM_SMMU_DISABLE_BYPASS_BY_DEFAULT=y' "$out/.config"
           nm "$out/vmlinux" | grep -q ' adreno_gpu_init$'
           nm "$out/vmlinux" | grep -q ' gpu_cc_sm6225_probe$'
+          nm "$out/vmlinux" | grep -q ' qcom_adreno_smmu_sm6225_cfg_probe$'
+          nm "$out/vmlinux" | grep -q ' qcom_adreno_smmu_sm6225_reset$'
+          nm "$out/vmlinux" | grep -q ' qcom_adreno_smmu_sm6225_alloc_context_bank$'
+          nm "$out/vmlinux" | grep -q ' qcom_adreno_smmu_sm6225_write_s2cr$'
           for f in arch/arm64/boot/Image arch/arm64/boot/Image.gz vmlinux System.map \
                    Module.symvers modules.order modules.builtin .config \
                    arch/arm64/boot/dts/qcom/sm6225-samsung-a235m.dtb \
@@ -166,6 +172,8 @@ jobs:
                    arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-e8-du.dtb \
                    arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-e8-dut-ft1.dtb \
                    arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-e8-dut-gpu-ctrl.dtb \
+                   arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-e8-dut-gpu-smmu-probe.dtb \
+                   arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-e8-dut-gpu-probe-320mhz.dtb \
                    arch/arm64/boot/dts/qcom/openufs-a23-experimental.dtb; do
             test -s "$out/$f"
           done
@@ -276,6 +284,8 @@ jobs:
             qcom/sm6225-samsung-a235m-e8-du.dtb \
             qcom/sm6225-samsung-a235m-e8-dut-ft1.dtb \
             qcom/sm6225-samsung-a235m-e8-dut-gpu-ctrl.dtb \
+            qcom/sm6225-samsung-a235m-e8-dut-gpu-smmu-probe.dtb \
+            qcom/sm6225-samsung-a235m-e8-dut-gpu-probe-320mhz.dtb \
             qcom/openufs-a23-experimental.dtb; do
             name="$(basename "$dtb" .dtb)"
             make O=/tmp/dt-build ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- -j"$(nproc)"               CHECK_DTBS=y "$dtb" 2>&1 | tee "$GITHUB_WORKSPACE/schema-logs/dtbs-$name.log"

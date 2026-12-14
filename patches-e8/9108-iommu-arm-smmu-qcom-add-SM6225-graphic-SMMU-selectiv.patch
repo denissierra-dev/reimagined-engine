@@ -1,0 +1,432 @@
+From 7d0508a119bdfec7b0d2d962196ac7640ea722bd Mon Sep 17 00:00:00 2001
+From: Khaje Core E8 CI <khaje-core-ci@localhost>
+Date: Sun, 13 Dec 2026 21:31:16 -0600
+Subject: [PATCH 9108/9109] iommu/arm-smmu-qcom: add SM6225 graphic SMMU
+ selective skip_init and handoff
+
+Adapt ARM SMMU in Linux 6.6.163 strictly for the SM6225 graphic SMMU
+(adreno_smmu@59a0000) without altering apps_smmu@c600000 or any other
+SoC/IOMMU provider, reusing only the proven skip_init/handoff semantics
+from Samsung 4.19.157 without any KGSL dependency:
+
+- Add ARM_SMMU_FEAT_SKIP_INIT in arm-smmu.h and share MMU-500 ACTLR/sACR
+  bit definitions cleanly with arm-smmu-impl.c.
+- In arm-smmu.c, when ARM_SMMU_FEAT_SKIP_INIT is set:
+  * Skip the ACPI RMR transient sCR0.CLIENTPD write during probe.
+  * Preserve pinned/unowned SMR/S2CR entries and unowned context banks in
+    arm_smmu_device_reset() (both probe and runtime_resume), while
+    keeping sGFSR clear, NS TLB invalidation, sCR0 (USFCFG enforced),
+    and selective sACR.CACHE_LOCK handling.
+  * Refuse reuse/overwrite of pinned handoff SMRs (-EBUSY) in
+    arm_smmu_find_sme() and protect pinned entries in arm_smmu_free_sme().
+  * Clear the scratch SMR written by arm_smmu_test_smr_masks().
+- In arm-smmu-qcom.c, add qcom_adreno_smmu_sm6225_impl selected ONLY
+  when the node is qcom,adreno-smmu on qcom,sm6225:
+  * cfg_probe: read-only scan of all SMR/S2CR entries, pin active
+    mappings, reserve any active S2CR_TYPE_TRANS context banks in
+    context_map, and log NUMSMRG/NUMCB/handoff/ID7/sCR0/sACR/sGFSR.
+  * reset: clear sACR.CACHE_LOCK on r2p0+ without enabling bypass TLB
+    bits, and clear ACTLR.CPRE strictly on Linux-owned active CBs.
+  * alloc_context_bank: allow ONLY CB0 for GPU (SID 0); fail closed
+    (-ENOSPC) for non-GPU masters or if CB0 is already reserved. Never
+    allocate unverified CB1..CB7.
+  * write_s2cr: map any S2CR_TYPE_BYPASS write to S2CR_TYPE_FAULT so
+    hardware bypass is never programmed, even transiently before
+    drm/msm attaches its Stage-1 UNMANAGED domain on CB0.
+
+Mission 7.40.1 (Patch 9108).
+---
+ drivers/iommu/arm/arm-smmu/arm-smmu-impl.c |   6 -
+ drivers/iommu/arm/arm-smmu/arm-smmu-qcom.c | 238 ++++++++++++++++++++-
+ drivers/iommu/arm/arm-smmu/arm-smmu.c      |  32 ++-
+ drivers/iommu/arm/arm-smmu/arm-smmu.h      |   7 +
+ 4 files changed, 271 insertions(+), 12 deletions(-)
+
+diff --git a/drivers/iommu/arm/arm-smmu/arm-smmu-impl.c b/drivers/iommu/arm/arm-smmu/arm-smmu-impl.c
+index 99030e6b1..6dbd5329b 100644
+--- a/drivers/iommu/arm/arm-smmu/arm-smmu-impl.c
++++ b/drivers/iommu/arm/arm-smmu/arm-smmu-impl.c
+@@ -101,12 +101,6 @@ static struct arm_smmu_device *cavium_smmu_impl_init(struct arm_smmu_device *smm
+ }
+ 
+ 
+-#define ARM_MMU500_ACTLR_CPRE		(1 << 1)
+-
+-#define ARM_MMU500_ACR_CACHE_LOCK	(1 << 26)
+-#define ARM_MMU500_ACR_S2CRB_TLBEN	(1 << 10)
+-#define ARM_MMU500_ACR_SMTNMB_TLBEN	(1 << 8)
+-
+ int arm_mmu500_reset(struct arm_smmu_device *smmu)
+ {
+ 	u32 reg, major;
+diff --git a/drivers/iommu/arm/arm-smmu/arm-smmu-qcom.c b/drivers/iommu/arm/arm-smmu/arm-smmu-qcom.c
+index 62e2ab488..bafea20f7 100644
+--- a/drivers/iommu/arm/arm-smmu/arm-smmu-qcom.c
++++ b/drivers/iommu/arm/arm-smmu/arm-smmu-qcom.c
+@@ -6,6 +6,7 @@
+ #include <linux/acpi.h>
+ #include <linux/adreno-smmu-priv.h>
+ #include <linux/delay.h>
++#include <linux/of.h>
+ #include <linux/of_device.h>
+ #include <linux/firmware/qcom/qcom_scm.h>
+ 
+@@ -475,6 +476,232 @@ static const struct arm_smmu_impl qcom_adreno_smmu_500_impl = {
+ 	.tlb_sync = qcom_smmu_tlb_sync,
+ };
+ 
++static void qcom_adreno_smmu_sm6225_disable_prefetch(
++		struct arm_smmu_device *smmu, int cbndx)
++{
++	u32 reg;
++
++	reg = arm_smmu_cb_read(smmu, cbndx, ARM_SMMU_CB_ACTLR);
++	reg &= ~ARM_MMU500_ACTLR_CPRE;
++	arm_smmu_cb_write(smmu, cbndx, ARM_SMMU_CB_ACTLR, reg);
++	reg = arm_smmu_cb_read(smmu, cbndx, ARM_SMMU_CB_ACTLR);
++	if (reg & ARM_MMU500_ACTLR_CPRE)
++		dev_warn_once(smmu->dev,
++			      "SM6225 adreno_smmu: failed to clear ACTLR.CPRE on CB%d (check SACR.CACHE_LOCK)\n",
++			      cbndx);
++}
++
++static int qcom_adreno_smmu_sm6225_cfg_probe(struct arm_smmu_device *smmu)
++{
++	unsigned int i, handoff_smrs = 0, reserved_cbs = 0;
++	u32 id7, scr0, sacr, sgfsr;
++
++	/*
++	 * SM6225 graphic SMMU (59a0000.iommu): selectively preserve inherited
++	 * SMR/S2CR mappings and never reset context banks not owned by Linux,
++	 * matching the Samsung 4.19.157 qcom,skip-init handoff model.
++	 */
++	smmu->features |= ARM_SMMU_FEAT_SKIP_INIT;
++
++	for (i = 0; i < smmu->num_mapping_groups; i++) {
++		u32 raw_smr, raw_s2cr, mask_src;
++		enum arm_smmu_s2cr_type type;
++		enum arm_smmu_s2cr_privcfg privcfg;
++		u16 id, mask;
++		u8 cbndx;
++		bool valid;
++
++		raw_smr = arm_smmu_gr0_read(smmu, ARM_SMMU_GR0_SMR(i));
++		raw_s2cr = arm_smmu_gr0_read(smmu, ARM_SMMU_GR0_S2CR(i));
++
++		if (smmu->features & ARM_SMMU_FEAT_EXIDS)
++			valid = FIELD_GET(ARM_SMMU_S2CR_EXIDVALID, raw_s2cr);
++		else
++			valid = FIELD_GET(ARM_SMMU_SMR_VALID, raw_smr);
++
++		if (!valid)
++			continue;
++
++		mask_src = (smmu->features & ARM_SMMU_FEAT_EXIDS) ?
++			   raw_smr : (raw_smr & ~ARM_SMMU_SMR_VALID);
++		id = FIELD_GET(ARM_SMMU_SMR_ID, raw_smr);
++		mask = FIELD_GET(ARM_SMMU_SMR_MASK, mask_src);
++		type = FIELD_GET(ARM_SMMU_S2CR_TYPE, raw_s2cr);
++		privcfg = FIELD_GET(ARM_SMMU_S2CR_PRIVCFG, raw_s2cr);
++		cbndx = FIELD_GET(ARM_SMMU_S2CR_CBNDX, raw_s2cr);
++
++		if (smmu->smrs) {
++			smmu->smrs[i].id = id;
++			smmu->smrs[i].mask = mask;
++			smmu->smrs[i].valid = true;
++			smmu->smrs[i].pinned = true;
++		}
++		smmu->s2crs[i].type = type;
++		smmu->s2crs[i].privcfg = privcfg;
++		smmu->s2crs[i].cbndx = cbndx;
++		smmu->s2crs[i].count = 0;
++		handoff_smrs++;
++
++		if (type == S2CR_TYPE_TRANS &&
++		    cbndx < smmu->num_context_banks &&
++		    !test_and_set_bit(cbndx, smmu->context_map))
++			reserved_cbs++;
++
++		dev_info(smmu->dev,
++			 "SM6225 adreno_smmu handoff SMR[%u]: raw_smr=0x%08x raw_s2cr=0x%08x id=0x%04x mask=0x%04x type=%u cb=%u\n",
++			 i, raw_smr, raw_s2cr, id, mask, type, cbndx);
++	}
++
++	id7 = arm_smmu_gr0_read(smmu, ARM_SMMU_GR0_ID7);
++	scr0 = arm_smmu_gr0_read(smmu, ARM_SMMU_GR0_sCR0);
++	sacr = arm_smmu_gr0_read(smmu, ARM_SMMU_GR0_sACR);
++	sgfsr = arm_smmu_gr0_read(smmu, ARM_SMMU_GR0_sGFSR);
++
++	dev_info(smmu->dev,
++		 "SM6225 adreno_smmu skip_init handoff: num_smrg=%u num_cb=%u (s2=%u) handoff_smrs=%u reserved_cbs=%u cb0_free=%d id7=0x%08x scr0=0x%08x sacr=0x%08x sgfsr=0x%08x\n",
++		 smmu->num_mapping_groups, smmu->num_context_banks,
++		 smmu->num_s2_context_banks, handoff_smrs, reserved_cbs,
++		 !test_bit(0, smmu->context_map), id7, scr0, sacr, sgfsr);
++
++	return 0;
++}
++
++static int qcom_adreno_smmu_sm6225_reset(struct arm_smmu_device *smmu)
++{
++	unsigned int i;
++	u32 reg, major;
++
++	/*
++	 * Clear sACR.CACHE_LOCK on MMU-500 r2p0+ so ACTLR.CPRE writes take
++	 * effect on Linux-owned context banks, without enabling bypass TLB
++	 * allocation bits or touching unowned context banks.
++	 */
++	reg = arm_smmu_gr0_read(smmu, ARM_SMMU_GR0_ID7);
++	major = FIELD_GET(ARM_SMMU_ID7_MAJOR, reg);
++	if (major >= 2) {
++		reg = arm_smmu_gr0_read(smmu, ARM_SMMU_GR0_sACR);
++		if (reg & ARM_MMU500_ACR_CACHE_LOCK) {
++			reg &= ~ARM_MMU500_ACR_CACHE_LOCK;
++			arm_smmu_gr0_write(smmu, ARM_SMMU_GR0_sACR, reg);
++			reg = arm_smmu_gr0_read(smmu, ARM_SMMU_GR0_sACR);
++			if (reg & ARM_MMU500_ACR_CACHE_LOCK)
++				dev_warn_once(smmu->dev,
++					      "SM6225 adreno_smmu: sACR.CACHE_LOCK remained set (SACR locked)\n");
++		}
++	}
++
++	/*
++	 * Only touch ACTLR on context banks actively owned by Linux domains
++	 * (e.g. CB0 on runtime_resume after GPU attach); never touch CB1..N-1
++	 * or any bank with unknown/reserved ownership.
++	 */
++	for (i = 0; i < smmu->num_context_banks; i++) {
++		if (!smmu->cbs[i].cfg)
++			continue;
++		qcom_adreno_smmu_sm6225_disable_prefetch(smmu, i);
++	}
++
++	return 0;
++}
++
++static int qcom_adreno_smmu_sm6225_alloc_context_bank(
++		struct arm_smmu_domain *smmu_domain,
++		struct arm_smmu_device *smmu,
++		struct device *dev, int start)
++{
++	int ret;
++
++	/*
++	 * Live Stock 4.19.157 evidence confirms CB0 (hwirq 199) for GPU user
++	 * (SID 0), while CB2..CB7 ownership is unverified. Fail closed for any
++	 * non-GPU master and never allocate beyond CB0.
++	 */
++	if (!qcom_adreno_smmu_is_gpu_device(dev)) {
++		dev_err(smmu->dev,
++			"SM6225 adreno_smmu: refusing non-GPU context bank allocation for %s\n",
++			dev_name(dev));
++		return -ENOSPC;
++	}
++
++	ret = __arm_smmu_alloc_bitmap(smmu->context_map, 0, 1);
++	if (ret < 0)
++		dev_err(smmu->dev,
++			"SM6225 adreno_smmu: CB0 unavailable for GPU %s (reserved or active)\n",
++			dev_name(dev));
++
++	return ret;
++}
++
++static int qcom_adreno_smmu_sm6225_init_context(
++		struct arm_smmu_domain *smmu_domain,
++		struct io_pgtable_cfg *pgtbl_cfg, struct device *dev)
++{
++	int ret;
++
++	ret = qcom_adreno_smmu_init_context(smmu_domain, pgtbl_cfg, dev);
++	if (ret)
++		return ret;
++
++	qcom_adreno_smmu_sm6225_disable_prefetch(smmu_domain->smmu,
++						 smmu_domain->cfg.cbndx);
++	dev_info(smmu_domain->smmu->dev,
++		 "SM6225 adreno_smmu: initialized GPU Stage-1 context on CB%u for %s\n",
++		 smmu_domain->cfg.cbndx, dev_name(dev));
++
++	return 0;
++}
++
++static int qcom_adreno_smmu_sm6225_def_domain_type(struct device *dev)
++{
++	/*
++	 * Return IOMMU_DOMAIN_IDENTITY solely for qcom,adreno so the IOMMU
++	 * core does not lock CB0 with a default DMA domain before drm/msm
++	 * attaches its Stage-1 UNMANAGED domain. Hardware S2CR remains FAULT
++	 * (never BYPASS) until Stage-1 CB0 is attached.
++	 */
++	return of_device_is_compatible(dev->of_node, "qcom,adreno") ?
++	       IOMMU_DOMAIN_IDENTITY : 0;
++}
++
++static void qcom_adreno_smmu_sm6225_write_s2cr(struct arm_smmu_device *smmu,
++					       int idx)
++{
++	struct arm_smmu_s2cr *s2cr = smmu->s2crs + idx;
++	enum arm_smmu_s2cr_type type = s2cr->type;
++	u8 cbndx = s2cr->cbndx;
++	u32 reg;
++
++	/*
++	 * Never program hardware S2CR_TYPE_BYPASS on SM6225 adreno_smmu.
++	 * Keep streams faulting whenever no Stage-1 translation context bank
++	 * is attached.
++	 */
++	if (type == S2CR_TYPE_BYPASS) {
++		type = S2CR_TYPE_FAULT;
++		cbndx = 0;
++	}
++
++	reg = FIELD_PREP(ARM_SMMU_S2CR_TYPE, type) |
++	      FIELD_PREP(ARM_SMMU_S2CR_CBNDX, cbndx) |
++	      FIELD_PREP(ARM_SMMU_S2CR_PRIVCFG, s2cr->privcfg);
++	if ((smmu->features & ARM_SMMU_FEAT_EXIDS) && smmu->smrs &&
++	    smmu->smrs[idx].valid)
++		reg |= ARM_SMMU_S2CR_EXIDVALID;
++
++	arm_smmu_gr0_write(smmu, ARM_SMMU_GR0_S2CR(idx), reg);
++}
++
++static const struct arm_smmu_impl qcom_adreno_smmu_sm6225_impl = {
++	.cfg_probe = qcom_adreno_smmu_sm6225_cfg_probe,
++	.reset = qcom_adreno_smmu_sm6225_reset,
++	.init_context = qcom_adreno_smmu_sm6225_init_context,
++	.def_domain_type = qcom_adreno_smmu_sm6225_def_domain_type,
++	.alloc_context_bank = qcom_adreno_smmu_sm6225_alloc_context_bank,
++	.write_s2cr = qcom_adreno_smmu_sm6225_write_s2cr,
++	.write_sctlr = qcom_adreno_smmu_write_sctlr,
++	.tlb_sync = qcom_smmu_tlb_sync,
++};
++
+ static struct arm_smmu_device *qcom_smmu_create(struct arm_smmu_device *smmu,
+ 		const struct qcom_smmu_match_data *data)
+ {
+@@ -485,10 +712,15 @@ static struct arm_smmu_device *qcom_smmu_create(struct arm_smmu_device *smmu,
+ 	if (!data)
+ 		return ERR_PTR(-EINVAL);
+ 
+-	if (np && of_device_is_compatible(np, "qcom,adreno-smmu"))
+-		impl = data->adreno_impl;
+-	else
++	if (np && of_device_is_compatible(np, "qcom,adreno-smmu")) {
++		if (of_machine_is_compatible("qcom,sm6225") &&
++		    data->adreno_impl == &qcom_adreno_smmu_500_impl)
++			impl = &qcom_adreno_smmu_sm6225_impl;
++		else
++			impl = data->adreno_impl;
++	} else {
+ 		impl = data->impl;
++	}
+ 
+ 	if (!impl)
+ 		return smmu;
+diff --git a/drivers/iommu/arm/arm-smmu/arm-smmu.c b/drivers/iommu/arm/arm-smmu/arm-smmu.c
+index 42c5012ba..7ff49aa17 100644
+--- a/drivers/iommu/arm/arm-smmu/arm-smmu.c
++++ b/drivers/iommu/arm/arm-smmu/arm-smmu.c
+@@ -961,6 +961,9 @@ static void arm_smmu_test_smr_masks(struct arm_smmu_device *smmu)
+ 	arm_smmu_gr0_write(smmu, ARM_SMMU_GR0_SMR(i), smr);
+ 	smr = arm_smmu_gr0_read(smmu, ARM_SMMU_GR0_SMR(i));
+ 	smmu->smr_mask_mask = FIELD_GET(ARM_SMMU_SMR_MASK, smr);
++
++	if (smmu->features & ARM_SMMU_FEAT_SKIP_INIT)
++		arm_smmu_gr0_write(smmu, ARM_SMMU_GR0_SMR(i), 0);
+ }
+ 
+ static int arm_smmu_find_sme(struct arm_smmu_device *smmu, u16 id, u16 mask)
+@@ -989,10 +992,18 @@ static int arm_smmu_find_sme(struct arm_smmu_device *smmu, u16 id, u16 mask)
+ 		 * be any subsequent conflicting entries. In normal use we'd
+ 		 * expect simply identical entries for this case, but there's
+ 		 * no harm in accommodating the generalisation.
++		 *
++		 * When ARM_SMMU_FEAT_SKIP_INIT is active, pinned entries belong
++		 * to firmware/handoff mappings and must never be reused or
++		 * overwritten by HLOS masters.
+ 		 */
+ 		if ((mask & smrs[i].mask) == mask &&
+-		    !((id ^ smrs[i].id) & ~smrs[i].mask))
++		    !((id ^ smrs[i].id) & ~smrs[i].mask)) {
++			if ((smmu->features & ARM_SMMU_FEAT_SKIP_INIT) &&
++			    smrs[i].pinned)
++				return -EBUSY;
+ 			return i;
++		}
+ 		/*
+ 		 * If the new entry has any other overlap with an existing one,
+ 		 * though, then there always exists at least one stream ID
+@@ -1007,6 +1018,9 @@ static int arm_smmu_find_sme(struct arm_smmu_device *smmu, u16 id, u16 mask)
+ 
+ static bool arm_smmu_free_sme(struct arm_smmu_device *smmu, int idx)
+ {
++	if (smmu->smrs && smmu->smrs[idx].pinned)
++		return false;
++
+ 	if (--smmu->s2crs[idx].count)
+ 		return false;
+ 
+@@ -1607,12 +1621,23 @@ static void arm_smmu_device_reset(struct arm_smmu_device *smmu)
+ 	/*
+ 	 * Reset stream mapping groups: Initial values mark all SMRn as
+ 	 * invalid and all S2CRn as bypass unless overridden.
++	 * When ARM_SMMU_FEAT_SKIP_INIT is set, preserve unowned and pinned
++	 * firmware mappings and reprogram only Linux-owned entries.
+ 	 */
+-	for (i = 0; i < smmu->num_mapping_groups; ++i)
++	for (i = 0; i < smmu->num_mapping_groups; ++i) {
++		if (smmu->features & ARM_SMMU_FEAT_SKIP_INIT) {
++			if ((smmu->smrs && smmu->smrs[i].pinned) ||
++			    !smmu->s2crs[i].count)
++				continue;
++		}
+ 		arm_smmu_write_sme(smmu, i);
++	}
+ 
+ 	/* Make sure all context banks are disabled and clear CB_FSR  */
+ 	for (i = 0; i < smmu->num_context_banks; ++i) {
++		if ((smmu->features & ARM_SMMU_FEAT_SKIP_INIT) &&
++		    !smmu->cbs[i].cfg)
++			continue;
+ 		arm_smmu_write_context_bank(smmu, i);
+ 		arm_smmu_cb_write(smmu, i, ARM_SMMU_CB_FSR, ARM_SMMU_FSR_FAULT);
+ 	}
+@@ -2182,7 +2207,8 @@ static int arm_smmu_device_probe(struct platform_device *pdev)
+ 	platform_set_drvdata(pdev, smmu);
+ 
+ 	/* Check for RMRs and install bypass SMRs if any */
+-	arm_smmu_rmr_install_bypass_smr(smmu);
++	if (!(smmu->features & ARM_SMMU_FEAT_SKIP_INIT))
++		arm_smmu_rmr_install_bypass_smr(smmu);
+ 
+ 	arm_smmu_device_reset(smmu);
+ 	arm_smmu_test_smr_masks(smmu);
+diff --git a/drivers/iommu/arm/arm-smmu/arm-smmu.h b/drivers/iommu/arm/arm-smmu/arm-smmu.h
+index 703fd5817..43a74f089 100644
+--- a/drivers/iommu/arm/arm-smmu/arm-smmu.h
++++ b/drivers/iommu/arm/arm-smmu/arm-smmu.h
+@@ -41,6 +41,12 @@
+ /* Auxiliary Configuration register */
+ #define ARM_SMMU_GR0_sACR		0x10
+ 
++/* ARM MMU-500 implementation-defined ACTLR / sACR bits */
++#define ARM_MMU500_ACTLR_CPRE		BIT(1)
++#define ARM_MMU500_ACR_CACHE_LOCK	BIT(26)
++#define ARM_MMU500_ACR_S2CRB_TLBEN	BIT(10)
++#define ARM_MMU500_ACR_SMTNMB_TLBEN	BIT(8)
++
+ /* Identification registers */
+ #define ARM_SMMU_GR0_ID0		0x20
+ #define ARM_SMMU_ID0_S1TS		BIT(30)
+@@ -295,6 +301,7 @@ struct arm_smmu_device {
+ #define ARM_SMMU_FEAT_FMT_AARCH32_L	(1 << 10)
+ #define ARM_SMMU_FEAT_FMT_AARCH32_S	(1 << 11)
+ #define ARM_SMMU_FEAT_EXIDS		(1 << 12)
++#define ARM_SMMU_FEAT_SKIP_INIT		(1 << 13)
+ 	u32				features;
+ 
+ 	enum arm_smmu_arch_version	version;
+-- 
+2.56.1
+

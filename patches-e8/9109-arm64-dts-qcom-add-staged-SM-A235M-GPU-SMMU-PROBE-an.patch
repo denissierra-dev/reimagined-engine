@@ -1,0 +1,135 @@
+From 8fcd722acbf7bc5b0af4bd5b398460eca322d9b5 Mon Sep 17 00:00:00 2001
+From: Khaje Core E8 CI <khaje-core-ci@localhost>
+Date: Sun, 13 Dec 2026 21:32:37 -0600
+Subject: [PATCH 9109/9109] arm64: dts: qcom: add staged SM-A235M
+ GPU-SMMU-PROBE and GPU-PROBE-320MHZ DTs
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Add two independent staged Device Trees for Mission 7.40.1 without
+modifying the frozen E8-DUT-GPU-CTRL control baseline:
+
+1. sm6225-samsung-a235m-e8-dut-gpu-smmu-probe.dts (Escalón 1):
+   Enables only &gpucc and &adreno_smmu (protected by Patch 9108
+   selective skip_init + handoff), keeping &gpu and &gmu_wrapper
+   explicitly disabled.
+
+2. sm6225-samsung-a235m-e8-dut-gpu-probe-320mhz.dts (Escalón 2):
+   Enables &gmu_wrapper (bounded 0x0596a000..0x05990000 host GDSC
+   container required by a6xx_gmu_wrapper_init) and &gpu restricted
+   strictly to the single verified 320 MHz / rpmpd_opp_low_svs /
+   4,376,000 kB/s OPP.
+
+Mission 7.40.1 (Patch 9109).
+---
+ arch/arm64/boot/dts/qcom/Makefile             |  2 +
+ ...-samsung-a235m-e8-dut-gpu-probe-320mhz.dts | 39 +++++++++++++++++++
+ ...25-samsung-a235m-e8-dut-gpu-smmu-probe.dts | 36 +++++++++++++++++
+ 3 files changed, 77 insertions(+)
+ create mode 100644 arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-e8-dut-gpu-probe-320mhz.dts
+ create mode 100644 arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-e8-dut-gpu-smmu-probe.dts
+
+diff --git a/arch/arm64/boot/dts/qcom/Makefile b/arch/arm64/boot/dts/qcom/Makefile
+index e745ef065..611a47695 100644
+--- a/arch/arm64/boot/dts/qcom/Makefile
++++ b/arch/arm64/boot/dts/qcom/Makefile
+@@ -208,6 +208,8 @@ dtb-$(CONFIG_ARCH_QCOM)	+= sm6225-samsung-a235m-e8-d.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= sm6225-samsung-a235m-e8-du.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= sm6225-samsung-a235m-e8-dut-ft1.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= sm6225-samsung-a235m-e8-dut-gpu-ctrl.dtb
++dtb-$(CONFIG_ARCH_QCOM)	+= sm6225-samsung-a235m-e8-dut-gpu-smmu-probe.dtb
++dtb-$(CONFIG_ARCH_QCOM)	+= sm6225-samsung-a235m-e8-dut-gpu-probe-320mhz.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= openufs-a23-experimental.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= sm6350-sony-xperia-lena-pdx213.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= sm6375-sony-xperia-murray-pdx225.dtb
+diff --git a/arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-e8-dut-gpu-probe-320mhz.dts b/arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-e8-dut-gpu-probe-320mhz.dts
+new file mode 100644
+index 000000000..fab08a21c
+--- /dev/null
++++ b/arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-e8-dut-gpu-probe-320mhz.dts
+@@ -0,0 +1,39 @@
++// SPDX-License-Identifier: GPL-2.0
++/*
++ * Samsung Galaxy A23 4G (SM-A235M, Khaje / SM6225)
++ * Mission 7.40.1 — Escalón 2: E8-DUT-GPU-PROBE-320MHZ Device Tree
++ *
++ * Builds strictly on E8-DUT-GPU-SMMU-PROBE and enables &gmu_wrapper (bounded
++ * 0x0596a000..0x05990000 host container for GPU_CX_GDSC/GPU_GX_GDSC, required
++ * by a6xx_gpu_init/a6xx_gmu_wrapper_init; no GMU microcontroller firmware)
++ * and &gpu (Adreno 610) restricted to the single verified minimum OPP:
++ *   320 MHz / rpmpd_opp_low_svs (RPM corner 0x40) / 4,376,000 kB/s.
++ *
++ * Gated: MUST NOT be flashed physically until Escalón 1
++ * (E8-DUT-GPU-SMMU-PROBE) passes physical validation and its logs are audited.
++ */
++
++/dts-v1/;
++
++#include "sm6225-samsung-a235m-e8-dut-gpu-smmu-probe.dts"
++
++/ {
++	model = "Samsung Galaxy A23 4G (SM-A235M, E8-DUT-GPU-PROBE-320MHZ)";
++};
++
++&gmu_wrapper {
++	status = "okay";
++};
++
++&gpu {
++	status = "okay";
++};
++
++/* Restrict Adreno 610 strictly to the single verified 320 MHz / low_svs OPP */
++&gpu_opp_table {
++	/delete-node/ opp-465000000;
++	/delete-node/ opp-600000000;
++	/delete-node/ opp-785000000;
++	/delete-node/ opp-1025000000;
++	/delete-node/ opp-1114800000;
++};
+diff --git a/arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-e8-dut-gpu-smmu-probe.dts b/arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-e8-dut-gpu-smmu-probe.dts
+new file mode 100644
+index 000000000..8f980f979
+--- /dev/null
++++ b/arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-e8-dut-gpu-smmu-probe.dts
+@@ -0,0 +1,36 @@
++// SPDX-License-Identifier: GPL-2.0
++/*
++ * Samsung Galaxy A23 4G (SM-A235M, Khaje / SM6225)
++ * Mission 7.40.1 — Escalón 1: E8-DUT-GPU-SMMU-PROBE Device Tree
++ *
++ * Builds strictly on E8-DUT-GPU-CTRL (OpenDisplay 90 Hz, OpenUFS RO,
++ * OpenUSB Dual-ACM, TSENS, Interconnect, SamsungREF66-v3 touch) and enables
++ * ONLY GPUCC and adreno_smmu@59a0000 (with Patch 9108 selective skip_init +
++ * handoff), keeping Adreno 610 (&gpu) and &gmu_wrapper explicitly disabled.
++ */
++
++/dts-v1/;
++
++#include "sm6225-samsung-a235m-e8-dut-gpu-ctrl.dts"
++
++/ {
++	model = "Samsung Galaxy A23 4G (SM-A235M, E8-DUT-GPU-SMMU-PROBE)";
++};
++
++/* Escalón 1: enable only GPUCC and the SM6225 graphic SMMU */
++&gpucc {
++	status = "okay";
++};
++
++&adreno_smmu {
++	status = "okay";
++};
++
++/* Explicitly keep GPU core and GMU wrapper disabled in Escalón 1 */
++&gpu {
++	status = "disabled";
++};
++
++&gmu_wrapper {
++	status = "disabled";
++};
+-- 
+2.56.1
+
