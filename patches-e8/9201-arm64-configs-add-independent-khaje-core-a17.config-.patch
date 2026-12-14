@@ -1,0 +1,380 @@
+From b8f6137e0a57136f529954b738dad1bce04b1975 Mon Sep 17 00:00:00 2001
+From: Khaje Core E8 CI <khaje-core-ci@localhost>
+Date: Mon, 14 Dec 2026 12:10:44 -0600
+Subject: [PATCH] arm64: configs: add independent khaje-core-a17.config
+ fragment for Android 16/17
+
+---
+ arch/arm64/configs/khaje-core-a17.config | 360 +++++++++++++++++++++++
+ 1 file changed, 360 insertions(+)
+ create mode 100644 arch/arm64/configs/khaje-core-a17.config
+
+diff --git a/arch/arm64/configs/khaje-core-a17.config b/arch/arm64/configs/khaje-core-a17.config
+new file mode 100644
+index 000000000..6b38574cd
+--- /dev/null
++++ b/arch/arm64/configs/khaje-core-a17.config
+@@ -0,0 +1,360 @@
++# Samsung Galaxy A23 4G (SM-A235M, SM6225) — Khaje Core Android 16 / Android 17
++# Independent Kconfig fragment (Fase A17-1).
++#
++# Merge AFTER the frozen E8 hardware fragments:
++#   ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- scripts/kconfig/merge_config.sh -m -O <out> \
++#       arch/arm64/configs/defconfig \
++#       arch/arm64/configs/khaje-core-a235m.config \
++#       arch/arm64/configs/openmodem-a235m.config \
++#       arch/arm64/configs/openbluetooth-a235m.config \
++#       arch/arm64/configs/openusb-a235m.config \
++#       arch/arm64/configs/openpower-a235m.config \
++#       arch/arm64/configs/openufs-a23-experimental.config \
++#       arch/arm64/configs/a235m-first-boot-diag.config \
++#       arch/arm64/configs/a235m-integration.config \
++#       arch/arm64/configs/khaje-core-a17.config
++#
++# Grounded in official AOSP kernel/configs:
++#   - v/android-6.6/android-base.config
++#   - v/android-6.6/android-base-conditional.xml
++#   - b/android-6.12 & c/android-6.12/android-base.config (Android 16/17 deltas)
++#   - ACK android15-6.6 arch/arm64/configs/gki_defconfig
++#
++# Does NOT disable SELinux, ARM SMMU isolation, TSENS thermal protection, or WDT.
++# Hardware UFS ICE (QCOM_ICE / SCSI_UFS_CRYPTO) remains disabled until dedicated
++# TrustZone/SCM validation; Stock encrypted userdata must NOT be mounted yet.
++
++# ==============================================================================
++# 1. Core Android Base, Toolchain/Module ABI & Hardening
++# ==============================================================================
++CONFIG_EXPERT=y
++CONFIG_MODVERSIONS=y
++CONFIG_IKCONFIG=y
++CONFIG_IKCONFIG_PROC=y
++CONFIG_STATIC_USERMODEHELPER=y
++CONFIG_STATIC_USERMODEHELPER_PATH=""
++CONFIG_HARDENED_USERCOPY=y
++CONFIG_BUG_ON_DATA_CORRUPTION=y
++CONFIG_KFENCE=y
++CONFIG_BPF_JIT=y
++CONFIG_BPF_JIT_ALWAYS_ON=y
++CONFIG_BPF_SYSCALL=y
++CONFIG_ARM64_PAN=y
++CONFIG_ARM64_SW_TTBR0_PAN=y
++CONFIG_RANDOMIZE_BASE=y
++CONFIG_STRICT_KERNEL_RWX=y
++CONFIG_STRICT_MODULE_RWX=y
++CONFIG_STACKPROTECTOR=y
++CONFIG_STACKPROTECTOR_STRONG=y
++CONFIG_VMAP_STACK=y
++CONFIG_INIT_STACK_ALL_ZERO=y
++CONFIG_COMPAT=y
++CONFIG_ARMV8_DEPRECATED=y
++CONFIG_SWP_EMULATION=y
++CONFIG_CP15_BARRIER_EMULATION=y
++CONFIG_SETEND_EMULATION=y
++CONFIG_USERFAULTFD=y
++CONFIG_RD_LZ4=y
++
++# Explicitly disabled per AOSP android-base.config
++# CONFIG_DEVMEM is not set
++# CONFIG_FHANDLE is not set
++# CONFIG_FW_CACHE is not set
++# CONFIG_MODULE_FORCE_UNLOAD is not set
++# CONFIG_NFS_FS is not set
++# CONFIG_NFSD is not set
++# CONFIG_SYSVIPC is not set
++# CONFIG_USELIB is not set
++# CONFIG_BPFILTER is not set
++
++# ==============================================================================
++# 2. SELinux, Audit & LSM Ordering (Mandatory P0)
++# ==============================================================================
++CONFIG_SECURITY=y
++CONFIG_SECURITY_NETWORK=y
++CONFIG_SECURITY_SELINUX=y
++CONFIG_DEFAULT_SECURITY_SELINUX=y
++CONFIG_LSM="landlock,lockdown,yama,loadpin,safesetid,selinux,bpf"
++CONFIG_AUDIT=y
++CONFIG_SECCOMP=y
++CONFIG_SECCOMP_FILTER=y
++
++# ==============================================================================
++# 3. Filesystems (Built-in for A-only first_stage_init) & ZRAM
++# ==============================================================================
++CONFIG_EXT4_FS=y
++CONFIG_EXT4_FS_POSIX_ACL=y
++CONFIG_EXT4_FS_SECURITY=y
++
++CONFIG_F2FS_FS=y
++CONFIG_F2FS_STAT_FS=y
++CONFIG_F2FS_FS_XATTR=y
++CONFIG_F2FS_FS_POSIX_ACL=y
++CONFIG_F2FS_FS_SECURITY=y
++CONFIG_F2FS_FS_COMPRESSION=y
++CONFIG_F2FS_FS_LZ4=y
++CONFIG_F2FS_FS_LZ4HC=y
++CONFIG_F2FS_FS_ZSTD=y
++CONFIG_F2FS_IOSTAT=y
++CONFIG_F2FS_UNFAIR_RWSEM=y
++
++CONFIG_EROFS_FS=y
++CONFIG_EROFS_FS_XATTR=y
++CONFIG_EROFS_FS_POSIX_ACL=y
++CONFIG_EROFS_FS_SECURITY=y
++CONFIG_EROFS_FS_ZIP=y
++CONFIG_EROFS_FS_ZIP_LZMA=y
++CONFIG_EROFS_FS_PCPU_KTHREAD=y
++
++CONFIG_OVERLAY_FS=y
++CONFIG_FUSE_FS=y
++CONFIG_QUOTA=y
++CONFIG_QUOTACTL=y
++CONFIG_QFMT_V2=y
++
++CONFIG_ZSMALLOC=y
++CONFIG_ZRAM=y
++CONFIG_ZRAM_WRITEBACK=y
++CONFIG_ZRAM_MULTI_COMP=y
++CONFIG_CRYPTO_LZ4=y
++
++# ==============================================================================
++# 4. Device Mapper, fscrypt, fs-verity & Inline Crypto Core
++# ==============================================================================
++CONFIG_MD=y
++CONFIG_BLK_DEV_DM=y
++CONFIG_DM_UEVENT=y
++CONFIG_DM_VERITY=y
++CONFIG_DM_VERITY_FEC=y
++CONFIG_DM_CRYPT=y
++CONFIG_DM_SNAPSHOT=y
++
++CONFIG_FS_ENCRYPTION=y
++CONFIG_FS_ENCRYPTION_INLINE_CRYPT=y
++CONFIG_FS_VERITY=y
++CONFIG_BLK_INLINE_ENCRYPTION=y
++CONFIG_BLK_INLINE_ENCRYPTION_FALLBACK=y
++
++# Keep hardware UFS ICE disabled until TrustZone/SCM validation in a later phase
++# CONFIG_SCSI_UFS_CRYPTO is not set
++# CONFIG_QCOM_ICE is not set
++
++# Built-in crypto algorithms required by android-base.config & fscrypt
++CONFIG_CRYPTO_AES=y
++CONFIG_CRYPTO_CBC=y
++CONFIG_CRYPTO_CHACHA20POLY1305=y
++CONFIG_CRYPTO_CMAC=y
++CONFIG_CRYPTO_CTR=y
++CONFIG_CRYPTO_CTS=y
++CONFIG_CRYPTO_ECB=y
++CONFIG_CRYPTO_ESSIV=y
++CONFIG_CRYPTO_GCM=y
++CONFIG_CRYPTO_HMAC=y
++CONFIG_CRYPTO_MD5=y
++CONFIG_CRYPTO_NULL=y
++CONFIG_CRYPTO_SHA1=y
++CONFIG_CRYPTO_SHA256=y
++CONFIG_CRYPTO_SHA512=y
++CONFIG_CRYPTO_XCBC=y
++CONFIG_CRYPTO_XTS=y
++CONFIG_CRYPTO_ADIANTUM=y
++
++# ==============================================================================
++# 5. DMA-BUF Heaps & Open Graphics Stack (Mesa Freedreno/Turnip, minigbm, HWC3)
++# ==============================================================================
++CONFIG_DMA_SHARED_BUFFER=y
++CONFIG_DMABUF_HEAPS=y
++CONFIG_DMABUF_HEAPS_SYSTEM=y
++CONFIG_DMABUF_HEAPS_CMA=y
++CONFIG_DMABUF_SYSFS_STATS=y
++CONFIG_UDMABUF=y
++CONFIG_SYNC_FILE=y
++CONFIG_SW_SYNC=y
++CONFIG_DRM_VGEM=y
++
++# ==============================================================================
++# 6. Binder IPC, Cgroups, PSI, Scheduler & Power Management
++# ==============================================================================
++CONFIG_ANDROID_BINDER_IPC=y
++CONFIG_ANDROID_BINDERFS=y
++CONFIG_ANDROID_BINDER_DEVICES="binder,hwbinder,vndbinder"
++
++CONFIG_PSI=y
++CONFIG_PM_WAKELOCKS=y
++CONFIG_PM_WAKELOCKS_LIMIT=0
++# CONFIG_PM_WAKELOCKS_GC is not set
++# Per official AOSP v/android-6.6/android-base.config: PM_AUTOSLEEP must be unset
++# CONFIG_PM_AUTOSLEEP is not set
++CONFIG_SUSPEND=y
++
++CONFIG_CGROUPS=y
++CONFIG_NAMESPACES=y
++CONFIG_UTS_NS=y
++CONFIG_IPC_NS=y
++CONFIG_USER_NS=y
++CONFIG_PID_NS=y
++CONFIG_NET_NS=y
++CONFIG_CGROUP_SCHED=y
++CONFIG_CGROUP_CPUACCT=y
++CONFIG_CGROUP_FREEZER=y
++CONFIG_CGROUP_BPF=y
++CONFIG_CGROUP_MISC=y
++CONFIG_BLK_CGROUP=y
++CONFIG_MEMCG=y
++CONFIG_CPUSETS=y
++# CONFIG_RT_GROUP_SCHED is not set
++
++CONFIG_UCLAMP_TASK=y
++CONFIG_UCLAMP_TASK_GROUP=y
++CONFIG_UCLAMP_BUCKETS_COUNT=20
++CONFIG_PREEMPT=y
++CONFIG_NO_HZ=y
++CONFIG_SCHED_DEBUG=y
++CONFIG_CPU_FREQ=y
++CONFIG_CPU_FREQ_STAT=y
++CONFIG_TASKSTATS=y
++CONFIG_TASK_DELAY_ACCT=y
++CONFIG_TASK_XACCT=y
++CONFIG_TASK_IO_ACCOUNTING=y
++
++# ==============================================================================
++# 7. Networking, Netfilter, XFRM & Traffic Control (AOSP android-base.config)
++# ==============================================================================
++CONFIG_DUMMY=y
++CONFIG_IFB=y
++CONFIG_TUN=y
++CONFIG_VETH=y
++CONFIG_INET_DIAG_DESTROY=y
++CONFIG_INET_UDP_DIAG=y
++CONFIG_IP_ADVANCED_ROUTER=y
++CONFIG_IP_MULTIPLE_TABLES=y
++CONFIG_IP_MULTICAST=y
++CONFIG_IPV6=y
++CONFIG_IPV6_MIP6=y
++CONFIG_IPV6_MULTIPLE_TABLES=y
++CONFIG_IPV6_OPTIMISTIC_DAD=y
++CONFIG_IPV6_ROUTER_PREF=y
++CONFIG_IPV6_ROUTE_INFO=y
++CONFIG_IPV6_VTI=y
++CONFIG_NET_IPGRE_DEMUX=y
++CONFIG_NET_IPVTI=y
++CONFIG_NET_KEY=y
++CONFIG_XFRM_USER=y
++CONFIG_XFRM_INTERFACE=y
++CONFIG_XFRM_MIGRATE=y
++CONFIG_XFRM_STATISTICS=y
++CONFIG_INET_ESP=y
++CONFIG_INET6_ESP=y
++CONFIG_INET6_IPCOMP=y
++
++CONFIG_NETFILTER=y
++CONFIG_NF_TABLES=y
++CONFIG_NF_CONNTRACK=y
++CONFIG_NF_CONNTRACK_AMANDA=y
++CONFIG_NF_CONNTRACK_EVENTS=y
++CONFIG_NF_CONNTRACK_FTP=y
++CONFIG_NF_CONNTRACK_H323=y
++CONFIG_NF_CONNTRACK_IRC=y
++CONFIG_NF_CONNTRACK_NETBIOS_NS=y
++CONFIG_NF_CONNTRACK_PPTP=y
++CONFIG_NF_CONNTRACK_SANE=y
++CONFIG_NF_CONNTRACK_SECMARK=y
++CONFIG_NF_CONNTRACK_TFTP=y
++CONFIG_NF_CT_NETLINK=y
++CONFIG_NF_CT_PROTO_DCCP=y
++CONFIG_NF_CT_PROTO_SCTP=y
++CONFIG_NF_CT_PROTO_UDPLITE=y
++CONFIG_NF_NAT=y
++CONFIG_NF_SOCKET_IPV4=y
++CONFIG_NF_SOCKET_IPV6=y
++
++CONFIG_IP_NF_IPTABLES=y
++CONFIG_IP_NF_FILTER=y
++CONFIG_IP_NF_MANGLE=y
++CONFIG_IP_NF_MATCH_ECN=y
++CONFIG_IP_NF_MATCH_RPFILTER=y
++CONFIG_IP_NF_MATCH_TTL=y
++CONFIG_IP_NF_NAT=y
++CONFIG_IP_NF_RAW=y
++CONFIG_IP_NF_SECURITY=y
++CONFIG_IP_NF_TARGET_MASQUERADE=y
++CONFIG_IP_NF_TARGET_NETMAP=y
++CONFIG_IP_NF_TARGET_REDIRECT=y
++CONFIG_IP_NF_TARGET_REJECT=y
++CONFIG_IP_NF_ARPTABLES=y
++CONFIG_IP_NF_ARPFILTER=y
++CONFIG_IP_NF_ARP_MANGLE=y
++
++CONFIG_IP6_NF_IPTABLES=y
++CONFIG_IP6_NF_FILTER=y
++CONFIG_IP6_NF_MANGLE=y
++CONFIG_IP6_NF_MATCH_RPFILTER=y
++CONFIG_IP6_NF_RAW=y
++CONFIG_IP6_NF_TARGET_REJECT=y
++# CONFIG_IP6_NF_NAT is not set
++
++CONFIG_NETFILTER_XT_MATCH_BPF=y
++CONFIG_NETFILTER_XT_MATCH_COMMENT=y
++CONFIG_NETFILTER_XT_MATCH_CONNLIMIT=y
++CONFIG_NETFILTER_XT_MATCH_CONNMARK=y
++CONFIG_NETFILTER_XT_MATCH_CONNTRACK=y
++CONFIG_NETFILTER_XT_MATCH_HASHLIMIT=y
++CONFIG_NETFILTER_XT_MATCH_HELPER=y
++CONFIG_NETFILTER_XT_MATCH_IPRANGE=y
++CONFIG_NETFILTER_XT_MATCH_LENGTH=y
++CONFIG_NETFILTER_XT_MATCH_LIMIT=y
++CONFIG_NETFILTER_XT_MATCH_MAC=y
++CONFIG_NETFILTER_XT_MATCH_MARK=y
++CONFIG_NETFILTER_XT_MATCH_OWNER=y
++CONFIG_NETFILTER_XT_MATCH_PKTTYPE=y
++CONFIG_NETFILTER_XT_MATCH_POLICY=y
++CONFIG_NETFILTER_XT_MATCH_QUOTA=y
++CONFIG_NETFILTER_XT_MATCH_SOCKET=y
++CONFIG_NETFILTER_XT_MATCH_STATE=y
++CONFIG_NETFILTER_XT_MATCH_STATISTIC=y
++CONFIG_NETFILTER_XT_MATCH_STRING=y
++CONFIG_NETFILTER_XT_MATCH_TIME=y
++CONFIG_NETFILTER_XT_MATCH_U32=y
++CONFIG_NETFILTER_XT_TARGET_CLASSIFY=y
++CONFIG_NETFILTER_XT_TARGET_CONNMARK=y
++CONFIG_NETFILTER_XT_TARGET_CONNSECMARK=y
++CONFIG_NETFILTER_XT_TARGET_CT=y
++CONFIG_NETFILTER_XT_TARGET_IDLETIMER=y
++CONFIG_NETFILTER_XT_TARGET_MARK=y
++CONFIG_NETFILTER_XT_TARGET_NFLOG=y
++CONFIG_NETFILTER_XT_TARGET_NFQUEUE=y
++CONFIG_NETFILTER_XT_TARGET_SECMARK=y
++CONFIG_NETFILTER_XT_TARGET_TCPMSS=y
++CONFIG_NETFILTER_XT_TARGET_TPROXY=y
++CONFIG_NETFILTER_XT_TARGET_TRACE=y
++
++CONFIG_NET_SCHED=y
++CONFIG_NET_CLS_ACT=y
++CONFIG_NET_CLS_BPF=y
++CONFIG_NET_CLS_U32=y
++CONFIG_NET_CLS_MATCHALL=y
++CONFIG_NET_ACT_BPF=y
++CONFIG_NET_ACT_MIRRED=y
++CONFIG_NET_ACT_POLICE=y
++CONFIG_NET_EMATCH=y
++CONFIG_NET_EMATCH_U32=y
++CONFIG_NET_SCH_HTB=y
++CONFIG_NET_SCH_INGRESS=y
++CONFIG_NET_SCH_TBF=y
++
++# ==============================================================================
++# 8. Input/HID & Android USB Gadget Functions
++# ==============================================================================
++CONFIG_UHID=y
++CONFIG_HIDRAW=y
++CONFIG_HID_GENERIC=y
++CONFIG_LEDS_CLASS_MULTICOLOR=y
++CONFIG_HID_PLAYSTATION=y
++CONFIG_PLAYSTATION_FF=y
++CONFIG_HID_SONY=y
++CONFIG_SONY_FF=y
++CONFIG_HID_WACOM=y
++CONFIG_INPUT_JOYSTICK=y
++CONFIG_JOYSTICK_XPAD=y
++CONFIG_USB_CONFIGFS_F_MIDI=y
++CONFIG_USB_CONFIGFS_RNDIS=y
+-- 
+2.56.1
+

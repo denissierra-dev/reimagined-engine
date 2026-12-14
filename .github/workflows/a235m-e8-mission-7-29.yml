@@ -12,7 +12,7 @@ env:
   CCACHE_SLOPPINESS: file_macro,locale,time_macros,include_file_mtime,include_file_ctime
   CCACHE_NOHASHDIR: "1"
   CCACHE_BASEDIR: /tmp
-  EXPECTED_TREE: "84bc11c46936ad693da4b14a5d2a403fc8be8ed0"
+  EXPECTED_TREE: "87ae106690063f72d16158ce73d878404938d3fc"
 
 jobs:
   build:
@@ -58,7 +58,7 @@ jobs:
           set -euo pipefail
           mkdir -p /tmp/build
           cd /tmp/linux-6.6
-          ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- scripts/kconfig/merge_config.sh -m -O /tmp/build             arch/arm64/configs/defconfig             arch/arm64/configs/khaje-core-a235m.config             arch/arm64/configs/openmodem-a235m.config             arch/arm64/configs/openbluetooth-a235m.config             arch/arm64/configs/openusb-a235m.config             arch/arm64/configs/openpower-a235m.config             arch/arm64/configs/openufs-a23-experimental.config             arch/arm64/configs/a235m-first-boot-diag.config             arch/arm64/configs/a235m-integration.config 2>&1 | tee /tmp/build/merge.log
+          ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- scripts/kconfig/merge_config.sh -m -O /tmp/build             arch/arm64/configs/defconfig             arch/arm64/configs/khaje-core-a235m.config             arch/arm64/configs/openmodem-a235m.config             arch/arm64/configs/openbluetooth-a235m.config             arch/arm64/configs/openusb-a235m.config             arch/arm64/configs/openpower-a235m.config             arch/arm64/configs/openufs-a23-experimental.config             arch/arm64/configs/a235m-first-boot-diag.config             arch/arm64/configs/a235m-integration.config             arch/arm64/configs/khaje-core-a17.config 2>&1 | tee /tmp/build/merge.log
           make O=/tmp/build ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- olddefconfig 2>&1 | tee /tmp/build/olddefconfig.log
           python3 - << 'PY' | tee /tmp/build/config-check.log
           from pathlib import Path
@@ -91,12 +91,23 @@ jobs:
               "CONFIG_TOUCHSCREEN_NOVATEK_NT36672C_FT4_DIAG", "CONFIG_DEBUG_FS", "CONFIG_PINCTRL_MSM",
               "CONFIG_QRTR", "CONFIG_QRTR_SMD", "CONFIG_RMNET", "CONFIG_BT_HCIUART_QCA",
               "CONFIG_MFD_SPMI_PMIC", "CONFIG_REGULATOR_QCOM_SMD_RPM",
+              "CONFIG_SECURITY_SELINUX", "CONFIG_SECURITY_NETWORK", "CONFIG_DEFAULT_SECURITY_SELINUX",
+              "CONFIG_EXT4_FS_SECURITY", "CONFIG_F2FS_FS", "CONFIG_F2FS_FS_SECURITY",
+              "CONFIG_EROFS_FS", "CONFIG_EROFS_FS_SECURITY", "CONFIG_OVERLAY_FS", "CONFIG_FUSE_FS",
+              "CONFIG_BLK_DEV_DM", "CONFIG_DM_VERITY", "CONFIG_DM_CRYPT", "CONFIG_DM_SNAPSHOT",
+              "CONFIG_FS_ENCRYPTION", "CONFIG_FS_ENCRYPTION_INLINE_CRYPT", "CONFIG_FS_VERITY",
+              "CONFIG_BLK_INLINE_ENCRYPTION", "CONFIG_BLK_INLINE_ENCRYPTION_FALLBACK",
+              "CONFIG_DMABUF_HEAPS", "CONFIG_DMABUF_HEAPS_SYSTEM", "CONFIG_DMABUF_HEAPS_CMA",
+              "CONFIG_SYNC_FILE", "CONFIG_ANDROID_BINDER_IPC", "CONFIG_ANDROID_BINDERFS",
+              "CONFIG_PSI", "CONFIG_PM_WAKELOCKS", "CONFIG_UCLAMP_TASK", "CONFIG_UCLAMP_TASK_GROUP",
+              "CONFIG_USERFAULTFD", "CONFIG_CGROUP_MISC", "CONFIG_NAMESPACES", "CONFIG_NET_NS",
+              "CONFIG_UTS_NS", "CONFIG_NF_TABLES", "CONFIG_BPF_JIT_ALWAYS_ON", "CONFIG_ZRAM",
           ]
           req_m = [
               "CONFIG_MFD_S2MU106", "CONFIG_S2MU106_POWER", "CONFIG_CHARGER_HL7132",
               "CONFIG_MFD_OPENPOWER_A23_AUX", "CONFIG_QCOM_IPA", "CONFIG_QCOM_Q6V5_PAS",
           ]
-          req_n = ["CONFIG_SCSI_UFS_CRYPTO", "CONFIG_BLK_INLINE_ENCRYPTION", "CONFIG_DRM_SIMPLEDRM", "CONFIG_FB_SIMPLE"]
+          req_n = ["CONFIG_SCSI_UFS_CRYPTO", "CONFIG_QCOM_ICE", "CONFIG_PM_AUTOSLEEP", "CONFIG_DRM_SIMPLEDRM", "CONFIG_FB_SIMPLE"]
           errs = []
           for k in req_y:
               if cfg.get(k) != "y":
@@ -163,6 +174,13 @@ jobs:
           nm "$out/vmlinux" | grep -q ' qcom_adreno_smmu_sm6225_reset$'
           nm "$out/vmlinux" | grep -q ' qcom_adreno_smmu_sm6225_alloc_context_bank$'
           nm "$out/vmlinux" | grep -q ' qcom_adreno_smmu_sm6225_write_s2cr$'
+          nm "$out/vmlinux" | grep -q ' selinux_init$'
+          nm "$out/vmlinux" | grep -q ' init_f2fs_fs$'
+          nm "$out/vmlinux" | grep -q ' erofs_module_init$'
+          nm "$out/vmlinux" | grep -q ' dm_init$'
+          nm "$out/vmlinux" | grep -q ' system_heap_create$'
+          nm "$out/vmlinux" | grep -q ' psi_init$'
+          nm "$out/vmlinux" | grep -q ' pm_wake_lock$'
           for f in arch/arm64/boot/Image arch/arm64/boot/Image.gz vmlinux System.map \
                    Module.symvers modules.order modules.builtin .config \
                    arch/arm64/boot/dts/qcom/sm6225-samsung-a235m.dtb \
