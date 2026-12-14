@@ -1,0 +1,26 @@
+From 0719a8b5d67aaee5eb99a4877412ba9e6ba1b346 Mon Sep 17 00:00:00 2001
+From: Khaje Core E8 CI <khaje-core-ci@localhost>
+Date: Mon, 14 Dec 2026 14:33:06 -0600
+Subject: [PATCH 9206/9207] gpu: trace: expose CONFIG_TRACE_GPU_MEM prompt for
+ Android gpuservice
+
+---
+ drivers/gpu/trace/Kconfig | 5 ++++-
+ 1 file changed, 4 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/gpu/trace/Kconfig b/drivers/gpu/trace/Kconfig
+index c24e9edd0..fd6ff87d6 100644
+--- a/drivers/gpu/trace/Kconfig
++++ b/drivers/gpu/trace/Kconfig
+@@ -1,4 +1,7 @@
+ # SPDX-License-Identifier: GPL-2.0-only
+ 
+ config TRACE_GPU_MEM
+-	bool
++	bool "Enable GPU memory usage tracepoints"
++	help
++	  Enable the gpu_mem_total tracepoint required by Android gpuservice
++	  and VINTF FCM 202404 compatibility.
+-- 
+2.56.1
+

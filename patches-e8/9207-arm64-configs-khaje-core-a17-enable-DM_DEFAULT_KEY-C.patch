@@ -1,0 +1,46 @@
+From c4e5bbdc8aeb874645d69c9450dc3ebe50e0e2a0 Mon Sep 17 00:00:00 2001
+From: Khaje Core E8 CI <khaje-core-ci@localhost>
+Date: Mon, 14 Dec 2026 14:33:06 -0600
+Subject: [PATCH 9207/9207] arm64: configs: khaje-core-a17: enable
+ DM_DEFAULT_KEY, CPU_FREQ_TIMES, UID_SYS_STATS, TRACE_GPU_MEM
+
+---
+ arch/arm64/configs/khaje-core-a17.config | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/arch/arm64/configs/khaje-core-a17.config b/arch/arm64/configs/khaje-core-a17.config
+index be359ef33..4b6c4bbd9 100644
+--- a/arch/arm64/configs/khaje-core-a17.config
++++ b/arch/arm64/configs/khaje-core-a17.config
+@@ -127,6 +127,7 @@ CONFIG_DM_UEVENT=y
+ CONFIG_DM_VERITY=y
+ CONFIG_DM_VERITY_FEC=y
+ CONFIG_DM_CRYPT=y
++CONFIG_DM_DEFAULT_KEY=y
+ CONFIG_DM_SNAPSHOT=y
+ 
+ CONFIG_FS_ENCRYPTION=y
+@@ -170,6 +171,7 @@ CONFIG_DMABUF_SYSFS_STATS=y
+ CONFIG_UDMABUF=y
+ CONFIG_SYNC_FILE=y
+ CONFIG_SW_SYNC=y
++CONFIG_TRACE_GPU_MEM=y
+ # CONFIG_DRM_VGEM is not set
+ 
+ # ==============================================================================
+@@ -212,10 +214,12 @@ CONFIG_NO_HZ=y
+ CONFIG_SCHED_DEBUG=y
+ CONFIG_CPU_FREQ=y
+ CONFIG_CPU_FREQ_STAT=y
++CONFIG_CPU_FREQ_TIMES=y
+ CONFIG_TASKSTATS=y
+ CONFIG_TASK_DELAY_ACCT=y
+ CONFIG_TASK_XACCT=y
+ CONFIG_TASK_IO_ACCOUNTING=y
++CONFIG_UID_SYS_STATS=y
+ 
+ # ==============================================================================
+ # 7. Networking, Netfilter, XFRM & Traffic Control (AOSP android-base.config)
+-- 
+2.56.1
+

@@ -12,7 +12,7 @@ env:
   CCACHE_SLOPPINESS: file_macro,locale,time_macros,include_file_mtime,include_file_ctime
   CCACHE_NOHASHDIR: "1"
   CCACHE_BASEDIR: /tmp
-  EXPECTED_TREE: "3b01270bb7963fa84ed44184e4bc4e707edb2103"
+  EXPECTED_TREE: "9a7b47c44c803a18649bf5452faf24e400251fce"
 
 jobs:
   build:
@@ -94,12 +94,13 @@ jobs:
               "CONFIG_SECURITY_SELINUX", "CONFIG_SECURITY_NETWORK", "CONFIG_DEFAULT_SECURITY_SELINUX",
               "CONFIG_EXT4_FS_SECURITY", "CONFIG_F2FS_FS", "CONFIG_F2FS_FS_SECURITY",
               "CONFIG_EROFS_FS", "CONFIG_EROFS_FS_SECURITY", "CONFIG_OVERLAY_FS", "CONFIG_FUSE_FS",
-              "CONFIG_BLK_DEV_DM", "CONFIG_DM_VERITY", "CONFIG_DM_CRYPT", "CONFIG_DM_SNAPSHOT",
+              "CONFIG_BLK_DEV_DM", "CONFIG_DM_VERITY", "CONFIG_DM_CRYPT", "CONFIG_DM_DEFAULT_KEY", "CONFIG_DM_SNAPSHOT",
               "CONFIG_FS_ENCRYPTION", "CONFIG_FS_ENCRYPTION_INLINE_CRYPT", "CONFIG_FS_VERITY",
               "CONFIG_BLK_INLINE_ENCRYPTION", "CONFIG_BLK_INLINE_ENCRYPTION_FALLBACK",
               "CONFIG_DMABUF_HEAPS", "CONFIG_DMABUF_HEAPS_SYSTEM", "CONFIG_DMABUF_HEAPS_CMA",
-              "CONFIG_SYNC_FILE", "CONFIG_ANDROID_BINDER_IPC", "CONFIG_ANDROID_BINDERFS",
+              "CONFIG_SYNC_FILE", "CONFIG_TRACE_GPU_MEM", "CONFIG_ANDROID_BINDER_IPC", "CONFIG_ANDROID_BINDERFS",
               "CONFIG_PSI", "CONFIG_PM_WAKELOCKS", "CONFIG_UCLAMP_TASK", "CONFIG_UCLAMP_TASK_GROUP",
+              "CONFIG_CPU_FREQ_TIMES", "CONFIG_UID_SYS_STATS",
               "CONFIG_USERFAULTFD", "CONFIG_CGROUP_MISC", "CONFIG_NAMESPACES", "CONFIG_NET_NS",
               "CONFIG_UTS_NS", "CONFIG_NF_TABLES", "CONFIG_BPF_JIT_ALWAYS_ON", "CONFIG_ZRAM",
           ]
@@ -182,6 +183,10 @@ jobs:
           nm "$out/vmlinux" | grep -q ' psi_init$'
           nm "$out/vmlinux" | grep -q ' pm_wake_lock$'
           ! nm "$out/vmlinux" | grep -q ' vgem_init$'
+          nm "$out/vmlinux" | grep -q ' default_key_ctr$'
+          nm "$out/vmlinux" | grep -q ' cpufreq_times_create_policy$'
+          nm "$out/vmlinux" | grep -q ' proc_uid_sys_stats_init$'
+          grep -qx 'CONFIG_TRACE_GPU_MEM=y' "$out/.config"
           for f in arch/arm64/boot/Image arch/arm64/boot/Image.gz vmlinux System.map \
                    Module.symvers modules.order modules.builtin .config \
                    arch/arm64/boot/dts/qcom/sm6225-samsung-a235m.dtb \
