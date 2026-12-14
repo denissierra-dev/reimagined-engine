@@ -1,0 +1,30 @@
+From 24f6093755293c5b7f08a93d616caad5e99828d3 Mon Sep 17 00:00:00 2001
+From: Khaje Core E8 CI <khaje-core-ci@localhost>
+Date: Mon, 14 Dec 2026 11:18:35 -0600
+Subject: [PATCH 9110/9111] clk: qcom: clk-alpha-pll: skip lock poll in
+ clk_zonda_pll_set_rate when disabled
+
+When dev_pm_opp_set_opp() calls clk_zonda_pll_set_rate() during a6xx_pm_resume() before clk_bulk_prepare_enable(), gpu_cc_pll0 is still in OFF/STANDBY state. Polling wait_for_pll_enable_lock() while the PLL is disabled triggers a spurious WARN_ON('gpu_cc_pll0 failed to enable!').
+
+Return 0 after programming PLL_ALPHA_VAL and PLL_L_VAL when !clk_trion_pll_is_enabled(hw), matching Samsung 4.19.157 clk_zonda_pll_set_rate() and Linux 6.6 clk_alpha_pll_update_latch(). Live DVFS transitions while the PLL is enabled retain full lock polling.
+---
+ drivers/clk/qcom/clk-alpha-pll.c | 3 +++
+ 1 file changed, 3 insertions(+)
+
+diff --git a/drivers/clk/qcom/clk-alpha-pll.c b/drivers/clk/qcom/clk-alpha-pll.c
+index 1f168da91..a0b27d8cd 100644
+--- a/drivers/clk/qcom/clk-alpha-pll.c
++++ b/drivers/clk/qcom/clk-alpha-pll.c
+@@ -2204,6 +2204,9 @@ static int clk_zonda_pll_set_rate(struct clk_hw *hw, unsigned long rate,
+ 	regmap_write(pll->clkr.regmap, PLL_ALPHA_VAL(pll), a);
+ 	regmap_write(pll->clkr.regmap, PLL_L_VAL(pll), l);
+ 
++	if (!clk_trion_pll_is_enabled(hw))
++		return 0;
++
+ 	/* Wait before polling for the frequency latch */
+ 	udelay(5);
+ 
+-- 
+2.56.1
+

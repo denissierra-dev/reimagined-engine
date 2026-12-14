@@ -12,7 +12,7 @@ env:
   CCACHE_SLOPPINESS: file_macro,locale,time_macros,include_file_mtime,include_file_ctime
   CCACHE_NOHASHDIR: "1"
   CCACHE_BASEDIR: /tmp
-  EXPECTED_TREE: "52e2c510c7f41327fbf4d4c124ba39a4856c0803"
+  EXPECTED_TREE: "84bc11c46936ad693da4b14a5d2a403fc8be8ed0"
 
 jobs:
   build:
@@ -135,6 +135,7 @@ jobs:
             qcom/sm6225-samsung-a235m-e8-dut-gpu-ctrl.dtb \
             qcom/sm6225-samsung-a235m-e8-dut-gpu-smmu-probe.dtb \
             qcom/sm6225-samsung-a235m-e8-dut-gpu-probe-320mhz.dtb \
+            qcom/sm6225-samsung-a235m-e8-dut-gpu-dvfs.dtb \
             qcom/openufs-a23-experimental.dtb 2>&1 | tee /tmp/build/build.log
           ccache -s | tee /tmp/build/ccache.log
 
@@ -174,6 +175,7 @@ jobs:
                    arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-e8-dut-gpu-ctrl.dtb \
                    arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-e8-dut-gpu-smmu-probe.dtb \
                    arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-e8-dut-gpu-probe-320mhz.dtb \
+                   arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-e8-dut-gpu-dvfs.dtb \
                    arch/arm64/boot/dts/qcom/openufs-a23-experimental.dtb; do
             test -s "$out/$f"
           done
@@ -286,6 +288,7 @@ jobs:
             qcom/sm6225-samsung-a235m-e8-dut-gpu-ctrl.dtb \
             qcom/sm6225-samsung-a235m-e8-dut-gpu-smmu-probe.dtb \
             qcom/sm6225-samsung-a235m-e8-dut-gpu-probe-320mhz.dtb \
+            qcom/sm6225-samsung-a235m-e8-dut-gpu-dvfs.dtb \
             qcom/openufs-a23-experimental.dtb; do
             name="$(basename "$dtb" .dtb)"
             make O=/tmp/dt-build ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- -j"$(nproc)"               CHECK_DTBS=y "$dtb" 2>&1 | tee "$GITHUB_WORKSPACE/schema-logs/dtbs-$name.log"

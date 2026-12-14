@@ -1,0 +1,67 @@
+From ebeff0f91d14e84865f66e6661a4a0b3ddca1f5e Mon Sep 17 00:00:00 2001
+From: Khaje Core E8 CI <khaje-core-ci@localhost>
+Date: Mon, 14 Dec 2026 11:18:35 -0600
+Subject: [PATCH 9111/9111] arm64: dts: qcom: add SM-A235M E8-DUT-GPU-DVFS DT
+ with 6 Samsung OPPs
+
+Adds staged E8-DUT-GPU-DVFS DT enabling all six unmodified Samsung Adreno 610 OPPs (320, 465, 600, 785, 1025, 1114.8 MHz) while preserving GPU-CTRL, GPU-SMMU-PROBE, and GPU-PROBE-320MHZ DTs untouched.
+---
+ arch/arm64/boot/dts/qcom/Makefile             |  1 +
+ .../sm6225-samsung-a235m-e8-dut-gpu-dvfs.dts  | 33 +++++++++++++++++++
+ 2 files changed, 34 insertions(+)
+ create mode 100644 arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-e8-dut-gpu-dvfs.dts
+
+diff --git a/arch/arm64/boot/dts/qcom/Makefile b/arch/arm64/boot/dts/qcom/Makefile
+index 611a47695..9de0aeb07 100644
+--- a/arch/arm64/boot/dts/qcom/Makefile
++++ b/arch/arm64/boot/dts/qcom/Makefile
+@@ -210,6 +210,7 @@ dtb-$(CONFIG_ARCH_QCOM)	+= sm6225-samsung-a235m-e8-dut-ft1.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= sm6225-samsung-a235m-e8-dut-gpu-ctrl.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= sm6225-samsung-a235m-e8-dut-gpu-smmu-probe.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= sm6225-samsung-a235m-e8-dut-gpu-probe-320mhz.dtb
++dtb-$(CONFIG_ARCH_QCOM)	+= sm6225-samsung-a235m-e8-dut-gpu-dvfs.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= openufs-a23-experimental.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= sm6350-sony-xperia-lena-pdx213.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= sm6375-sony-xperia-murray-pdx225.dtb
+diff --git a/arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-e8-dut-gpu-dvfs.dts b/arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-e8-dut-gpu-dvfs.dts
+new file mode 100644
+index 000000000..511ac6049
+--- /dev/null
++++ b/arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-e8-dut-gpu-dvfs.dts
+@@ -0,0 +1,33 @@
++// SPDX-License-Identifier: GPL-2.0
++/*
++ * Samsung Galaxy A23 4G (SM-A235M, Khaje / SM6225)
++ * Mission 7.40.4 — E8-DUT-GPU-DVFS Device Tree
++ *
++ * Builds strictly on E8-DUT-GPU-SMMU-PROBE and enables &gmu_wrapper and &gpu
++ * with the six unmodified Samsung stock Adreno 610 OPPs inherited from
++ * sm6225.dtsi (zero overclock, zero undervolt):
++ *   320.0 MHz (low_svs,    4,376,000 kB/s)
++ *   465.0 MHz (svs,        6,144,000 kB/s)
++ *   600.0 MHz (svs_plus,   8,136,000 kB/s)
++ *   785.0 MHz (nom,       12,440,000 kB/s)
++ *  1025.0 MHz (turbo,     14,432,000 kB/s)
++ *  1114.8 MHz (turbo_plus,16,736,000 kB/s)
++ *
++ * Preserves frozen GPU-CTRL, GPU-SMMU-PROBE, and GPU-PROBE-320MHZ DTs untouched.
++ */
++
++/dts-v1/;
++
++#include "sm6225-samsung-a235m-e8-dut-gpu-smmu-probe.dts"
++
++/ {
++	model = "Samsung Galaxy A23 4G (SM-A235M, E8-DUT-GPU-DVFS)";
++};
++
++&gmu_wrapper {
++	status = "okay";
++};
++
++&gpu {
++	status = "okay";
++};
+-- 
+2.56.1
+
