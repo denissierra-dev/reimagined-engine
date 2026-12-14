@@ -12,7 +12,7 @@ env:
   CCACHE_SLOPPINESS: file_macro,locale,time_macros,include_file_mtime,include_file_ctime
   CCACHE_NOHASHDIR: "1"
   CCACHE_BASEDIR: /tmp
-  EXPECTED_TREE: "87ae106690063f72d16158ce73d878404938d3fc"
+  EXPECTED_TREE: "3b01270bb7963fa84ed44184e4bc4e707edb2103"
 
 jobs:
   build:
@@ -107,7 +107,7 @@ jobs:
               "CONFIG_MFD_S2MU106", "CONFIG_S2MU106_POWER", "CONFIG_CHARGER_HL7132",
               "CONFIG_MFD_OPENPOWER_A23_AUX", "CONFIG_QCOM_IPA", "CONFIG_QCOM_Q6V5_PAS",
           ]
-          req_n = ["CONFIG_SCSI_UFS_CRYPTO", "CONFIG_QCOM_ICE", "CONFIG_PM_AUTOSLEEP", "CONFIG_DRM_SIMPLEDRM", "CONFIG_FB_SIMPLE"]
+          req_n = ["CONFIG_SCSI_UFS_CRYPTO", "CONFIG_QCOM_ICE", "CONFIG_PM_AUTOSLEEP", "CONFIG_DRM_SIMPLEDRM", "CONFIG_FB_SIMPLE", "CONFIG_DRM_VGEM"]
           errs = []
           for k in req_y:
               if cfg.get(k) != "y":
@@ -181,6 +181,7 @@ jobs:
           nm "$out/vmlinux" | grep -q ' system_heap_create$'
           nm "$out/vmlinux" | grep -q ' psi_init$'
           nm "$out/vmlinux" | grep -q ' pm_wake_lock$'
+          ! nm "$out/vmlinux" | grep -q ' vgem_init$'
           for f in arch/arm64/boot/Image arch/arm64/boot/Image.gz vmlinux System.map \
                    Module.symvers modules.order modules.builtin .config \
                    arch/arm64/boot/dts/qcom/sm6225-samsung-a235m.dtb \

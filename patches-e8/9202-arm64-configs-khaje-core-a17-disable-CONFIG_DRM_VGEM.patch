@@ -1,0 +1,26 @@
+From cd91b553a1792775a3af8e7000953652a9a4b6ac Mon Sep 17 00:00:00 2001
+From: Khaje Core E8 CI <khaje-core-ci@localhost>
+Date: Mon, 14 Dec 2026 13:32:18 -0600
+Subject: [PATCH] arm64: configs: khaje-core-a17: disable CONFIG_DRM_VGEM to
+ preserve drm/msm minor 0
+
+---
+ arch/arm64/configs/khaje-core-a17.config | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/arch/arm64/configs/khaje-core-a17.config b/arch/arm64/configs/khaje-core-a17.config
+index 6b38574cd..be359ef33 100644
+--- a/arch/arm64/configs/khaje-core-a17.config
++++ b/arch/arm64/configs/khaje-core-a17.config
+@@ -170,7 +170,7 @@ CONFIG_DMABUF_SYSFS_STATS=y
+ CONFIG_UDMABUF=y
+ CONFIG_SYNC_FILE=y
+ CONFIG_SW_SYNC=y
+-CONFIG_DRM_VGEM=y
++# CONFIG_DRM_VGEM is not set
+ 
+ # ==============================================================================
+ # 6. Binder IPC, Cgroups, PSI, Scheduler & Power Management
+-- 
+2.56.1
+
