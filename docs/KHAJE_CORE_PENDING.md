@@ -461,19 +461,14 @@ Khaje Core permanece estrictamente en **estado experimental offline**. Ningún c
   - Regresión completa A17-2 GCC (`6.6.163-00085-gb4005532f5a0`): `8/8` subsistemas **PASS** sin regresiones.
   - `DM_DEFAULT_KEY` + `blk-crypto-fallback` (RAM-only, `v2` `aes-xts-plain64`, rechazo `wrappedkey_v0` y clave inválida): **PASS**.
   - `UID_SYS_STATS` (`uid_cputime`, `uid_io` con `syscfs`, `uid_procstat`): **PASS**.
-- **Pendiente para cerrar `DUT-INCOMPLETE` → `DUT-GO` en A17-3:**
-  1. **`CPU_FREQ_TIMES`:** Habilitar el driver/nodo DT `qcom-cpufreq-hw` (OSM/EPSS) para `SM6225` (actualmente `cpu0..7` carecen de `/sys/devices/system/cpu/cpu0/cpufreq`, por lo que `/proc/self/time_in_state` permanece vacío). Requiere autorización explícita para modificar el DTB congelado.
-  2. **`TRACE_GPU_MEM`:** Habilitar `CONFIG_FTRACE` / `CONFIG_TRACING` en `khaje-core-a17.config` (exponiendo `tracefs`) e instrumentar el productor `trace_gpu_mem_total()` en `drivers/gpu/drm/msm/` (actualmente `0` productores in-tree en Linux `6.6.163`).
-  3. **Seguimiento Clang/LLVM:** Verificar el resultado final de CI Run [`49420831716`](https://github.com/denissierra-dev/reimagined-engine/actions/runs/49420831716) (`CFI_CLANG` + `SHADOW_CALL_STACK`) y contrastar su `.config` contra `compatibility_matrix.202404.xml`.
-  4. **Seguridad / Almacenamiento:** Mantener `QCOM_ICE` y `SCSI_UFS_CRYPTO` deshabilitados y `userdata` intacta hasta que se autorice la fase de arranque Android con OpenAndroid-A23.
+- **Estado al cierre de la revisión A17-2 (histórico):** `CPU_FREQ_TIMES` y `TRACE_GPU_MEM` quedaban incompletos en el kernel congelado E8. El trabajo de A17-3 preparó un DTS CPUFreq separado y productor DRM/MSM; ver el estado actual y las compuertas pendientes en la sección A17-3 al final de este informe. El DTS congelado no se modifica.
 
 
-## A17-3 pendientes de verificación offline / integración
+## A17-3 — estado real y pendientes (2026-12-15)
 
-1. Obtener LUT CPUFreq original SM6225 en ambos dominios desde stock (lectura debug/driver o evidencia kernel 4.19) y comparar todas las frecuencias decodificadas por qcom-cpufreq-hw. Confirmar `scaling_available_frequencies`, policy y `/proc/self/time_in_state`; mantener el DTS experimental aislado.
-2. Compilar el productor DRM/MSM y verificar alloc/free, varios handles al mismo BO, varios DRM files/contextos del mismo PID, PRIME import compartido y evento final `size=0`; comprobar que snapshots PID agregados no pisan subtotales.
-3. Ejecutar CI Clang y GCC después de comprobar `EXPECTED_TREE=0904368cf6e08485dbece9dc00c5c0fb8867d61a`; conservar logs `vmlinux.nm` y validar DTB A17 CPUFreq como artefacto separado. CI `49420831716` original falló en validación (74), sin artifacts; no relanzado.
-4. Coordinar con OpenAndroid-A23: tracefs + `gpu_mem_total` agregado por PID y semántica size=0; interfaz CPUFreq y `time_in_state`; integración de consumidores gpuservice/HAL sin tocar sus archivos.
-5. No flashear ni reiniciar antes de revisión explícita. Preservar freezes, mantener `userdata` intacta y `QCOM_ICE`/`SCSI_UFS_CRYPTO` off.
-
-- La serie `9201–9210` ya se comprobó por reconstrucción exacta contra `EXPECTED_TREE`; falta reejecutar CI para obtener artefactos GCC/Clang y conservar `vmlinux.nm`.
+- **Offline implementado:** patches `9208–9213` sobre la serie base `9201–9207`; `git am` de `9201–9213` reproduce `EXPECTED_TREE=a0168fdea5540240994c7a77ab189ed3b8f03036`. Kernel HEAD `2cf39cf8c`; CI HEAD `04fd343`.
+- **CI completado:** GCC `49467366397`, Clang `49467385056` y GCC `devicetree` PASS. Artifacts conservados bajo `first-boot/mission-a17-3/ci-artifacts/`: GCC `1,268/1,268` SHA; Clang `1,254/1,254` SHA; configuración, símbolos, `1,236` módulos y DTB CPUFreq separados verificados. Corrida Clang anterior `49460721237` no se considera artifact completo porque el uploader omitió `.config`; fix `include-hidden-files: true` validado por rerun.
+- **CPUFreq DUT:** conectar el teléfono y adquirir primero evidencia Stock solo lectura de dominios, sysfs policy, límites, governors, frecuencias y estadísticas. Comparar frecuencias visibles del candidato; si no hay interfaz segura de filas LUT, no declarar equivalencia de índices/fuentes/multiplicadores/voltajes.
+- **GPU runtime:** aún por probar handles/contextos, múltiples DRM files, DMA-BUF import/export y sharing entre PIDs, cierre concurrente, snapshots ordenados y cero final contra gpuservice. La métrica global implementada es tamaño virtual por identidad GEM/DMA-BUF, no páginas físicas residentes; wrappers DMA-BUF distintos que aliasen páginas no tienen identidad universal deducible.
+- **Próximo gate:** CI y artifacts ya revisados; pedir conexión del teléfono para preflight y lectura Stock en solo lectura. El flasheo requiere autorización expresa por separado. No editar OpenAndroid-A23; su handoff Khaje documenta los requisitos de tracefs/gpuservice y CPUFreq.
+- **Restricciones persistentes:** no tocar `userdata` ni `SUPER`; UFS solo lectura; `QCOM_ICE`/`SCSI_UFS_CRYPTO` deshabilitados; candidatos congelados intactos; al final de cualquier prueba autorizada, restaurar Stock y verificar `8/8 EXACT MATCH`.

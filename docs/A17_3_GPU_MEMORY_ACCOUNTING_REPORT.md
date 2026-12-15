@@ -1,0 +1,53 @@
+# A17-3 — Auditoría GPU Memory Accounting (DRM/MSM)
+
+**Fecha de corte:** 2026-12-15
+**Estado:** auditoría estática corregida y compilada/verificada por CI GCC y Clang; pruebas de runtime y validación AOSP gpuservice en DUT pendientes.
+**Kernel candidate:** commits `96070ec81` and `2cf39cf8c`; patches reproducibles `9212–9213`; tree `a0168fdea5540240994c7a77ab189ed3b8f03036`.
+
+## Contrato de snapshots
+
+El evento `gpu_mem_total(gpu_id, pid, size)` representa snapshots de bytes de asignaciones virtuales GPU. Para `pid > 0`, cada valor es el total de objetos GEM atribuidos a ese proceso. Si el mismo backing buffer está compartido entre procesos, cada proceso recibe su atribución completa (contabilidad atribuida, no física global). Para `pid=0`, este candidato emite el tamaño virtual global de identidades de backing únicas: el mismo GEM/DMA-BUF suma una vez aunque tenga múltiples handles, DRM files, contextos o importadores.
+
+Esto difiere del contador global del productor ACK de referencia, que actualiza el total mediante `get_pages()/put_pages()` y por ello aproxima páginas residentes. El encabezado del tracepoint ACK documenta `size` como tamaño virtual; AOSP gpuservice mantiene snapshots por `(gpu_id,pid)` y elimina la entrada cuando recibe tamaño cero. El contrato corregido evita presentar páginas residentes globales junto a bytes virtuales por proceso bajo un mismo evento como si tuvieran igual semántica. El global de este candidato **no** representa RAM física residente ni un total de memoria física del sistema.
+
+La implementación ACK enlazada mantiene `ctx_mem` en `drm_file->driver_priv` y emite el valor de ese contexto con el PID del archivo. Como el mapa AOSP conserva un solo valor por `(gpu_id,pid)`, varios `drm_file`/contextos del mismo PID pueden reemplazar snapshots entre sí. El diseño de este candidato mueve el acumulado a una tabla por `struct pid` en el dispositivo para que cada evento sea el total del proceso.
+
+## Ciclo de vida y concurrencia revisados en código
+
+- **Identidad:** GEM nativo usa `drm_gem_object *`; GEM importado usa `dma_buf *`. Así varios wrappers creados por imports del mismo DMA-BUF, incluso desde distintos `drm_file`, se deduplican por backing.
+- **Vida de DMA-BUF:** la asignación de accounting retiene su propio `get_dma_buf()` y lo libera con `dma_buf_put()` al desaparecer el último handle observado. Las rutas de error liberan la referencia adquirida.
+- **Múltiples contextos/archivos del mismo PID:** owner por `struct pid *` dentro de la asignación, con contador de handles; la suma por proceso cambia solo al primer handle y al último close para esa identidad.
+- **Objetos compartidos entre PIDs:** cada `struct pid` mantiene su atribución virtual completa; el total global único aumenta una sola vez. PID se retiene con `get_pid()` mientras el registro existe, así que reutilización numérica de PID no fusiona procesos distintos.
+- **Cierres concurrentes y orden:** la actualización de listas, referencias, contadores y llamadas tracepoint queda bajo `gpu_mem_lock`. El orden de snapshots sigue el orden serializado de cambios. Se detectan cierres sin owner/handles y discrepancias de tamaño con `WARN_ON_ONCE`; los decrementos validan el saldo y el global satura a cero ante inconsistencia en vez de producir underflow.
+- **Liberación:** al último handle del PID se emite snapshot del PID, incluso `size=0`, y se libera la referencia PID; al último handle global se emite snapshot `pid=0` y se libera DMA-BUF/list record.
+- **Cierre inválido:** si no hay allocation/owner o un contador de handles está a cero, se advierte y sale sin tocar ninguno de los contadores; no se aplica el decremento global tras un close no emparejado (patch 9213).
+- **Errores de memoria:** records se reservan antes de publicar el nuevo snapshot; si falla una reserva, se revierten registros/referencias y no se aplica una atribución parcial.
+
+La deduplicación opera por identidad del mismo objeto GEM o del mismo objeto `dma_buf`. Si un exporter externo crea dos objetos DMA-BUF distintos que aliasan páginas físicas idénticas, el kernel no ofrece una identidad universal portable para probar que son el mismo backing; el contador global reporta identidades virtuales únicas conocidas, no hace inspección de páginas físicas. Ese caso queda explícito como límite de la métrica y requiere validar los exporters concretos usados por Android.
+
+El alcance corresponde a handles DRM observados por `msm_gem_open/close`; un DMA-BUF exportado y conservado externamente después de cerrar el último handle GEM no se sigue como “uso del PID original”. Esto coincide con el modelo de ownership por handles del productor ACK de referencia, pero debe confirmarse en integración. Tracefs puede perder eventos si el consumidor desborda su buffer; gpuservice debe validar disponibilidad y errores del pipeline.
+
+## Diferencia entre bytes atribuidos y memoria física
+
+`obj->size` mide el tamaño virtual del objeto GPU. No demuestra que sus páginas estén residentes, físicamente únicas o presentes simultáneamente en RAM. El valor positivo por PID puede repetirse para cada proceso que importe el objeto; esa repetición es intencional para atribución Android. El valor global `pid=0` deduplica la identidad GEM/DMA-BUF y no suma esas atribuciones por proceso. Aun así, “único global virtual” no equivale a medición de páginas residentes o de backing físico exacto; el nombre `total` es legado del tracepoint y el contrato queda documentado explícitamente.
+
+## Estado de validación y siguientes pruebas
+
+Los cambios compilaron localmente como `msm_gem.o`/`msm_drv.o` con el `.config` de build heredado; esa configuración no tenía `FTRACE/TRACING`, por lo que solo prueba compilación del objeto y no valida las opciones de trace. Después, GCC run `49467366397` y Clang run `49467385056` reconstruyeron `EXPECTED_TREE=a0168fdea5540240994c7a77ab189ed3b8f03036`; ambos artifacts contienen `CONFIG_TRACE_GPU_MEM=y`, `CONFIG_TRACING=y`, `CONFIG_FTRACE=y`, `msm_gem_open/close` y pasan localmente SHA256. Esto acredita compilación, no runtime. Runtime queda pendiente: múltiples contextos/file descriptors, DMA-BUF compartido entre archivos y procesos, liberación concurrente, reutilización PID, snapshots monotónicos/ordenados, cero al liberar y comparación contra gpuservice.
+
+El primer artifact Clang (`49460721237`) omitió `.config` durante la subida aunque el manifiesto lo incluía. Se corrigió `upload-artifact` para incluir archivos ocultos; el artifact de la corrida final `49467385056` incluye `.config` y su manifiesto SHA se verifica completo. El anterior se conserva como evidencia histórica con esa limitación.
+
+## Requisitos de integración para OpenAndroid-A23
+
+- Montar tracefs y verificar que `gpu_mem/gpu_mem_total` está registrado con el kernel y producer DRM/MSM; confirmar que gpuservice puede consumirlo con la política SELinux correspondiente.
+- El evento por PID es un snapshot completo agregado de todos sus DRM files/contexts. El consumidor AOSP indexa por `(gpu_id,pid)`, por lo que un valor parcial de contexto podría reemplazar el total; `size=0` al último GEM close debe retirar la entrada del proceso.
+- Tratar `pid=0` como la métrica global virtual deduplicada del dispositivo. No sumarla a memoria física ni a las atribuciones por proceso; la atribución compartida por proceso puede sumar el mismo DMA-BUF en más de un PID intencionalmente.
+- Para CPUFreq, enumerar políticas y frecuencias exportadas por sysfs únicamente tras el registro exitoso de `qcom-cpufreq-hw`; leer `/proc/<pid>/time_in_state` en función de esa tabla activa, sin hardcodear filas LUT.
+
+El handoff Khaje para OpenAndroid-A23 está en `first-boot/mission-a17-2/A17_2_ANDROID_GRAPHICS_HANDOFF.md`. No se modificó el workspace OpenAndroid-A23.
+
+## Referencias primarias
+
+- [ACK DRM/MSM `msm_gem.c`](https://android.googlesource.com/kernel/common/+/77a436c93d10d68201bfd4941d1ca3230dfd1f40/drivers/gpu/drm/msm/msm_gem.c)
+- [AOSP gpuservice GPU memory BPF](https://android.googlesource.com/platform/frameworks/native/+/311ea1b9e8cf457a554c006691b08da848b1f3a6/services/gpuservice/bpfprogs/gpu_mem.c)
+- [ACK GPU memory tracepoint contract](https://android.googlesource.com/kernel/common/+/2414f45b93e884b9be77273fe327d01a08ddd603/include/trace/events/gpu_mem.h)
