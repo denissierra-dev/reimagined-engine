@@ -539,3 +539,7 @@ Se restauraron BOOT/DTBO Stock tras el candidato GCC A17-3 no exponer ADB/ACM. S
 Tres BOOT GCC se prepararon sin recompilar kernel, con E3-G constante: (1) kernel A17-3 + DTB E8 extraído del BOOT A17-2 físicamente probado + initramfs A17-2 validado, SHA b327c508…; (2) mismo kernel/initramfs y DTB CPUFreq A17-3, SHA b58a1eee…; (3) kernel + DTB CPUFreq + initramfs A17-3, SHA 26f078f4…. La tercera imagen reproduce el candidato que no expuso consola. Los tres paquetes pasaron desempaquetado y cmp exacto 3/3. No se flashearon. Preflight completo: first-boot/mission-a17-3-fix1/PREFLIGHT.md.
 
 La recuperación Stock sigue limitada a BOOT/DTBO y al control 8/8. El initramfs diagnóstico deniega reboot; entre etapas que arranquen se requiere Download Mode físico para aplicar el siguiente BOOT. Se solicita autorización para ejecutar esta secuencia escalonada, detenerse ante la primera falla y restaurar Stock.
+
+## A17-3-FIX1 — resultado físico (2026-12-15)
+
+La etapa 1 (kernel GCC A17-3 + DTB E8 conocido + initramfs A17-2) pasó enumeración y comprobaciones básicas. La etapa 2 cambió solo el DTB al CPUFreq A17-3 y no expuso ADB/ACM tras 28 s; se detuvo la secuencia y no se flasheó etapa 3. Esto aísla la falla al DTB CPUFreq habilitado o su interacción con el kernel. Se restauraron BOOT/DTBO y ADB verificó LineageOS 23.2 GSI arrancado sobre kernel 4.19.157-perf, SELinux Enforcing y hashes exactos de ambos bloques. No se repitió 8/8 ni suites completas. Informe: docs/A17_3_FIX1_REPORT.md.

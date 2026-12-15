@@ -4,7 +4,7 @@
 - **Dispositivo objetivo:** Samsung Galaxy A23 4G (`SM-A235M`, S/N `R58T43LK9LJ`, rev 09)
 - **SoC:** Qualcomm Snapdragon 680 (`SM6225` / Khaje)
 - **Kernel base:** Linux `v6.6.163` (`e2bb30811e063ce0db964484357973b855b06572`)
-- **Estado del teléfono al cierre:** **Stock Samsung `4.19.157-perf` restaurado y verificado `8/8 EXACT MATCH`** (`BOOT`, `DTBO`, `6/6` GPT `sda..sdf`, `SELinux Enforcing`, `pstore` vacío).
+- **Estado actual del teléfono:** LineageOS 23.2 GSI arrancado sobre kernel Stock Samsung `4.19.157-perf`; ADB, boot_completed y SELinux Enforcing confirmados. BOOT/DTBO actuales coinciden con respaldos. El 8/8 completo anterior no se repitió tras FIX1.
 - **Estado actual:** SM-A235M restaurado a Stock `4.19.157-perf`, `boot_completed=1`, SELinux Enforcing y `8/8 EXACT MATCH` actual tras recuperación. A17-3 GCC no expuso ADB/ACM después del flash; Stock se restauró y se verificó 8/8. Veredicto de ese candidato `DUT-NO-GO`. A17-3-FIX1 con tres BOOT aislados está preparado, pendiente autorización. No se tocaron ABL, SUPER ni userdata.
 
 ---
@@ -209,3 +209,7 @@ Después del reinicio, durante más de 30 s ADB no enumeró el SM-A235M, `lsusb`
 Tres BOOT GCC se prepararon sin recompilar kernel, con E3-G constante: (1) kernel A17-3 + DTB E8 extraído del BOOT A17-2 físicamente probado + initramfs A17-2 validado, SHA b327c508…; (2) mismo kernel/initramfs y DTB CPUFreq A17-3, SHA b58a1eee…; (3) kernel + DTB CPUFreq + initramfs A17-3, SHA 26f078f4…. La tercera imagen reproduce el candidato que no expuso consola. Los tres paquetes pasaron desempaquetado y cmp exacto 3/3. No se flashearon. Preflight completo: first-boot/mission-a17-3-fix1/PREFLIGHT.md.
 
 La recuperación Stock sigue limitada a BOOT/DTBO y al control 8/8. El initramfs diagnóstico deniega reboot; entre etapas que arranquen se requiere Download Mode físico para aplicar el siguiente BOOT. Se solicita autorización para ejecutar esta secuencia escalonada, detenerse ante la primera falla y restaurar Stock.
+
+## A17-3-FIX1 — resultado físico (2026-12-15)
+
+La etapa 1 (kernel GCC A17-3 + DTB E8 conocido + initramfs A17-2) pasó enumeración y comprobaciones básicas. La etapa 2 cambió solo el DTB al CPUFreq A17-3 y no expuso ADB/ACM tras 28 s; se detuvo la secuencia y no se flasheó etapa 3. Esto aísla la falla al DTB CPUFreq habilitado o su interacción con el kernel. Se restauraron BOOT/DTBO y ADB verificó LineageOS 23.2 GSI arrancado sobre kernel 4.19.157-perf, SELinux Enforcing y hashes exactos de ambos bloques. No se repitió 8/8 ni suites completas. Informe: docs/A17_3_FIX1_REPORT.md.
