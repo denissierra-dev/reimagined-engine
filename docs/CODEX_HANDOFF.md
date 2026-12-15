@@ -1,11 +1,11 @@
 # CODEX HANDOFF — Proyecto Khaje Core A23 (Linux 6.6.163 / Android 16–17)
 
-- **Fecha de transferencia:** 2026-12-15 (`A17-3 GCC candidate empaquetado offline; pendiente autorización de flasheo`)
+- **Fecha de transferencia:** 2026-12-15 (`A17-3 flash gate bloqueado por incompatibilidad DTBO/DTB`)
 - **Dispositivo objetivo:** Samsung Galaxy A23 4G (`SM-A235M`, S/N `R58T43LK9LJ`, rev 09)
 - **SoC:** Qualcomm Snapdragon 680 (`SM6225` / Khaje)
 - **Kernel base:** Linux `v6.6.163` (`e2bb30811e063ce0db964484357973b855b06572`)
 - **Estado del teléfono al cierre:** **Stock Samsung `4.19.157-perf` restaurado y verificado `8/8 EXACT MATCH`** (`BOOT`, `DTBO`, `6/6` GPT `sda..sdf`, `SELinux Enforcing`, `pstore` vacío).
-- **Estado actual de fase:** **A17-2 completada en silicio con veredicto `DUT-INCOMPLETE`** (0 regresiones de hardware, `DM_DEFAULT_KEY` PASS, `UID_SYS_STATS` PASS). A17-3 GCC candidate e initramfs de validación empaquetados y auditados offline; baseline Stock CPUFreq capturado en solo lectura. No se ha reiniciado ni flasheado; solicitar autorización expresa antes de flashear.
+- **Estado actual de fase:** **A17-2 completada en silicio con veredicto `DUT-INCOMPLETE`** (0 regresiones de hardware, `DM_DEFAULT_KEY` PASS, `UID_SYS_STATS` PASS). A17-3 BOOT GCC empaquetado, pero no se flasheó: el DTBO Stock Entry 1 requiere `bolero`, ausente en el DTB candidato, y `fdtoverlay` falla. Stock fue el último estado observado; ADB se desconectó durante el preflight. A17-3 permanece `DUT-INCOMPLETE`.
 
 ---
 
@@ -169,7 +169,7 @@
 - **Almacenamiento en `/mnt/khaje-linux` (`/dev/loop9`):** `74 GiB` totales, `65 GiB` usados, **`9 GiB` libres (`88 %`)** al guardar los dos artifacts finales. Mantener todo bajo `/mnt/khaje-linux` y volver a comprobar espacio antes de descargar o compilar más.
 - **Estado de continuación:** patches `9201–9213`; replay exacto `EXPECTED_TREE=a0168fdea5540240994c7a77ab189ed3b8f03036`; CI GCC/Clang y schemas PASS. Captura Stock CPUFreq obtenida y candidate GCC A17-3 preparado (ver sección A17-3 abajo). Veredicto DUT sigue `DUT-INCOMPLETE`; no se ha autorizado flasheo.
 - **Límites conocidos:** sin interfaz LUT legible segura, no afirmar coincidencia exacta de índices/fuentes/multiplicadores/voltajes; las siete frecuencias sysfs Stock son el baseline. GPU accounting compila y el probe offline cubre dos drm_file/PRIME en un PID, pero faltan validaciones cross-PID, concurrentes, gpuservice y runtime.
-- **Próxima acción:** presentar el preflight final y esperar autorización expresa de flasheo. El candidato usa initramfs A17-2 extendido y no monta particiones físicas UFS. Tras pruebas autorizadas, restaurar BOOT/DTBO Stock y validar `8/8 EXACT MATCH`.
+- **Próxima acción:** preparar/revisar una variante DTB que preserve los nodos/símbolos requeridos por DTBO Entry 1, verificarla offline y empaquetar un BOOT con hash nuevo. No usar la autorización previa para el hash `26f078f4…`: la condición DTBO no se cumplió. Luego solicitar autorización para el nuevo hash antes de cualquier flash.
 - **No repetir** pruebas cerradas (`E8`, `A17-1-FIX1-NOVGEM`, `DM_DEFAULT_KEY` RAM-only, `UID_SYS_STATS`). Mantener `userdata`, SUPER y candidatos congelados intactos; `QCOM_ICE`/`SCSI_UFS_CRYPTO` deshabilitados. Mantener los archivos en `/mnt/khaje-linux`; quedan `8.8 GiB` libres.
 
 ### Preflight final A17-3 (offline, 2026-12-15)
@@ -180,4 +180,5 @@
 - Nuevas herramientas de initramfs: `cpufreq_info`, `cpufreq_load 0|4 1..30`, `gpu_mem_trace status|start|stop|read`, `gpu_mem_account_probe`. Las escrituras de tracefs son solo los controles fijos del evento/tracing y el clear del ring buffer. Sin writes de governor/voltaje ni MMIO.
 - Recuperación, si se autoriza y se flashea únicamente BOOT: restaurar backup BOOT `fdf5835166de0260fe6d7b4ee54fdb82544dda6202a6de43b9444ba52f88274f` y Stock DTBO `9d490f7e2d69d87ed84a59f6d53437a8bc685bfde4f6a822d057af6bfcf98a8b`; comprobar `8/8 EXACT MATCH`, SELinux Enforcing y pstore vacío.
 - Evidencia y logs: `/mnt/khaje-linux/home/KhajeCore-A23/first-boot/mission-a17-3/preflight-a17-3-boot/`; manifiesto permanente `docs/A17_3_SHA256SUMS.txt`. Espacio libre medido: `8.8 GiB`.
-- Gate: solo preflight de preparación completado; DUT `DUT-INCOMPLETE`. Esperar autorización explícita de flasheo. No se realizó ningún flash, reboot, escritura UFS ni avance A17-4.
+- Gate actualizado: `BLOCKED`. La tabla DTBO Stock tiene cuatro entradas; Entry 1 coincide en MSM/board IDs pero el overlay referencia `bolero`. El DTB autorizado no contiene ese símbolo/nodo; aplicar overlay falla incluso con prueba `dtc -@`. Los flags block `ro` no fueron legibles por SELinux y Stock mostró particiones montadas RW. No se flasheó/reinició ni se escribieron particiones. Preflight detallado: `/mnt/khaje-linux/home/KhajeCore-A23/first-boot/mission-a17-3/preflight-physical/DTBO_COMPATIBILITY_GATE.md` y `dtbo-compatibility.log`.
+- Verificación de respaldo: BOOT `96 MiB`, DTBO `8 MiB`; ambos respaldos Stock se verificaron por tamaño y SHA offline. Última lectura live exacta de BOOT/DTBO y GPT: 2026-12-12 (`mission-7.39.19/logs/stock_post_restore_verify.txt`). En esta sesión SELinux bloqueó hashes directos desde KernelSU; teléfono seguía en Stock al último ADB y después se desconectó. No hubo que restaurar porque no se cambió BOOT.

@@ -4,12 +4,12 @@
 
 bce97903be1e1b25fc8df6b9b890d682301c94cbe5580bf8b2aa64e1533bf627  ci-repo/docs/A17_3_CPUFREQ_LUT_REPORT.md
 9b41c165f773b2a5ce0d4ce772dd26c2d02da64f9be733ebd7a715906c7ba4f1  ci-repo/docs/A17_3_GPU_MEMORY_ACCOUNTING_REPORT.md
-abe4cad5586f7a6584db1beb03d91adc0d569ad4ce748bcf8977a29d866cc5c0  ci-repo/docs/A17_3_DUT_VALIDATION_REPORT.md
+9e21eb71c3f37b17f6b7c8a36c77895f4032db36b810bbde612b9263d6b0a249  ci-repo/docs/A17_3_DUT_VALIDATION_REPORT.md
 4c012148a4139fd265fe20cfb24741a56c0f3578994e5ec800121ff16ab03cec  ci-repo/docs/A17_3_CI_COMPARISON.md
-081b682e91b5a498d463d9ab4f94bf165a0cc561a13feb1af1db47c333c640ca  ci-repo/docs/CODEX_HANDOFF.md
+e504e6fabc2e9e078c6c3fe21197464e3b707f19cca1554e1df6ffb48dd4226b  ci-repo/docs/CODEX_HANDOFF.md
 452f0ebfbd09ac9748c5ee36d00122f2ad45d7e5c7d8d7a89ea9b41889fe2ecb  ci-repo/docs/KHAJE_CORE_BUILD_REPORT.md
-2bf2460145ec6dd9ebc1109fb6934d56ca42b1698f71ace238640bd2d67b0156  ci-repo/docs/KHAJE_CORE_PENDING.md
-50df62f7f54a181e69cd1bf26546b0dc7b6ccb5e28a688b88c6ab0736e24bd45  ci-repo/docs/KHAJE_CORE_PROGRESS.md
+fb87d7a18409f57c2100ff4a179b85b8ce51d44352489a7dcce010fa007efea7  ci-repo/docs/KHAJE_CORE_PENDING.md
+de314ff1999ec7cdf6f8ad79c4ee716e88904954a230284a255784109d5499a2  ci-repo/docs/KHAJE_CORE_PROGRESS.md
 c934fc74da1f39277b310eca0b6fd9d79a95c0b2634464379e381c27ce17cd1f  worktrees/ci-repo-e8-ft8a/.github/workflows/a235m-a17-clang-llvm.yml
 6d5d95ec7435478a6216e34d86a21a01e0ab14e2eccfe343c7438aaac0d11f4d  worktrees/ci-repo-e8-ft8a/patches-e8/9208-drm-msm-add-Android-GPU-memory-accounting.patch
 06cf380ab0e5af7a4196d53d93fe2daa0e2dbfea512a90cd46561d8286f2daac  worktrees/ci-repo-e8-ft8a/patches-e8/9209-arm64-dts-qcom-enable-SM6225-CPUFreq-HW-A17-candidate.patch
@@ -60,3 +60,20 @@ b8bc9963a1d789919b91e6e90cc4f66c5ee265796d7c2acde973a99cb8f7009d  first-boot/mis
 f434b0968bb7d8d48a1ad793f7d0367ca72e2809fcad6082670260c86cf2b825  first-boot/mission-a17-3/initramfs-src/cpufreq_diag.h
 3a357875bef527189b71e8b37c6b38d62c9acde1a2bf21286d3fd10519d05e9b  first-boot/mission-a17-3/initramfs-src/tracefs_diag.c
 346bc5ac40434b1a8a19565207d2928349abbfc86af340c5b5f1fe68ff379b60  first-boot/mission-a17-3/initramfs-src/tracefs_diag.h
+0712e25d0cabdcea99394f401dd6671a0a900275fc98826c8139356ec74d39d4  first-boot/mission-a17-3/preflight-physical/DTBO_COMPATIBILITY_GATE.md
+b94bd08695d4cfe71f944d557e6b8fcd1eb69561a26b1d3cb286d35f8d2607f5  first-boot/mission-a17-3/preflight-physical/dtbo-compatibility.log
+6ec62f6f47ba2681e35741828aeb72099f996af3cda7cdf036248facde95ac0f  first-boot/mission-a17-3/preflight-physical/stock-preflight.txt
+362dc0526b4c93490ba0829b00b7b280a7306a7f08a0ef90cdc22a4c2cf5c7e1  first-boot/mission-a17-3/preflight-physical/active-block-state.txt
+15ab31f5d2ee46419526e31d2a047d70a784f2828e0d311d50a9418292388f50  first-boot/mission-a17-3/preflight-physical/block-access-diagnostic.txt
+a2ec47e72f8757e1caead8725777ec616799ba2dacc035342887adf0b164c409  first-boot/mission-a17-3/preflight-physical/alternate-readonly-check.txt
+0cb7ecbc43b5de310e7603ce60b41e49fe007ec401658386f6ceb3ec50ef3efa  first-boot/mission-a17-3/preflight-physical/ksu-no-wrapper-read.txt
+a5940f6b5b69da6477c08757f109315e43f293b06054ea553f74ac236881ddaa  first-boot/mission-a17-3/preflight-physical/dtbo-overlays/index.txt
+6b11eeb573fec3604ee46b35a8cf29729b17d6ca47e88048dbffb81760008620  first-boot/mission-a17-3/preflight-physical/dtbo-overlays/entry0.dtbo
+335ce8fa9fe750301fc9e648a4521ab472d17351482af36eca6047e87f119534  first-boot/mission-a17-3/preflight-physical/dtbo-overlays/entry1.dtbo
+bffdc29a242397830d7c4e06915b1d251f885e2f30bb1dc6eb8b1643eeb838e9  first-boot/mission-a17-3/preflight-physical/dtbo-overlays/entry2.dtbo
+18dac17f68ad320fedd7fd87a289d6a4e199d020df4e6e82bc418107e499470c  first-boot/mission-a17-3/preflight-physical/dtbo-overlays/entry3.dtbo
+60bc2e6b6b62c89130f1d45c76b4df9769c0425e249bd334e9efb0b6c59a95ee  first-boot/mission-a17-3/preflight-physical/entry1.dts
+06b0d38fc200d5433ef467533275e38df7bb826d42cdc73387cd122fca41dd63  first-boot/mission-a17-3/preflight-physical/candidate.dts
+628d395e2734d59be1355541e363b908a0e002643aa5b67691ade528fd59ee9b  first-boot/mission-a17-3/preflight-physical/dtb-a17-with-symbols.dtb
+f4d567dd267730353f5aba81c61d3bd22c2376b8dbf6a227b9274217586541a7  first-boot/mission-a17-3/preflight-physical/dtb-symbol-build.log
+ad759f26981106c70e2127272281d3e4749116e163bc4b30f69dbcae63c812ab  first-boot/mission-a17-3/preflight-physical/dtc-symbol-build.log
