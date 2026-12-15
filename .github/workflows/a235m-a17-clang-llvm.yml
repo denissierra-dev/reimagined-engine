@@ -1,4 +1,4 @@
-name: Khaje Core A235M — A17-2 Independent Clang/LLVM Variant Build
+name: Khaje Core A235M — A17-3 Independent Clang/LLVM Build
 
 on:
   workflow_dispatch:
@@ -15,7 +15,7 @@ env:
 jobs:
   build-clang:
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
 
@@ -48,6 +48,9 @@ jobs:
           git -C /tmp/linux-6.6 am "$GITHUB_WORKSPACE"/patches-e8/*.patch
           actual_tree="$(git -C /tmp/linux-6.6 rev-parse HEAD^{tree})"
           test "$actual_tree" = "$EXPECTED_TREE"
+          git -C /tmp/linux-6.6 log --format='%H %s' v6.6.163..HEAD > "$GITHUB_WORKSPACE/kernel-commits.txt"
+          sha256sum patches-e8/*.patch > "$GITHUB_WORKSPACE/patch-SHA256SUMS.txt"
+          git -C /tmp/linux-6.6 rev-parse HEAD > "$GITHUB_WORKSPACE/kernel-commit.txt"
 
       - name: Resolve Kconfig with Clang/LLVM CFI + SCS variant
         run: |
@@ -93,7 +96,7 @@ jobs:
           set -euo pipefail
           out=/tmp/build-clang
           art="$GITHUB_WORKSPACE/artifacts-clang"
-          mkdir -p "$art/logs" "$art/dtbs"
+          mkdir -p "$art/logs" "$art/dtbs" "$art/modules"
           llvm-nm "$out/vmlinux" > "$out/vmlinux.nm"
           ! grep -q ' vgem_init$' "$out/vmlinux.nm"
           grep -q ' default_key_ctr$' "$out/vmlinux.nm"
@@ -102,19 +105,48 @@ jobs:
           grep -q ' msm_gem_open$' "$out/vmlinux.nm"
           grep -q ' msm_gem_close$' "$out/vmlinux.nm"
           cp "$out/arch/arm64/boot/Image" "$out/arch/arm64/boot/Image.gz" \
-             "$out/.config" "$out/System.map" "$out/Module.symvers" "$art/"
+             "$out/.config" "$out/System.map" "$out/Module.symvers" \
+             "$out/modules.order" "$out/modules.builtin" "$art/"
           cp "$out/vmlinux.nm" "$art/logs/"
           cp "$out/arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-e8-dut-gpu-dvfs.dtb" "$art/dtbs/"
           cp "$out/arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-a17-cpufreq.dtb" "$art/dtbs/"
+          cp "$GITHUB_WORKSPACE/kernel-commits.txt" \
+             "$GITHUB_WORKSPACE/patch-SHA256SUMS.txt" "$art/"
           cp "$out"/*.log "$art/logs/"
+          kernel_release="$(make -s -C /tmp/linux-6.6 O="$out" ARCH=arm64 LLVM=1 LLVM_IAS=1 kernelrelease)"
+          : > "$art/logs/modules.log"
+          while IFS= read -r -d '' f; do
+            readelf -h "$f" > "$out/module-header.tmp"
+            grep -q 'Machine:.*AArch64' "$out/module-header.tmp"
+            vermagic_line="$(modinfo -F vermagic "$f")"
+            vermagic="${vermagic_line%% *}"
+            test "$vermagic" = "$kernel_release"
+            rel="${f#"$out"/}"
+            mkdir -p "$art/modules/$(dirname "$rel")"
+            cp "$f" "$art/modules/$rel"
+            printf '%s | %s | depends=%s\n' "$rel" "$vermagic" \
+              "$(modinfo -F depends "$f")" >> "$art/logs/modules.log"
+          done < <(find "$out" -name '*.ko' -type f -print0 | sort -z)
+          module_count="$(find "$art/modules" -name '*.ko' | wc -l)"
+          test "$module_count" -gt 0
+          {
+            echo "ci_commit=$GITHUB_SHA"
+            echo "kernel_commit=$(cat "$GITHUB_WORKSPACE/kernel-commit.txt")"
+            echo "kernel_tree=$(git -C /tmp/linux-6.6 rev-parse HEAD^{tree})"
+            echo "base_commit=e2bb30811e063ce0db964484357973b855b06572"
+            echo "kernel_release=$kernel_release"
+            echo "modules_count=$module_count"
+            echo "exported_symbols=$(wc -l < "$out/Module.symvers")"
+          } > "$art/BUILD-MANIFEST.txt"
           cd "$art"
           find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
+          sha256sum -c SHA256SUMS > "$out/hash-verify.log"
           cat SHA256SUMS
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: a235m-a17-2-clang-llvm-${{ github.sha }}
+          name: a235m-a17-3-clang-llvm-${{ github.sha }}
           path: artifacts-clang/
           if-no-files-found: warn
           retention-days: 14
