@@ -1,341 +1,181 @@
-name: Khaje Core A235M — Mission 7.39 E8-DUT-FT1 OpenTouch Build & DT Validation
+name: Khaje Core A17-3 — GCC qcom-cpufreq-hw deferred-module candidate
 
 on:
-  push:
-    branches: [ ci/a235m-e8-mission-7.39, ci/a235m-e8-mission-7.39.6, ci/a235m-e8-mission-7.39.11-ft7, ci/a235m-e8-mission-7.39.14-ft8a, ci/a235m-e8-mission-7.39.16-ft9, ci/a235m-e8-mission-7.39.18-ft10 ]
   workflow_dispatch:
 
 env:
-  CCACHE_DIR: ${{ github.workspace }}/.ccache
+  CCACHE_DIR: ${{ github.workspace }}/.ccache-cpufreq-module
   CCACHE_MAXSIZE: 4G
   CCACHE_COMPRESS: "1"
   CCACHE_SLOPPINESS: file_macro,locale,time_macros,include_file_mtime,include_file_ctime
   CCACHE_NOHASHDIR: "1"
   CCACHE_BASEDIR: /tmp
   EXPECTED_TREE: "a0168fdea5540240994c7a77ab189ed3b8f03036"
+  BASE_COMMIT: "e2bb30811e063ce0db964484357973b855b06572"
 
 jobs:
-  build:
+  build-cpufreq-module:
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
 
-      - name: Restore ccache
+      - name: Restore isolated GCC ccache
         uses: actions/cache@v4
         with:
           path: ${{ env.CCACHE_DIR }}
-          key: a235m-gcc-6.6.163-${{ github.run_id }}
+          key: a235m-gcc-cpufreq-module-6.6.163-${{ github.run_id }}
           restore-keys: |
+            a235m-gcc-cpufreq-module-6.6.163-
             a235m-gcc-6.6.163-
-            ccache-khaje-6.6.163-arm64-
 
-      - name: Install ARM64 cross-toolchain and build tools
+      - name: Install ARM64 toolchain and module inspection tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends             gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu ccache             bc bison flex libssl-dev libelf-dev dwarves             device-tree-compiler cpio kmod rsync xz-utils git
+          sudo apt-get install -y --no-install-recommends \
+            gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu ccache \
+            bc bison flex libssl-dev libelf-dev dwarves device-tree-compiler \
+            cpio kmod rsync xz-utils git
           ccache -z
 
-      - name: Reconstruct exact E8 integrated source on Linux v6.6.163
+      - name: Reconstruct and verify the unchanged A17-3 kernel tree
         run: |
           set -euo pipefail
-          git clone --depth 1 --branch v6.6.163             https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git /tmp/linux-6.6
-          test "$(git -C /tmp/linux-6.6 rev-parse HEAD)" = e2bb30811e063ce0db964484357973b855b06572
-          git -C /tmp/linux-6.6 config user.name 'Khaje Core E8 CI'
+          git clone --depth 1 --branch v6.6.163 \
+            https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git /tmp/linux-6.6
+          test "$(git -C /tmp/linux-6.6 rev-parse HEAD)" = "$BASE_COMMIT"
+          git -C /tmp/linux-6.6 config user.name 'Khaje Core A17-3 module CI'
           git -C /tmp/linux-6.6 config user.email 'khaje-core-ci@localhost'
           git -C /tmp/linux-6.6 am "$GITHUB_WORKSPACE"/patches-e8/*.patch
           git -C /tmp/linux-6.6 diff --check v6.6.163..HEAD
           actual_tree="$(git -C /tmp/linux-6.6 rev-parse HEAD^{tree})"
-          echo "Actual tree:   $actual_tree"
-          echo "Expected tree: $EXPECTED_TREE"
+          echo "actual_tree=$actual_tree"
+          echo "expected_tree=$EXPECTED_TREE"
           test "$actual_tree" = "$EXPECTED_TREE"
           git -C /tmp/linux-6.6 log --format='%H %s' v6.6.163..HEAD > "$GITHUB_WORKSPACE/kernel-commits.txt"
           sha256sum patches-e8/*.patch > "$GITHUB_WORKSPACE/patch-SHA256SUMS.txt"
-          git -C /tmp/linux-6.6 rev-parse HEAD | tee "$GITHUB_WORKSPACE/kernel-commit.txt"
+          git -C /tmp/linux-6.6 rev-parse HEAD > "$GITHUB_WORKSPACE/kernel-commit.txt"
 
-      - name: Resolve and audit Kconfig
+      - name: Resolve Kconfig with only the CPUFreq driver changed to module
         run: |
           set -euo pipefail
-          mkdir -p /tmp/build
+          mkdir -p /tmp/build-cpufreq
           cd /tmp/linux-6.6
-          ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- scripts/kconfig/merge_config.sh -m -O /tmp/build             arch/arm64/configs/defconfig             arch/arm64/configs/khaje-core-a235m.config             arch/arm64/configs/openmodem-a235m.config             arch/arm64/configs/openbluetooth-a235m.config             arch/arm64/configs/openusb-a235m.config             arch/arm64/configs/openpower-a235m.config             arch/arm64/configs/openufs-a23-experimental.config             arch/arm64/configs/a235m-first-boot-diag.config             arch/arm64/configs/a235m-integration.config             arch/arm64/configs/khaje-core-a17.config 2>&1 | tee /tmp/build/merge.log
-          make O=/tmp/build ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- olddefconfig 2>&1 | tee /tmp/build/olddefconfig.log
-          python3 - << 'PY' | tee /tmp/build/config-check.log
+          ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- scripts/kconfig/merge_config.sh -m -O /tmp/build-cpufreq \
+            arch/arm64/configs/defconfig \
+            arch/arm64/configs/khaje-core-a235m.config \
+            arch/arm64/configs/openmodem-a235m.config \
+            arch/arm64/configs/openbluetooth-a235m.config \
+            arch/arm64/configs/openusb-a235m.config \
+            arch/arm64/configs/openpower-a235m.config \
+            arch/arm64/configs/openufs-a23-experimental.config \
+            arch/arm64/configs/a235m-first-boot-diag.config \
+            arch/arm64/configs/a235m-integration.config \
+            arch/arm64/configs/khaje-core-a17.config \
+            "$GITHUB_WORKSPACE/.github/configs/a17-cpufreq-module.config" \
+            2>&1 | tee /tmp/build-cpufreq/merge.log
+          make O=/tmp/build-cpufreq ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- \
+            olddefconfig 2>&1 | tee /tmp/build-cpufreq/olddefconfig.log
+          python3 - <<'PY' | tee /tmp/build-cpufreq/config-check.log
           from pathlib import Path
           cfg = {}
-          for line in Path("/tmp/build/.config").read_text().splitlines():
-              if line.startswith("CONFIG_") and "=" in line:
-                  k, v = line.split("=", 1)
+          for line in Path('/tmp/build-cpufreq/.config').read_text().splitlines():
+              if line.startswith('CONFIG_') and '=' in line:
+                  k, v = line.split('=', 1)
                   cfg[k] = v
-          req_y = [
-              "CONFIG_SM_GCC_6225", "CONFIG_QCOM_CLK_SMD_RPM", "CONFIG_PINCTRL_SM6115",
-              "CONFIG_INTERCONNECT_QCOM_SM6115", "CONFIG_INTERCONNECT_QCOM_SM6225",
-              "CONFIG_QCOM_TSENS", "CONFIG_PSTORE", "CONFIG_PSTORE_RAM",
-              "CONFIG_PSTORE_CONSOLE", "CONFIG_PSTORE_PMSG",
-              "CONFIG_USB_GADGET", "CONFIG_USB_DWC3", "CONFIG_USB_DWC3_GADGET",
-              "CONFIG_USB_DWC3_QCOM", "CONFIG_PHY_QCOM_USB_SNPS_FEMTO_V2",
-              "CONFIG_CONFIGFS_FS", "CONFIG_USB_CONFIGFS", "CONFIG_USB_CONFIGFS_F_FS",
-              "CONFIG_USB_F_FS", "CONFIG_USB_CONFIGFS_ACM", "CONFIG_USB_F_ACM",
-              "CONFIG_SCSI", "CONFIG_BLK_DEV_SD", "CONFIG_SCSI_UFSHCD",
-              "CONFIG_SCSI_UFSHCD_PLATFORM", "CONFIG_SCSI_UFS_QCOM", "CONFIG_PHY_QCOM_QMP_UFS",
-              "CONFIG_DRM", "CONFIG_DRM_MIPI_DSI", "CONFIG_DRM_MSM", "CONFIG_DRM_MSM_DPU",
-              "CONFIG_DRM_MSM_DSI", "CONFIG_DRM_MSM_DSI_7NM_PHY",
-              "CONFIG_DRM_PANEL_NOVATEK_NT36672C_PM6585JB3",
-              "CONFIG_BACKLIGHT_CLASS_DEVICE", "CONFIG_BACKLIGHT_S2DPS01A01",
-              "CONFIG_SM_DISPCC_6225", "CONFIG_SM_GPUCC_6225", "CONFIG_DYNAMIC_DEBUG",
-              "CONFIG_ARM_SMMU", "CONFIG_ARM_SMMU_QCOM", "CONFIG_ARM_SMMU_DISABLE_BYPASS_BY_DEFAULT",
-              "CONFIG_I2C_QCOM_GENI",
-              "CONFIG_QCOM_GENI_SE", "CONFIG_SPI_QCOM_GENI", "CONFIG_FW_LOADER",
-              "CONFIG_INPUT_EVDEV", "CONFIG_INPUT_TOUCHSCREEN",
-              "CONFIG_TOUCHSCREEN_NOVATEK_SAMSUNGREF_DIAG",
-              "CONFIG_TOUCHSCREEN_NOVATEK_NT36672C_FT4_DIAG", "CONFIG_DEBUG_FS", "CONFIG_PINCTRL_MSM",
-              "CONFIG_QRTR", "CONFIG_QRTR_SMD", "CONFIG_RMNET", "CONFIG_BT_HCIUART_QCA",
-              "CONFIG_MFD_SPMI_PMIC", "CONFIG_REGULATOR_QCOM_SMD_RPM",
-              "CONFIG_SECURITY_SELINUX", "CONFIG_SECURITY_NETWORK", "CONFIG_DEFAULT_SECURITY_SELINUX",
-              "CONFIG_EXT4_FS_SECURITY", "CONFIG_F2FS_FS", "CONFIG_F2FS_FS_SECURITY",
-              "CONFIG_EROFS_FS", "CONFIG_EROFS_FS_SECURITY", "CONFIG_OVERLAY_FS", "CONFIG_FUSE_FS",
-              "CONFIG_BLK_DEV_DM", "CONFIG_DM_VERITY", "CONFIG_DM_CRYPT", "CONFIG_DM_DEFAULT_KEY", "CONFIG_DM_SNAPSHOT",
-              "CONFIG_FS_ENCRYPTION", "CONFIG_FS_ENCRYPTION_INLINE_CRYPT", "CONFIG_FS_VERITY",
-              "CONFIG_BLK_INLINE_ENCRYPTION", "CONFIG_BLK_INLINE_ENCRYPTION_FALLBACK",
-              "CONFIG_DMABUF_HEAPS", "CONFIG_DMABUF_HEAPS_SYSTEM", "CONFIG_DMABUF_HEAPS_CMA",
-              "CONFIG_SYNC_FILE", "CONFIG_TRACING", "CONFIG_FTRACE", "CONFIG_TRACE_GPU_MEM", "CONFIG_ANDROID_BINDER_IPC", "CONFIG_ANDROID_BINDERFS",
-              "CONFIG_PSI", "CONFIG_PM_WAKELOCKS", "CONFIG_UCLAMP_TASK", "CONFIG_UCLAMP_TASK_GROUP",
-              "CONFIG_CPU_FREQ_TIMES", "CONFIG_ARM_QCOM_CPUFREQ_HW", "CONFIG_UID_SYS_STATS",
-              "CONFIG_USERFAULTFD", "CONFIG_CGROUP_MISC", "CONFIG_NAMESPACES", "CONFIG_NET_NS",
-              "CONFIG_UTS_NS", "CONFIG_NF_TABLES", "CONFIG_BPF_JIT_ALWAYS_ON", "CONFIG_ZRAM",
-          ]
-          req_m = [
-              "CONFIG_MFD_S2MU106", "CONFIG_S2MU106_POWER", "CONFIG_CHARGER_HL7132",
-              "CONFIG_MFD_OPENPOWER_A23_AUX", "CONFIG_QCOM_IPA", "CONFIG_QCOM_Q6V5_PAS",
-          ]
-          req_n = ["CONFIG_SCSI_UFS_CRYPTO", "CONFIG_QCOM_ICE", "CONFIG_PM_AUTOSLEEP", "CONFIG_DRM_SIMPLEDRM", "CONFIG_FB_SIMPLE", "CONFIG_DRM_VGEM"]
-          errs = []
-          for k in req_y:
-              if cfg.get(k) != "y":
-                  errs.append(f"Expected {k}=y, got {cfg.get(k)}")
-          for k in req_m:
-              if cfg.get(k) != "m":
-                  errs.append(f"Expected {k}=m, got {cfg.get(k)}")
-          for k in req_n:
-              if k in cfg:
-                  errs.append(f"Expected {k} unset, got {cfg.get(k)}")
-          if errs:
-              print("KCONFIG AUDIT FAILED:")
-              for e in errs:
-                  print("  -", e)
+          expected = {
+              'CONFIG_MODULES': 'y',
+              'CONFIG_ARM_QCOM_CPUFREQ_HW': 'm',
+              'CONFIG_CPU_FREQ_TIMES': 'y',
+              'CONFIG_TRACING': 'y',
+              'CONFIG_FTRACE': 'y',
+              'CONFIG_TRACE_GPU_MEM': 'y',
+              'CONFIG_DRM_MSM': 'y',
+              'CONFIG_SCSI_UFS_CRYPTO': None,
+              'CONFIG_QCOM_ICE': None,
+          }
+          errors = [f'{k}: expected {v}, got {cfg.get(k)}'
+                    for k, v in expected.items() if cfg.get(k) != v]
+          if errors:
+              print('KCONFIG AUDIT FAILED')
+              print('\n'.join(errors))
               raise SystemExit(1)
-          print(f"KCONFIG AUDIT PASSED: {len(req_y)} built-in (=y), {len(req_m)} modules (=m), {len(req_n)} disabled (ICE/crypto).")
+          print('KCONFIG AUDIT PASS: required symbols and safety options verified')
+          print(f"CONFIG_ARM_QCOM_CPUFREQ_HW={cfg['CONFIG_ARM_QCOM_CPUFREQ_HW']}")
           PY
 
-      - name: Build complete in-tree ARM64 Image, Image.gz, modules and all E8/FT1 DTBs (W=1)
+      - name: Build Image, modules and experimental CPUFreq DTB with GCC
         run: |
           set -euo pipefail
           cd /tmp/linux-6.6
-          gcc -std=c11 -Wall -Wextra -Werror -Idrivers/input/touchscreen \
-            tests/opentouch/nt36672c-core-test.c -o /tmp/build/nt36672c-core-test
-          /tmp/build/nt36672c-core-test | tee /tmp/build/opentouch-host-test.log
-          make O=/tmp/build ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- \
+          make O=/tmp/build-cpufreq ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- \
             CC='ccache aarch64-linux-gnu-gcc' W=1 -j"$(nproc)" \
             Image Image.gz modules \
-            qcom/sm6225-samsung-a235m.dtb \
-            qcom/sm6225-samsung-a235m-e7ti-integrated.dtb \
-            qcom/sm6225-samsung-a235m-e8-base.dtb \
-            qcom/sm6225-samsung-a235m-e8-u.dtb \
-            qcom/sm6225-samsung-a235m-e8-d.dtb \
-            qcom/sm6225-samsung-a235m-e8-du.dtb \
-            qcom/sm6225-samsung-a235m-e8-dut-ft1.dtb \
-            qcom/sm6225-samsung-a235m-e8-dut-gpu-ctrl.dtb \
-            qcom/sm6225-samsung-a235m-e8-dut-gpu-smmu-probe.dtb \
-            qcom/sm6225-samsung-a235m-e8-dut-gpu-probe-320mhz.dtb \
-            qcom/sm6225-samsung-a235m-e8-dut-gpu-dvfs.dtb \
             qcom/sm6225-samsung-a235m-a17-cpufreq.dtb \
-            qcom/openufs-a23-experimental.dtb 2>&1 | tee /tmp/build/build.log
-          ccache -s | tee /tmp/build/ccache.log
+            2>&1 | tee /tmp/build-cpufreq/build.log
+          ccache -s | tee /tmp/build-cpufreq/ccache.log
 
-      - name: Validate build products, symbols, modules and collect artifacts
+      - name: Validate module ABI, required symbols and package all outputs
         run: |
           set -euo pipefail
-          mkdir -p "$GITHUB_WORKSPACE/artifacts/modules" "$GITHUB_WORKSPACE/artifacts/logs" "$GITHUB_WORKSPACE/artifacts/dtbs"
-          out=/tmp/build
-          art="$GITHUB_WORKSPACE/artifacts"
+          out=/tmp/build-cpufreq
+          art="$GITHUB_WORKSPACE/artifacts-cpufreq-module"
+          mkdir -p "$art/logs" "$art/dtbs" "$art/modules"
           nm "$out/vmlinux" > "$out/vmlinux.nm"
-          cp "$out/vmlinux.nm" "$art/logs/"
-          grep -qx 'CONFIG_TOUCHSCREEN_NOVATEK_SAMSUNGREF_DIAG=y' "$out/.config"
-          ! grep -qx 'CONFIG_TOUCHSCREEN_NOVATEK_NT36672C_SPI=y' "$out/.config"
-          grep -q ' samsungref_ts$' "$out/vmlinux.nm"
-          grep -qx 'CONFIG_TOUCHSCREEN_NOVATEK_NT36672C_FT4_DIAG=y' "$out/.config"
-          grep -qx 'CONFIG_DEBUG_FS=y' "$out/.config"
-          grep -q ' nvt_diag_stats_show$' "$out/vmlinux.nm"
-          grep -q ' nvt_diag_snapshot_show$' "$out/vmlinux.nm"
-          grep -q ' msm_gpio34_ft4_show$' "$out/vmlinux.nm"
-          grep -q ' msm_gpio34_ft4_record$' "$out/vmlinux.nm"
-          grep -qx 'CONFIG_SM_GPUCC_6225=y' "$out/.config"
-          grep -qx 'CONFIG_DYNAMIC_DEBUG=y' "$out/.config"
-          grep -qx 'CONFIG_ARM_SMMU_DISABLE_BYPASS_BY_DEFAULT=y' "$out/.config"
-          grep -q ' adreno_gpu_init$' "$out/vmlinux.nm"
-          grep -q ' gpu_cc_sm6225_probe$' "$out/vmlinux.nm"
-          grep -q ' qcom_adreno_smmu_sm6225_cfg_probe$' "$out/vmlinux.nm"
-          grep -q ' qcom_adreno_smmu_sm6225_reset$' "$out/vmlinux.nm"
-          grep -q ' qcom_adreno_smmu_sm6225_alloc_context_bank$' "$out/vmlinux.nm"
-          grep -q ' qcom_adreno_smmu_sm6225_write_s2cr$' "$out/vmlinux.nm"
-          grep -q ' selinux_init$' "$out/vmlinux.nm"
-          grep -q ' init_f2fs_fs$' "$out/vmlinux.nm"
-          grep -q ' erofs_module_init$' "$out/vmlinux.nm"
-          grep -q ' dm_init$' "$out/vmlinux.nm"
-          grep -q ' system_heap_create$' "$out/vmlinux.nm"
-          grep -q ' psi_init$' "$out/vmlinux.nm"
-          grep -q ' pm_wake_lock$' "$out/vmlinux.nm"
-          ! grep -q ' vgem_init$' "$out/vmlinux.nm"
-          grep -q ' default_key_ctr$' "$out/vmlinux.nm"
           grep -q ' cpufreq_times_create_policy$' "$out/vmlinux.nm"
-          grep -q ' proc_uid_sys_stats_init$' "$out/vmlinux.nm"
-          grep -qx 'CONFIG_TRACE_GPU_MEM=y' "$out/.config"
           grep -q ' msm_gem_open$' "$out/vmlinux.nm"
           grep -q ' msm_gem_close$' "$out/vmlinux.nm"
-          for f in arch/arm64/boot/Image arch/arm64/boot/Image.gz vmlinux System.map \
-                   Module.symvers modules.order modules.builtin .config \
-                   arch/arm64/boot/dts/qcom/sm6225-samsung-a235m.dtb \
-                   arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-e7ti-integrated.dtb \
-                   arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-e8-base.dtb \
-                   arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-e8-u.dtb \
-                   arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-e8-d.dtb \
-                   arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-e8-du.dtb \
-                   arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-e8-dut-ft1.dtb \
-                   arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-e8-dut-gpu-ctrl.dtb \
-                   arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-e8-dut-gpu-smmu-probe.dtb \
-                   arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-e8-dut-gpu-probe-320mhz.dtb \
-                   arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-e8-dut-gpu-dvfs.dtb \
-                   arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-a17-cpufreq.dtb \
-                   arch/arm64/boot/dts/qcom/openufs-a23-experimental.dtb; do
-            test -s "$out/$f"
-          done
-          cp "$out/arch/arm64/boot/Image" "$out/arch/arm64/boot/Image.gz"              "$out/vmlinux" "$out/System.map" "$out/Module.symvers"              "$out/modules.order" "$out/modules.builtin" "$out/.config" "$art/"
-          cp "$out/arch/arm64/boot/dts/qcom/sm6225-samsung-a235m"*.dtb              "$out/arch/arm64/boot/dts/qcom/openufs-a23-experimental.dtb" "$art/dtbs/"
-          find "$out" -name '*.ko' -type f -print0 | while IFS= read -r -d '' f; do
-            mkdir -p "$art/modules/$(dirname "${f#"$out"/}")"
-            cp "$f" "$art/modules/${f#"$out"/}"
-          done
-          kernel_release="$(make -s -C /tmp/linux-6.6 O=/tmp/build ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- kernelrelease)"
+          ! grep -q ' qcom_cpufreq_hw_driver_probe$' "$out/vmlinux.nm"
+          mod="$out/drivers/cpufreq/qcom-cpufreq-hw.ko"
+          test -s "$mod"
+          test "$(modinfo -F name "$mod")" = qcom-cpufreq-hw
+          kernel_release="$(make -s -C /tmp/linux-6.6 O="$out" ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- kernelrelease)"
+          vermagic="$(modinfo -F vermagic "$mod")"
+          test "${vermagic%% *}" = "$kernel_release"
+          readelf -h "$mod" > "$out/qcom-cpufreq-hw.ko.elf-header.txt"
+          grep -q 'Machine:.*AArch64' "$out/qcom-cpufreq-hw.ko.elf-header.txt"
+          modinfo "$mod" > "$out/qcom-cpufreq-hw.modinfo.txt"
+          cp "$out/arch/arm64/boot/Image" "$out/arch/arm64/boot/Image.gz" \
+             "$out/.config" "$out/vmlinux" "$out/System.map" \
+             "$out/Module.symvers" "$out/modules.order" "$out/modules.builtin" "$art/"
+          cp "$out/vmlinux.nm" "$out/qcom-cpufreq-hw.ko.elf-header.txt" \
+             "$out/qcom-cpufreq-hw.modinfo.txt" "$out"/*.log "$art/logs/"
+          cp "$out/arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-a17-cpufreq.dtb" "$art/dtbs/"
           : > "$art/logs/modules.log"
           while IFS= read -r -d '' f; do
             readelf -h "$f" | grep -q 'Machine:.*AArch64'
-            vermagic="$(modinfo -F vermagic "$f" | cut -d' ' -f1)"
-            test "$vermagic" = "$kernel_release"
-            printf '%s | %s | depends=%s\n' "${f#"$art"/}" "$vermagic" "$(modinfo -F depends "$f")" >> "$art/logs/modules.log"
-          done < <(find "$art/modules" -name '*.ko' -type f -print0 | sort -z)
-          cp /tmp/build/*.log "$art/logs/"
-          cp "$GITHUB_WORKSPACE/kernel-commits.txt" "$GITHUB_WORKSPACE/patch-SHA256SUMS.txt" "$art/"
+            vm="$(modinfo -F vermagic "$f")"
+            test "${vm%% *}" = "$kernel_release"
+            printf '%s | %s | depends=%s\n' "${f#"$out"/}" "$vm" \
+              "$(modinfo -F depends "$f")" >> "$art/logs/modules.log"
+            rel="${f#"$out"/}"
+            mkdir -p "$art/modules/$(dirname "$rel")"
+            cp "$f" "$art/modules/$rel"
+          done < <(find "$out" -name '*.ko' -type f -print0 | sort -z)
           {
             echo "ci_commit=$GITHUB_SHA"
             echo "kernel_commit=$(cat "$GITHUB_WORKSPACE/kernel-commit.txt")"
             echo "kernel_tree=$(git -C /tmp/linux-6.6 rev-parse HEAD^{tree})"
-            echo "base_commit=e2bb30811e063ce0db964484357973b855b06572"
+            echo "expected_tree=$EXPECTED_TREE"
+            echo "base_commit=$BASE_COMMIT"
             echo "kernel_release=$kernel_release"
-            echo "modules_count=$(find "$art/modules" -name '*.ko' | wc -l)"
-            echo "exported_symbols=$(wc -l < "$art/Module.symvers")"
-            aarch64-linux-gnu-gcc --version | head -1
-            ld.bfd --version | head -1
-            dtc --version
+            echo "cpufreq_module_vermagic=$vermagic"
+            echo "module_count=$(find "$art/modules" -name '*.ko' | wc -l)"
+            echo "cpufreq_module=$(modinfo -F name "$mod")"
           } > "$art/BUILD-MANIFEST.txt"
+          cp "$GITHUB_WORKSPACE/kernel-commits.txt" "$GITHUB_WORKSPACE/patch-SHA256SUMS.txt" "$art/"
           cd "$art"
           find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
-          sha256sum -c SHA256SUMS > /tmp/hash-verify.log
+          sha256sum -c SHA256SUMS > "$out/hash-verify.log"
+          cp "$out/hash-verify.log" logs/
           cat BUILD-MANIFEST.txt
-          grep -E '  \./(Image|Image\.gz|vmlinux|System\.map|Module\.symvers|modules\.order|modules\.builtin|\.config|dtbs/.*\.dtb)$' SHA256SUMS
+          grep -E 'CONFIG_(MODULES|ARM_QCOM_CPUFREQ_HW|CPU_FREQ_TIMES|TRACE_GPU_MEM|TRACING|FTRACE)=' .config
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: a235m-e8-mission-7-29-${{ github.sha }}
-          path: artifacts/
+          name: a235m-a17-3-gcc-cpufreq-module-${{ github.sha }}
+          path: artifacts-cpufreq-module/
           if-no-files-found: error
           include-hidden-files: true
-          retention-days: 14
-
-  devicetree:
-    needs: build
-    runs-on: ubuntu-24.04
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Restore dt-schema venv cache
-        uses: actions/cache@v4
-        with:
-          path: /tmp/dtschema-venv
-          key: dtschema-venv-2023.11-ubuntu2404
-
-      - name: Install DT schema tools
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends             gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu bc bison flex             libssl-dev libelf-dev device-tree-compiler python3-dev python3-venv swig git
-          if [ ! -x /tmp/dtschema-venv/bin/dt-validate ]; then
-            python3 -m venv /tmp/dtschema-venv
-            /tmp/dtschema-venv/bin/pip install --no-cache-dir 'dtschema==2023.11' 'jsonschema==4.17.3'
-          fi
-
-      - name: Run dt_binding_check and dtbs_check strictly without hiding errors
-        run: |
-          set -uo pipefail
-          git clone --depth 1 --branch v6.6.163             https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git /tmp/linux-6.6
-          git -C /tmp/linux-6.6 config user.name 'Khaje Core E8 CI'
-          git -C /tmp/linux-6.6 config user.email 'khaje-core-ci@localhost'
-          git -C /tmp/linux-6.6 am "$GITHUB_WORKSPACE"/patches-e8/*.patch
-          mkdir -p /tmp/dt-build "$GITHUB_WORKSPACE/schema-logs"
-          cd /tmp/linux-6.6
-          ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- scripts/kconfig/merge_config.sh -m -O /tmp/dt-build             arch/arm64/configs/defconfig arch/arm64/configs/khaje-core-a235m.config > /dev/null 2>&1
-          make O=/tmp/dt-build ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- olddefconfig > /dev/null 2>&1
-          export PATH="/tmp/dtschema-venv/bin:$PATH"
-
-          overall_rc=0
-          : > "$GITHUB_WORKSPACE/schema-logs/RESULT.txt"
-          for schema in \
-            Documentation/devicetree/bindings/display/msm/gpu.yaml \
-            Documentation/devicetree/bindings/input/touchscreen/novatek,nt36672c-spi.yaml \
-            Documentation/devicetree/bindings/usb/qcom,dwc3.yaml \
-            Documentation/devicetree/bindings/phy/qcom,usb-snps-femto-v2.yaml \
-            Documentation/devicetree/bindings/phy/qcom,sc8280xp-qmp-ufs-phy.yaml \
-            Documentation/devicetree/bindings/ufs/qcom,ufs.yaml \
-            Documentation/devicetree/bindings/mfd/samsung,s2mu106.yaml \
-            Documentation/devicetree/bindings/mfd/samsung,s2dps01a01.yaml \
-            Documentation/devicetree/bindings/power/supply/halo,hl7132.yaml \
-            Documentation/devicetree/bindings/regulator/samsung,s2mpb03.yaml; do
-            name="$(basename "$schema" .yaml)"
-            make O=/tmp/dt-build ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- \
-              DT_SCHEMA_FILES="$schema" dt_binding_check 2>&1 | tee "$GITHUB_WORKSPACE/schema-logs/binding-$name.log"
-            rc=${PIPESTATUS[0]}
-            echo "binding_$name=$rc" >> "$GITHUB_WORKSPACE/schema-logs/RESULT.txt"
-            if [ "$rc" -ne 0 ]; then overall_rc=1; fi
-          done
-
-          for dtb in \
-            qcom/sm6225-samsung-a235m.dtb \
-            qcom/sm6225-samsung-a235m-e8-base.dtb \
-            qcom/sm6225-samsung-a235m-e8-u.dtb \
-            qcom/sm6225-samsung-a235m-e8-d.dtb \
-            qcom/sm6225-samsung-a235m-e8-du.dtb \
-            qcom/sm6225-samsung-a235m-e8-dut-ft1.dtb \
-            qcom/sm6225-samsung-a235m-e8-dut-gpu-ctrl.dtb \
-            qcom/sm6225-samsung-a235m-e8-dut-gpu-smmu-probe.dtb \
-            qcom/sm6225-samsung-a235m-e8-dut-gpu-probe-320mhz.dtb \
-            qcom/sm6225-samsung-a235m-e8-dut-gpu-dvfs.dtb \
-            qcom/sm6225-samsung-a235m-a17-cpufreq.dtb \
-            qcom/openufs-a23-experimental.dtb; do
-            name="$(basename "$dtb" .dtb)"
-            make O=/tmp/dt-build ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- -j"$(nproc)"               CHECK_DTBS=y "$dtb" 2>&1 | tee "$GITHUB_WORKSPACE/schema-logs/dtbs-$name.log"
-            rc=${PIPESTATUS[0]}
-            diag_cnt="$(grep -cE ':[0-9]+:[0-9]+:|^  ' "$GITHUB_WORKSPACE/schema-logs/dtbs-$name.log" || true)"
-            echo "dtbs_$name=rc:$rc,diag:$diag_cnt" >> "$GITHUB_WORKSPACE/schema-logs/RESULT.txt"
-            if [ "$rc" -ne 0 ]; then overall_rc=1; fi
-          done
-
-          cat "$GITHUB_WORKSPACE/schema-logs/RESULT.txt"
-          exit "$overall_rc"
-
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: a235m-e8-schema-${{ github.sha }}
-          path: schema-logs/
-          if-no-files-found: warn
           retention-days: 14
