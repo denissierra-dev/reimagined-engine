@@ -1,15 +1,15 @@
 # A17-3 SHA-256 manifest
 # Paths are relative to /mnt/khaje-linux/home/KhajeCore-A23.
-# Artifact SHA256SUMS entries cover all downloaded build products and modules.
+# Artifact SHA256SUMS entries cover downloaded build products and modules.
 
-8f0db9b074007eacc4f8ba192944905ea4fce4480375a7029d7c6df42396b92d  ci-repo/docs/A17_3_CPUFREQ_LUT_REPORT.md
-b7b0908e3dc126338e3060c7cbad8b887df8aec32c3bfa90bb35a7dac0e6161c  ci-repo/docs/A17_3_GPU_MEMORY_ACCOUNTING_REPORT.md
-f0f1866f2ef1378cb5e4b09c70920c058fb032e51af733dc33c21be24fb3b705  ci-repo/docs/A17_3_DUT_VALIDATION_REPORT.md
-be89b36f739ea004f30588c6c9c379c1495c1033a2f843b1e91b1f03cf92e0c9  ci-repo/docs/A17_3_CI_COMPARISON.md
-35cf7261b371c25d83ab2613d8fb4278b9fc10037e476731a53cbf46fa838c49  ci-repo/docs/CODEX_HANDOFF.md
+bce97903be1e1b25fc8df6b9b890d682301c94cbe5580bf8b2aa64e1533bf627  ci-repo/docs/A17_3_CPUFREQ_LUT_REPORT.md
+9b41c165f773b2a5ce0d4ce772dd26c2d02da64f9be733ebd7a715906c7ba4f1  ci-repo/docs/A17_3_GPU_MEMORY_ACCOUNTING_REPORT.md
+abe4cad5586f7a6584db1beb03d91adc0d569ad4ce748bcf8977a29d866cc5c0  ci-repo/docs/A17_3_DUT_VALIDATION_REPORT.md
+4c012148a4139fd265fe20cfb24741a56c0f3578994e5ec800121ff16ab03cec  ci-repo/docs/A17_3_CI_COMPARISON.md
+081b682e91b5a498d463d9ab4f94bf165a0cc561a13feb1af1db47c333c640ca  ci-repo/docs/CODEX_HANDOFF.md
 452f0ebfbd09ac9748c5ee36d00122f2ad45d7e5c7d8d7a89ea9b41889fe2ecb  ci-repo/docs/KHAJE_CORE_BUILD_REPORT.md
-669a0944f38a9d7d34f76bc2c54451c96d7abc7effce33655fb1c8c068b15d14  ci-repo/docs/KHAJE_CORE_PENDING.md
-7c85493c33cbeea57ef8b1b4109065388904cf4eb2039bc03cf5c66446c6980a  ci-repo/docs/KHAJE_CORE_PROGRESS.md
+2bf2460145ec6dd9ebc1109fb6934d56ca42b1698f71ace238640bd2d67b0156  ci-repo/docs/KHAJE_CORE_PENDING.md
+50df62f7f54a181e69cd1bf26546b0dc7b6ccb5e28a688b88c6ab0736e24bd45  ci-repo/docs/KHAJE_CORE_PROGRESS.md
 c934fc74da1f39277b310eca0b6fd9d79a95c0b2634464379e381c27ce17cd1f  worktrees/ci-repo-e8-ft8a/.github/workflows/a235m-a17-clang-llvm.yml
 6d5d95ec7435478a6216e34d86a21a01e0ab14e2eccfe343c7438aaac0d11f4d  worktrees/ci-repo-e8-ft8a/patches-e8/9208-drm-msm-add-Android-GPU-memory-accounting.patch
 06cf380ab0e5af7a4196d53d93fe2daa0e2dbfea512a90cd46561d8286f2daac  worktrees/ci-repo-e8-ft8a/patches-e8/9209-arm64-dts-qcom-enable-SM6225-CPUFreq-HW-A17-candidate.patch
@@ -37,3 +37,26 @@ dc48d740200e4af082a394ddc26a63ccfc2e72026c5b704bb13637e08b867121  first-boot/mis
 037d222ebbe3b22fb0725cd55e467bcda1af22e2ebaf99f32cbd5cfd51f39148  first-boot/mission-a17-3/preflight-stock-boot/fstab.default
 5094dd7bbd7e5cea0fb4822ded899c094d37ad01ce75e50ce92c01ef49072df6  first-boot/mission-a17-3/preflight-stock-boot/mkbootimg_args.txt
 fdf5835166de0260fe6d7b4ee54fdb82544dda6202a6de43b9444ba52f88274f  first-boot/backup-live-2026-12-04/boot.img
+26f078f41e859839fccfaa4fdd7a1edd50962a660e77692ae691c21f236c1d41  first-boot/mission-a17-3/private-candidate/boot-a17-3-gcc-cpufreq-experimental-private-linux-6.6.img
+ecdb577fd1d17d20863fd5c916228cf0d16b662b192501f2d5eb72c2637d5ef6  first-boot/mission-a17-3/private-candidate/payload-gcc/kernel-Image.gz
+a6a4e552bd68e6f35ad79c8beded1a54fa9b44e078833be5d0b06db91e560cca  first-boot/mission-a17-3/private-candidate/payload-gcc/ramdisk-a17-3-diagnostic.cpio.xz
+8479877a9fb147d0867e66d6a1ab575c5278c73d0e902f7d995c48444c243f6e  first-boot/mission-a17-3/private-candidate/payload-gcc/dtb-a17-cpufreq-experimental.dtb
+a6a4e552bd68e6f35ad79c8beded1a54fa9b44e078833be5d0b06db91e560cca  first-boot/mission-a17-3/build/initramfs-a17-3-dut-validation-private.cpio.xz
+26c6a91ea29500c3e69bde3ed21f4abc2ae2ce1b17944c3ab0ce0aded10c3786  first-boot/mission-a17-3/preflight-a17-3-boot/SHA256SUMS.txt
+41a7ab93d156d1e4f5d18d46035a3a422d5649648a2f2f127bc4c12321da50d2  first-boot/mission-a17-3/preflight-a17-3-boot/mkbootimg_args.txt
+5f3e91172e67d6ff231610781bc8852d5a7c3521d331a9a2ea832f87d0dbddbb  first-boot/mission-a17-3/preflight-a17-3-boot/candidate-verification.log
+e46fb1ff460c5e24943cf2ad2b35677309874a9697e213a459053033eb0fbc48  first-boot/mission-a17-3/preflight-a17-3-boot/host-tests.log
+094c7fae7160f8cd804f1dd41fe66c6db1d4f6cdaa72ca54acf8f685c44ebbc1  first-boot/mission-a17-3/preflight-a17-3-boot/ramdisk-file-list.txt
+bf79e217af23b2eebf89e4d280b4768b14efbd74ec2a425dbcc4e2072949241c  first-boot/mission-a17-3/preflight-a17-3-boot/a17-2-files.txt
+bf79e217af23b2eebf89e4d280b4768b14efbd74ec2a425dbcc4e2072949241c  first-boot/mission-a17-3/preflight-a17-3-boot/a17-3-files-excluding-init.txt
+2b5859e2ffcffc7a37ae1f72a418346a8335acdc52e2afc87818e4fb5749931d  first-boot/mission-a17-3/initramfs-src/Makefile
+031860c63a12c35af3c90c49de5226da21f32f32bda31dd662946b8f8908b29d  first-boot/mission-a17-3/initramfs-src/init_main.c
+26fc54c1c55044041fd150b157916e40ceb78e3bece5d235f03b60bfb1cd4d46  first-boot/mission-a17-3/initramfs-src/diag_core.c
+b8bc9963a1d789919b91e6e90cc4f66c5ee265796d7c2acde973a99cb8f7009d  first-boot/mission-a17-3/initramfs-src/diag_core.h
+1a6f265455c7959f2d8c7d10f36f2375f7a3762cf2e04e74388bd081fdc9da32  first-boot/mission-a17-3/initramfs-src/sys_compat.h
+8a4116f9d5615503f6239949dcbff0b0855c3224add0dbf9ca1de0dc86901bf7  first-boot/mission-a17-3/initramfs-src/gpu_diag.c
+8ea7d3d28c9d57326176befec05c88237769a076f27c94221d97c856b4ad0901  first-boot/mission-a17-3/initramfs-src/gpu_diag.h
+014fede19608c04cb737de443296010e8113a8347c0383c8ede389df9f703624  first-boot/mission-a17-3/initramfs-src/cpufreq_diag.c
+f434b0968bb7d8d48a1ad793f7d0367ca72e2809fcad6082670260c86cf2b825  first-boot/mission-a17-3/initramfs-src/cpufreq_diag.h
+3a357875bef527189b71e8b37c6b38d62c9acde1a2bf21286d3fd10519d05e9b  first-boot/mission-a17-3/initramfs-src/tracefs_diag.c
+346bc5ac40434b1a8a19565207d2928349abbfc86af340c5b5f1fe68ff379b60  first-boot/mission-a17-3/initramfs-src/tracefs_diag.h

@@ -1,7 +1,7 @@
 # A17-3 — Auditoría CPUFreq / SM6225
 
 **Fecha de corte:** 2026-12-15
-**Estado:** `DUT-INCOMPLETE`; auditoría estática, compilación CI y baseline Stock sysfs completados. Arranque del candidato y coincidencia exacta de LUT pendientes.
+**Estado:** `DUT-INCOMPLETE`; candidato GCC A17-3 empaquetado y auditado offline. Cotejo físico de frecuencias y coincidencia exacta de LUT siguen pendientes.
 **Alcance:** fuentes/dumps de DT existentes, candidato experimental separado y driver Linux 6.6. No se accedió a MMIO ni se modificaron OPPs/voltajes.
 
 ## Topología observada en DT Stock
@@ -40,6 +40,19 @@ El DT Stock incluye un nodo `qcom,cpufreq-hw-debug`, pero en la captura ADB de e
 La captura Stock confirma ambos dominios, frecuencias sysfs, límites, governors disponibles, governor activo y `/proc/self/time_in_state`; no ofrece estadísticas `policy/stats` ni un lector LUT seguro. Esto demuestra las frecuencias originales que exporta el driver Stock, pero no permite reconstruir ni comparar filas LUT, índices, fuentes, multiplicadores o voltajes. No se afirma coincidencia exacta. Después de revisar esta captura, una prueba autorizada del candidato podría cotejar sus frecuencias exportadas con estas tablas; aun así no probaría igualdad eléctrica completa sin interfaz LUT legible. No se hicieron lecturas MMIO directas ni escrituras.
 
 **Resultado:** baseline Stock en sysfs capturado; frecuencia observable disponible para cotejo posterior. No puede afirmarse que las frecuencias decodificadas de las filas LUT coincidan exactamente con Stock porque no existe interfaz de lectura LUT segura. CPUFreq permanece `INCOMPLETE`; no se ha arrancado el DTB experimental.
+
+## Herramientas del candidato y matriz de cotejo
+
+El initramfs A17-3 amplía el de diagnóstico A17-2 y añade `cpufreq_info` (policies `policy0`/`policy4`, driver, governors, límites, siete frecuencias, `/proc/self/time_in_state`) y `cpufreq_load <0|4> <1..30>`. La carga fija temporalmente el proceso PID 1 a CPU0 o CPU4 usando `sched_setaffinity`, limita el bucle a 30 s y restaura la afinidad; no escribe governor, límites, OPPs, voltajes ni MMIO. Debe ejecutarse solo en la sesión física autorizada, inspeccionando thermal/dmesg entre pruebas. `cpufreq_info` ejecutado después da los contadores acumulados del mismo proceso.
+
+| Dominio/política | CPU de carga | Frecuencias Stock (kHz) que se cotejarán contra `scaling_available_frequencies` | Resultado candidato |
+|---|---:|---|---|
+| `policy0` | 0 | `300000`, `691200`, `940800`, `1190400`, `1516800`, `1804800`, `1900800` | Pendiente en DUT |
+| `policy4` | 4 | `300000`, `806400`, `1056000`, `1344000`, `1766400`, `2208000`, `2400000` | Pendiente en DUT |
+
+La carga controlada sirve para observar transiciones y `time_in_state`; no fuerza que el governor visite cada punto ni prueba la LUT eléctrica. No se declara equivalencia LUT exacta.
+
+El paquete usa `Image.gz` GCC del artifact verificado `49467366397` y el DTB experimental separado `sm6225-samsung-a235m-a17-cpufreq.dtb` (SHA256 `8479877a…`). No se compiló de nuevo el kernel.
 
 ## Referencias primarias
 

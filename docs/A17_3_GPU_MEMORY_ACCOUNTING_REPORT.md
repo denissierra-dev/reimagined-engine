@@ -37,6 +37,10 @@ Los cambios compilaron localmente como `msm_gem.o`/`msm_drv.o` con el `.config` 
 
 El primer artifact Clang (`49460721237`) omitió `.config` durante la subida aunque el manifiesto lo incluía. Se corrigió `upload-artifact` para incluir archivos ocultos; el artifact de la corrida final `49467385056` incluye `.config` y su manifiesto SHA se verifica completo. El anterior se conserva como evidencia histórica con esa limitación.
 
+El initramfs A17-3 incluye `gpu_mem_trace <status|start|stop|read>` con control fijo del evento `gpu_mem/gpu_mem_total`; `start` detiene la captura, vacía el ring buffer con `O_TRUNC`, habilita el evento y vuelve a iniciar tracefs. Incluye `gpu_mem_account_probe`: crea objetos conocidos de 4 KiB y 8 KiB con dos archivos DRM del mismo PID, exporta/importa el de 4 KiB por DMA-BUF y cierra todos los handles/fds por rutas de cleanup. No envía comandos GPU. Esto prepara una prueba de varios archivos/contextos y deduplicación del import en un PID; no sustituye las pruebas cross-PID, cierres concurrentes ni gpuservice en DUT. El ring buffer y eventos perdidos deben controlarse al consumir snapshots.
+
+La comparación de semántica confirma que AOSP gpuservice mantiene mapas de snapshots por GPU/PID; `size=0` elimina el registro. El candidato emite un total PID agregado. `pid=0` significa identidad virtual global única GEM/DMA-BUF en este candidato, no backing físico residente; no se suma a atribuciones por proceso ni se presenta como memoria física. No se ha demostrado identidad entre DMA-BUF distintos que aliasen las mismas páginas.
+
 ## Requisitos de integración para OpenAndroid-A23
 
 - Montar tracefs y verificar que `gpu_mem/gpu_mem_total` está registrado con el kernel y producer DRM/MSM; confirmar que gpuservice puede consumirlo con la política SELinux correspondiente.

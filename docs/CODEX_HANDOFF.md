@@ -1,11 +1,11 @@
 # CODEX HANDOFF — Proyecto Khaje Core A23 (Linux 6.6.163 / Android 16–17)
 
-- **Fecha de transferencia:** 2026-12-15 (`A17-3 CI PASS; validación física pendiente`)
+- **Fecha de transferencia:** 2026-12-15 (`A17-3 GCC candidate empaquetado offline; pendiente autorización de flasheo`)
 - **Dispositivo objetivo:** Samsung Galaxy A23 4G (`SM-A235M`, S/N `R58T43LK9LJ`, rev 09)
 - **SoC:** Qualcomm Snapdragon 680 (`SM6225` / Khaje)
 - **Kernel base:** Linux `v6.6.163` (`e2bb30811e063ce0db964484357973b855b06572`)
 - **Estado del teléfono al cierre:** **Stock Samsung `4.19.157-perf` restaurado y verificado `8/8 EXACT MATCH`** (`BOOT`, `DTBO`, `6/6` GPT `sda..sdf`, `SELinux Enforcing`, `pstore` vacío).
-- **Estado actual de fase:** **A17-2 completada en silicio con veredicto `DUT-INCOMPLETE`** (0 regresiones de hardware, `DM_DEFAULT_KEY` PASS, `UID_SYS_STATS` PASS). A17-3 offline/CI completados y baseline Stock CPUFreq capturado en solo lectura. Falta la validación del candidato; no reiniciar ni flashear hasta revisar el preflight y obtener autorización expresa.
+- **Estado actual de fase:** **A17-2 completada en silicio con veredicto `DUT-INCOMPLETE`** (0 regresiones de hardware, `DM_DEFAULT_KEY` PASS, `UID_SYS_STATS` PASS). A17-3 GCC candidate e initramfs de validación empaquetados y auditados offline; baseline Stock CPUFreq capturado en solo lectura. No se ha reiniciado ni flasheado; solicitar autorización expresa antes de flashear.
 
 ---
 
@@ -139,9 +139,9 @@
    - Baseline GCC: workflow `a235m-e8-mission-7.39.18-ft10.yml` en `worktrees/ci-repo-e8-ft8a` (parches numerados secuencialmente en `patches/`).
    - Variante Clang/LLVM: workflow independiente `a235m-a17-clang-llvm.yml` (nunca mezclar con el baseline GCC).
 2. **Compilación del initramfs diagnóstico freestanding ARM64:**
-   - `make -C /mnt/khaje-linux/home/KhajeCore-A23/first-boot/mission-a17-2/initramfs-src test arm64` (`105/105` tests host PASS, `-Wall -Wextra -Werror -ffreestanding -nostdlib -static`, sin `libc.a`).
+   - A17-2 validado se extrajo desde su cpio.xz; los 27 ficheros heredados distintos de `/init` se compararon byte por byte. `make test initramfs ROOTFS_DIR=../build/rootfs-a17-3`: `105/105` tests host PASS; PID 1 usa `-Wall -Wextra -Werror -ffreestanding -nostdlib -static`, sin `libc.a`. Comandos nuevos: `cpufreq_info`, `cpufreq_load`, `gpu_mem_trace`, `gpu_mem_account_probe`.
 3. **Empaquetado `boot.img` (offsets exactos de Stock — OBLIGATORIOS porque `Image.gz` supera `16 MiB`):**
-   - `mkbootimg --header_version 2 --base 0x00000000 --kernel_offset 0x00008000 --tags_offset 0x01e00000 --dtb_offset 0x01f00000 --ramdisk_offset 0x02000000 --second_offset 0x00f00000 --pagesize 4096 --os_version 14.0.0 --os_patch_level 2024-05`
+   - A17-3 GCC: `mkbootimg --header_version 2 --base 0 --kernel_offset 0x8000 --tags_offset 0x01e00000 --dtb_offset 0x01f00000 --ramdisk_offset 0x02000000 --second_offset 0 --pagesize 4096 --os_version 14.0.0 --os_patch_level 2024-05`.
    - Verificar siempre `unpack_bootimg` + `3/3 cmp` (`kernel`, `ramdisk`, `dtb`).
 4. **Flasheo y Diagnóstico Dual-ACM (solo `--BOOT` y `--DTBO`, jamás tocar otras particiones):**
    - Arrancar `ft_daemon.py <logdir> <sock>` antes o justo después de `heimdall flash --BOOT ... --DTBO ...`. *(Nota: ModemManager puede tomar `/dev/ttyACM0` durante ~1–2 s al enumerar; si devuelve `EBUSY`, relanzar `ft_daemon.py`).*
@@ -167,7 +167,17 @@
 ## 10. Almacenamiento Disponible e Instrucciones Exactas para Continuar en A17-3
 
 - **Almacenamiento en `/mnt/khaje-linux` (`/dev/loop9`):** `74 GiB` totales, `65 GiB` usados, **`9 GiB` libres (`88 %`)** al guardar los dos artifacts finales. Mantener todo bajo `/mnt/khaje-linux` y volver a comprobar espacio antes de descargar o compilar más.
-- **Estado de continuación:** patches `9201–9213`; replay exacto `EXPECTED_TREE=a0168fdea5540240994c7a77ab189ed3b8f03036` en `/mnt/khaje-linux/home/KhajeCore-A23/first-boot/mission-a17-3/patch-series-check/`. CI GCC/Clang/artifacts y schemas terminaron. Lo siguiente es pedir al usuario que conecte el teléfono para capturar Stock en solo lectura. No se ha autorizado flasheo.
-- **Límites conocidos:** CPUFreq no tiene aún evidencia Stock de sysfs/LUT; no declarar match exacto. GPU accounting está corregido estáticamente para handles, PID refs y DMA-BUF identity; pruebas runtime en DUT pendientes y global `pid=0` es virtual por identidad, no RAM residente física.
-- **Próxima acción:** revisar con el usuario la captura Stock. El ramdisk Stock monta `userdata` y otras particiones UFS sin `ro`, por lo que no sirve para estas pruebas; preparar y auditar una ruta initramfs diagnóstica sin montajes UFS. Solicitar autorización expresa antes de flashear y no ejecutar pruebas de candidato hasta recibirla.
-- **No repetir** pruebas cerradas (`E8`, `A17-1-FIX1-NOVGEM`, `DM_DEFAULT_KEY` RAM-only, `UID_SYS_STATS`). Mantener `userdata`, SUPER y candidatos congelados intactos; `QCOM_ICE`/`SCSI_UFS_CRYPTO` deshabilitados. Mantener los archivos en `/mnt/khaje-linux`; al cierre de artifacts A17-3 quedan 9 GiB libres (`88 %` usado).
+- **Estado de continuación:** patches `9201–9213`; replay exacto `EXPECTED_TREE=a0168fdea5540240994c7a77ab189ed3b8f03036`; CI GCC/Clang y schemas PASS. Captura Stock CPUFreq obtenida y candidate GCC A17-3 preparado (ver sección A17-3 abajo). Veredicto DUT sigue `DUT-INCOMPLETE`; no se ha autorizado flasheo.
+- **Límites conocidos:** sin interfaz LUT legible segura, no afirmar coincidencia exacta de índices/fuentes/multiplicadores/voltajes; las siete frecuencias sysfs Stock son el baseline. GPU accounting compila y el probe offline cubre dos drm_file/PRIME en un PID, pero faltan validaciones cross-PID, concurrentes, gpuservice y runtime.
+- **Próxima acción:** presentar el preflight final y esperar autorización expresa de flasheo. El candidato usa initramfs A17-2 extendido y no monta particiones físicas UFS. Tras pruebas autorizadas, restaurar BOOT/DTBO Stock y validar `8/8 EXACT MATCH`.
+- **No repetir** pruebas cerradas (`E8`, `A17-1-FIX1-NOVGEM`, `DM_DEFAULT_KEY` RAM-only, `UID_SYS_STATS`). Mantener `userdata`, SUPER y candidatos congelados intactos; `QCOM_ICE`/`SCSI_UFS_CRYPTO` deshabilitados. Mantener los archivos en `/mnt/khaje-linux`; quedan `8.8 GiB` libres.
+
+### Preflight final A17-3 (offline, 2026-12-15)
+
+- Candidato GCC: `/mnt/khaje-linux/home/KhajeCore-A23/first-boot/mission-a17-3/private-candidate/boot-a17-3-gcc-cpufreq-experimental-private-linux-6.6.img`, `26,021,888` bytes, SHA256 `26f078f41e859839fccfaa4fdd7a1edd50962a660e77692ae691c21f236c1d41` (backup BOOT `100,663,296` bytes).
+- Componentes: `Image.gz` GCC artifact `49467366397`, SHA256 `ecdb577fd1d17d20863fd5c916228cf0d16b662b192501f2d5eb72c2637d5ef6`; initramfs derivado de A17-2 validado, SHA256 del cpio.xz `a6a4e552bd68e6f35ad79c8beded1a54fa9b44e078833be5d0b06db91e560cca`; DTB CPUFreq experimental, SHA256 `8479877a9fb147d0867e66d6a1ab575c5278c73d0e902f7d995c48444c243f6e`. Clang permanece como artifact separado, no incluido.
+- Empaquetado header v2 verificado con `unpack_bootimg` y `cmp` exacto de kernel/ramdisk/DTB (`3/3`). Offsets: page `0x1000`, base `0`, kernel `0x8000`, ramdisk `0x02000000`, second `0`, tags `0x01e00000`, DTB `0x01f00000`; cmdline `rdinit=/init root=/dev/ram0`. No hay fstab ni block mounts en el initramfs. Solo se reemplazó `/init`; 27 ficheros A17-2 restantes idénticos.
+- Nuevas herramientas de initramfs: `cpufreq_info`, `cpufreq_load 0|4 1..30`, `gpu_mem_trace status|start|stop|read`, `gpu_mem_account_probe`. Las escrituras de tracefs son solo los controles fijos del evento/tracing y el clear del ring buffer. Sin writes de governor/voltaje ni MMIO.
+- Recuperación, si se autoriza y se flashea únicamente BOOT: restaurar backup BOOT `fdf5835166de0260fe6d7b4ee54fdb82544dda6202a6de43b9444ba52f88274f` y Stock DTBO `9d490f7e2d69d87ed84a59f6d53437a8bc685bfde4f6a822d057af6bfcf98a8b`; comprobar `8/8 EXACT MATCH`, SELinux Enforcing y pstore vacío.
+- Evidencia y logs: `/mnt/khaje-linux/home/KhajeCore-A23/first-boot/mission-a17-3/preflight-a17-3-boot/`; manifiesto permanente `docs/A17_3_SHA256SUMS.txt`. Espacio libre medido: `8.8 GiB`.
+- Gate: solo preflight de preparación completado; DUT `DUT-INCOMPLETE`. Esperar autorización explícita de flasheo. No se realizó ningún flash, reboot, escritura UFS ni avance A17-4.
