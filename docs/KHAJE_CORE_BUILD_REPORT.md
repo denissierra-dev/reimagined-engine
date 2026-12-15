@@ -491,3 +491,16 @@ La compilación exitosa de `Image`, módulos y `sm6225-samsung-a235m.dtb` confir
 - CPUFreq: candidato DTS separado sin OPPs/tensiones inventadas. Las filas LUT reales no están en DT ni en la captura Stock almacenada; comparación Stock sysfs requiere conexión DUT.
 - GPU: `9212` deduplica mismo DMA-BUF aunque llegue por wrappers DRM distintos; `9213` impide decrementos tras close no emparejado. Mutex ordena snapshots, PID refs evitan confundir reutilización, DMA-BUF ref explícita evita identidad colgante. Runtime aún pendiente. `pid=0` global es size virtual por identidad, no páginas residentes.
 - No se generó candidato BOOT ni se flasheó/reinició el teléfono. `userdata`, SUPER y freezes intactos; OpenAndroid-A23 sin cambios. Espacio libre al retener artifacts GCC/Clang: 9 GiB/74 GiB.
+
+
+---
+
+## Cierre A17-3 / A17-3-FIX1 y Congelación `a17-3-backports-dut-go` (2026-12-15)
+
+- **Candidato congelado (`a17-3-backports-dut-go`):** `first-boot/mission-a17-3-backports-dut-go/boot-a17-3-backports-dut-go.img` (`42802314e2e24e3a771664997f8e8ea49ed11d2ada52f8d860a8f0715105bd69`, `chmod 0444`), compuesto por:
+  - `Image.gz` (`ecdb577fd1d17d20863fd5c916228cf0d16b662b192501f2d5eb72c2637d5ef6`, CI GCC [`49467366397`](https://github.com/denissierra-dev/reimagined-engine/actions/runs/49467366397), `CONFIG_ARM_QCOM_CPUFREQ_HW=y`).
+  - `sm6225-samsung-a235m-a17-cpufreq-symbols.dtb` (`628d395e2734d59be1355541e363b908a0e002643aa5b67691ade528fd59ee9b`, `81 506 B`, `276` símbolos `/__symbols__`, recompilado exclusivamente con `DTC_FLAGS="-@"` y validado `PASS` con `libufdt 780c3b0f` + `E3-G`, `slack=+3 870 B`).
+  - `initramfs-a17-3-backports-dut-go.cpio.xz` (`35df92880df434593219f9becd254fc5225c0388aa2657f5cd8ff49b683911e8`, `107/107` host tests PASS, `G_MSM_BO_WC` en `cmd_gpu_mem_account_probe`).
+  - `dtbo-control-e3-g.img` (`2758b258a3d342ec730f610f514eec66d94956fc86f2ff8087aa44e9c2b0af6a`).
+- **Corrección CI para evitar regresión de símbolos DTB:** `e9b352f` en `ci/a17-3-cpufreq-module-diagnostic` (`DTC_FLAGS="-@"` + `fdtget -l ... / | grep -qx '__symbols__'`).
+- **Variante modular (`49605216098`, `CONFIG_ARM_QCOM_CPUFREQ_HW=m`):** compiló y validó `SHA256SUMS` (`1258/1258 OK`), pero se descarta tras fallar el arranque físico en `1c16145d...` y Candidato A `d67dc4b0...`.

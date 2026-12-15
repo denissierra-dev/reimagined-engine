@@ -543,3 +543,13 @@ La recuperación Stock sigue limitada a BOOT/DTBO y al control 8/8. El initramfs
 ## A17-3-FIX1 — resultado físico (2026-12-15)
 
 La etapa 1 (kernel GCC A17-3 + DTB E8 conocido + initramfs A17-2) pasó enumeración y comprobaciones básicas. La etapa 2 cambió solo el DTB al CPUFreq A17-3 y no expuso ADB/ACM tras 28 s; se detuvo la secuencia y no se flasheó etapa 3. Esto aísla la falla al DTB CPUFreq habilitado o su interacción con el kernel. Se restauraron BOOT/DTBO y ADB verificó LineageOS 23.2 GSI arrancado sobre kernel 4.19.157-perf, SELinux Enforcing y hashes exactos de ambos bloques. No se repitió 8/8 ni suites completas. Informe: docs/A17_3_FIX1_REPORT.md.
+
+
+---
+
+## Actualización Final Misión A17-3 / A17-3-FIX1 — Congelación `a17-3-backports-dut-go` (2026-12-15)
+
+- **GPU Memory Accounting (`6b5b97c2...`, kernel `ecdb577f...`):** **PASS completo** en silicio (`gpu_probe_submit`, `gpu_mem_account_probe` PRIME deduplicado con `G_MSM_BO_WC`, Freedreno ES 3.2 `144` eventos y Turnip Vulkan `20` eventos `0→176128→0`, `0` fallos SMMU).
+- **Resolución CPUFreq y aislamiento modular (`=m`) vs integrado (`=y`):**
+  - Se demostró mediante `/proc/last_kmsg` que `44b64ff0` (y `26f078f4`/`b58a1eee`) fallaron en ABL (`Error: Dtb overlay failed`) por falta de `/__symbols__` (`DTC_FLAGS="-@"`). Tras recompilar el DTB con `-@` (`628d395e...`, `libufdt 780c3b0f` PASS `+3 870 B`) y aislar `1c16145d...` / Candidato A (`d67dc4b0...`, `=m` sin Dual-ACM) frente a **Candidato B (`42802314...`, `=y` + DTB `-@`)**, este último arrancó Dual-ACM en `23 s` con `deferred: 0` y validó **`14/14` frecuencias Stock** (`policy0` `300000..1900800`, `policy4` `300000..2400000`, `qcom-cpufreq-hw`, `schedutil`) más **`4/4` backports ACK** (`DM_DEFAULT_KEY`, `UID_SYS_STATS`, `TRACE_GPU_MEM`, `CPU_FREQ_TIMES`).
+- **Congelación y Handoff:** Candidato B congelado como **`a17-3-backports-dut-go`** (`first-boot/mission-a17-3-backports-dut-go/`, `42802314...`), handoff definitivo para `OpenAndroid-A23` publicado en [`A17_3_OPENANDROID_A23_HANDOFF.md`](A17_3_OPENANDROID_A23_HANDOFF.md), Stock `4.19.157-perf` restaurado.

@@ -207,3 +207,19 @@ bf67f78c1db2ac13dcaae8178e978e72187460ea2caba525d08c944e5cfeea35  first-boot/mis
 61c9e044a6a3c3389ac319fae42939778536c9111b84d57c2711ad48134f8f5b  first-boot/mission-a17-3-fix1/logs/gpu-accounting/preflight-hashes.txt
 4f2bbea064315f8193949072b43804197b208a3a6253fe8f7c7d4cf916892a43  first-boot/mission-a17-3-fix1/logs/gpu-accounting/tracefs-mount.txt
 956c021609e5f110468689d36b527ef5813132f88aac8ab4ad42182308ee9a5a  worktrees/ci-cpufreq-module-a17-3/logs/run-49586442993.log
+
+# --- Final Freeze & Isolation Artifacts (2026-12-15, a17-3-backports-dut-go) ---
+42802314e2e24e3a771664997f8e8ea49ed11d2ada52f8d860a8f0715105bd69  /mnt/khaje-linux/home/KhajeCore-A23/first-boot/mission-a17-3-backports-dut-go/boot-a17-3-backports-dut-go.img
+ecdb577fd1d17d20863fd5c916228cf0d16b662b192501f2d5eb72c2637d5ef6  /mnt/khaje-linux/home/KhajeCore-A23/first-boot/mission-a17-3-backports-dut-go/Image.gz
+628d395e2734d59be1355541e363b908a0e002643aa5b67691ade528fd59ee9b  /mnt/khaje-linux/home/KhajeCore-A23/first-boot/mission-a17-3-backports-dut-go/sm6225-samsung-a235m-a17-cpufreq-symbols.dtb
+35df92880df434593219f9becd254fc5225c0388aa2657f5cd8ff49b683911e8  /mnt/khaje-linux/home/KhajeCore-A23/first-boot/mission-a17-3-backports-dut-go/initramfs-a17-3-backports-dut-go.cpio.xz
+2758b258a3d342ec730f610f514eec66d94956fc86f2ff8087aa44e9c2b0af6a  /mnt/khaje-linux/home/KhajeCore-A23/first-boot/mission-a17-3-backports-dut-go/dtbo-control-e3-g.img
+6b5b97c245b501e12c41df0816223dd2827ed573ae661cab5d0293309f469be1  /mnt/khaje-linux/home/KhajeCore-A23/first-boot/mission-a17-3-fix1/gpu-accounting-a17-2usb-initramfs-v2/boot.img
+d67dc4b09a4a9c6bc0b97521e21a3d082e386ca1925c183f7903ba659e072ad4  /mnt/khaje-linux/home/KhajeCore-A23/first-boot/mission-a17-3-fix1/cpufreq-isolation/boot-A-modular-kernel-e8-dtb.img
+2cba8fec6d8ba082932036fc912a9c33067d96d97edc3aa71df82b01cca9aa60  /mnt/khaje-linux/home/KhajeCore-A23/first-boot/mission-a17-3-fix1/logs/gpu-accounting-v2/gpu-probe-and-account-trace.txt
+b496225085a694de0d6758545e9ab879a5a095c0c36963d5af0d5eae24abbfac  /mnt/khaje-linux/home/KhajeCore-A23/first-boot/mission-a17-3-fix1/logs/gpu-accounting-v2/gpu-3d-vk-trace-events.txt
+41af23912321830091a8c7b2ca1e1b0132afd6783bf819a78f9a974d5f948669  /mnt/khaje-linux/home/KhajeCore-A23/first-boot/mission-a17-3-fix1/logs/gpu-accounting-v2/gpu-vk-only-trace.txt
+23097c4fa4d2f3d6e5e2381bba37b2615bb51c82f321a75e7ca0212317202718  /mnt/khaje-linux/home/KhajeCore-A23/first-boot/mission-a17-3-fix1/logs/cpufreq-isolation/candB/candB-cpufreq-results.txt
+91cb9012f60947408384c743d61a016d299a701ad97b0790334a9ea0b060ede6  /mnt/khaje-linux/home/KhajeCore-A23/first-boot/mission-a17-3-fix1/logs/cpufreq-isolation/candB/policy0-stats.txt
+68b2ef888ca20feccd0c2b856fdac252ac4b13eff86a4470d76be071de50cfe5  /mnt/khaje-linux/home/KhajeCore-A23/first-boot/mission-a17-3-fix1/logs/cpufreq-isolation/candB/policy4-stats.txt
+79a417c1f53435acec629e9e9f4906cb1964f0b415ecf12eeb2f95d0249ecb3d  /mnt/khaje-linux/home/KhajeCore-A23/first-boot/mission-a17-3-fix1/logs/cpufreq-deferred-v2/last_kmsg_after_1c16145d.log

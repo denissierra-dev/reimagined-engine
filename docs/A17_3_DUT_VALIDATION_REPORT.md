@@ -99,3 +99,27 @@ La recuperación Stock sigue limitada a BOOT/DTBO y al control 8/8. El initramfs
 ## A17-3-FIX1 — resultado físico (2026-12-15)
 
 La etapa 1 (kernel GCC A17-3 + DTB E8 conocido + initramfs A17-2) pasó enumeración y comprobaciones básicas. La etapa 2 cambió solo el DTB al CPUFreq A17-3 y no expuso ADB/ACM tras 28 s; se detuvo la secuencia y no se flasheó etapa 3. Esto aísla el disparador al DTB CPUFreq habilitado o su interacción con el kernel, sin identificar el mecanismo. Se restauraron BOOT/DTBO y ADB verificó LineageOS 23.2 GSI sobre kernel 4.19.157-perf; después se completó una verificación nueva **8/8 EXACT MATCH**. Informe: docs/A17_3_FIX1_REPORT.md.
+
+
+---
+
+## Actualización Final — Aislamiento CPUFreq, GPU Accounting PASS y Congelación `a17-3-backports-dut-go` (2026-12-15)
+
+1. **GPU Memory Accounting (`6b5b97c2...`) — PASS completo en silicio:**
+   - Causa raíz de `fdce2089`: `cmd_gpu_mem_account_probe` pasaba `flags=0` a `DRM_IOCTL_MSM_GEM_NEW`, rechazado con `-EINVAL` (`-22`) en `msm_gem_new_impl()` (`msm_gem.c:1358-1370`); `msm_gem_open()` no tenía fallo.
+   - Tras corregir a `G_MSM_BO_WC` sin recompilar el kernel (`6b5b97c2...`): `gpu_probe_submit` (`12` eventos `0→12288→0`), `gpu_mem_account_probe` (`8` eventos, export/import PRIME sin doble conteo `0→4096→12288→8192→0`), Freedreno ES 3.2 `gpu_3d_test` (`144` eventos, pico `29 843 456 B`) y Turnip Vulkan `gpu_vk_test` (`20` eventos `0→176128→0`) pasaron con `0` fallos SMMU. Logs: `first-boot/mission-a17-3-fix1/logs/gpu-accounting-v2/`.
+2. **Aislamiento de la falla de arranque CPUFreq y descarte de la variante modular (`=m`):**
+   - `/proc/last_kmsg` tras `44b64ff0...` demostró que el fallo de `44b64ff0` (y de A17-3 `26f078f4` / FIX1 Etapa 2 `b58a1eee`) ocurrió **dentro de ABL (`Error: Dtb overlay failed`)** porque `sm6225-samsung-a235m-a17-cpufreq.dtb` (`8479877a...`, `62 693 B`) había sido compilado sin `-@` (`/__symbols__`).
+   - Recompilado exclusivamente el DTB con `DTC_FLAGS="-@"` (`628d395e...`, `81 506 B`, `276` símbolos `/__symbols__`, `0` diferencias funcionales; `libufdt 780c3b0f` + `E3-G` PASS con `+3 870 B` slack) y corregido el workflow CI (`e9b352f` en `ci/a17-3-cpufreq-module-diagnostic`).
+   - **Pruebas de aislamiento:**
+     - `1c16145d...` (kernel modular `=m` + DTB `-@`) y **Candidato A** (`d67dc4b0...`, kernel modular `=m` + DTB `E8`): ambos superaron ABL (`Apply Overlay` + `Exit EBS`), pero **no enumeraron Dual-ACM** tras 45 s; falla aislada en el build modular `CONFIG_ARM_QCOM_CPUFREQ_HW=m`.
+     - **Candidato B** (`42802314...`, kernel GCC integrado `=y` `ecdb577f...` + DTB CPUFreq `-@` `628d395e...` + initramfs GPU v2 `35df9288...`): **ARRANQUE Y VALIDACIÓN PASS** (`Dual-ACM` `23 s`, `deferred: 0`, `0` fallos SMMU/NOC/XPU).
+3. **Validación CPUFreq (`14/14` frecuencias Stock) y `4/4` backports en Candidato B (`42802314...`):**
+   - `policy0` (`0–3`, `qcom-cpufreq-hw`, `schedutil`): `300000 691200 940800 1190400 1516800 1804800 1900800` (**7/7 exacto a Stock**).
+   - `policy4` (`4–7`, `qcom-cpufreq-hw`, `schedutil`): `300000 806400 1056000 1344000 1766400 2208000 2400000` (**7/7 exacto a Stock**).
+   - `CPU_FREQ_TIMES_TEST: PASS` (`/proc/self/time_in_state` y `policy*/stats/time_in_state` activos bajo carga en `cpu0` y `cpu4`), junto con `DM_DEFAULT_KEY_TEST: PASS`, `UID_SYS_STATS_TEST: PASS` y `TRACE_GPU_MEM_TEST: EVENT_PRESENT`.
+   - Logs: `first-boot/mission-a17-3-fix1/logs/cpufreq-isolation/candB/`.
+4. **Congelación y Restauración Stock:**
+   - Candidato B congelado como etiqueta **`a17-3-backports-dut-go`** en `first-boot/mission-a17-3-backports-dut-go/` (`chmod 0444`, SHA-256 `42802314...`) y en Git (kernel `2cf39cf8c`, CI `04fd343`).
+   - Stock `4.19.157-perf` (`fdf58351...` / `9d490f7e...`) restaurado y verificado por ADB (`SELinux Enforcing`).
+   - **Pendientes declarados honestamente:** regresión conjunta completa sobre `42802314...` (OpenDisplay 90 Hz, OpenTouch, GPU DVFS 6/6, OpenUFS RO, OpenPower), validación física de Clang/LLVM (`49467385056`) e integración Android 17 con `OpenAndroid-A23` ([A17_3_OPENANDROID_A23_HANDOFF.md](A17_3_OPENANDROID_A23_HANDOFF.md)).

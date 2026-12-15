@@ -383,3 +383,13 @@ Cada componente registra fuente original, licencia, commit fijado, compatibilida
 | **`UID_SYS_STATS` + `syscfs`** | `drivers/misc/uid_sys_stats.c`, `fs/sync.c`, `kernel/exit.c` | `9205` (`9b4ee5b0e`) | **OK (built-in)** | **PASS** — `uid_cputime`, `uid_io` (`syscfs` `2→3`), `uid_procstat/set` verificados | Listo para `storaged`/`BatteryStats` en Android 16/17. |
 | **`CPU_FREQ_TIMES`** | `drivers/cpufreq/cpufreq_times.c`, `fs/proc/base.c`, `kernel/sched/cputime.c` | `9204` (`bf59757b3`) | **OK (built-in)** | **INCOMPLETE** — `/proc/self/time_in_state` existe pero devuelve `0 B` | Requiere habilitar `qcom-cpufreq-hw` en DT/kernel para poblar `cpufreq_policy` en `cpu0..7`. |
 | **`TRACE_GPU_MEM`** | `drivers/gpu/trace/Kconfig`, `drivers/gpu/trace/trace_gpu_mem.c` | `9206` (`0719a8b5d`) | **OK (built-in)** | **INCOMPLETE** — `tracefs` ausente (`-ENOENT`) | Requiere `CONFIG_FTRACE=y` + instrumentar `trace_gpu_mem_total()` en `drivers/gpu/drm/msm/`. |
+
+
+---
+
+## Actualización Final A17-3 — `4/4` Backports ACK Validados en Silicio (`a17-3-backports-dut-go`, 2026-12-15)
+
+| Componente | Archivo / DTB | Estado Compilación | Validación Física (`SM-A235M`) | Notas |
+|---|---|---|---|---|
+| **`TRACE_GPU_MEM` + `msm_gem` accounting** | `drivers/gpu/drm/msm/msm_gem.c` (`9208`, `9210–9213`), `FTRACE=y` | **OK (`gcc-49467366397` + `clang-49467385056`)** | **PASS (`6b5b97c2...` y `42802314...`)** — `gpu_probe_submit` `12` eventos, `gpu_mem_account_probe` PRIME deduplicado, Freedreno `144` eventos, Turnip `20` eventos `0→176128→0`, `0` fallos SMMU | `G_MSM_BO_WC` requerido en `DRM_IOCTL_MSM_GEM_NEW`. |
+| **`CPU_FREQ_TIMES` + `qcom-cpufreq-hw` (`=y`)** | `drivers/cpufreq/cpufreq_times.c` (`9204`), `sm6225-samsung-a235m-a17-cpufreq-symbols.dtb` (`9209` + `-@`) | **OK (`gcc-49467366397` + DTB `628d395e...`)** | **PASS (`42802314...`)** — `policy0` (`0–3`) `7/7` + `policy4` (`4–7`) `7/7` (`14/14` exacto a Stock), `schedutil`, `/proc/self/time_in_state` activo bajo carga | Variante modular `=m` (`49605216098`) descartada (no enumera Dual-ACM). |

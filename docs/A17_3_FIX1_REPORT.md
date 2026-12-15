@@ -37,3 +37,15 @@ Se preparó una variante corregida, aún sin flashear: `first-boot/mission-a17-3
 ## Resultado de esa variante tras autorización (2026-12-15)
 
 BOOT `fdce2089…` + DTBO E3-G se flashearon y Heimdall confirmó las dos subidas. Esta vez A17-2 USB sí apareció: Dual-ACM alcanzó READY, el montaje tracefs manual pasó y `gpu_info` mostró Adreno 610 activo. `gpu_mem_account_probe` falló en `GEM allocation ioctl`; `gpu_mem_total` no registró eventos. Se detuvieron pruebas en ese punto y se restauraron los BOOT/DTBO de respaldo con SHA verificados y uploads exitosos. Android volvió a `boot_completed=1`, `4.19.157-perf`, SELinux Enforcing. No se hizo un nuevo readback 8/8 por denegación SELinux de los bloques; no se cambió SELinux ni se escribieron GPT, ABL, SUPER o userdata. Evidencia resumida: `first-boot/mission-a17-3-fix1/logs/gpu-accounting/attempt-fdce2089-result.txt`.
+
+
+---
+
+## Cierre A17-3-FIX1 — GPU Accounting PASS, Diagnóstico de `44b64ff0` / Modular `=m` y Congelación de Candidato B (`42802314...`) (2026-12-15)
+
+- **GPU Accounting (`6b5b97c2...`):** `G_MSM_BO_WC` corrigió el `-EINVAL` (`-22`) en `cmd_gpu_mem_account_probe`; `gpu_probe_submit` (`12` eventos), `gpu_mem_account_probe` (`8` eventos PRIME deduplicados `0→4096→12288→8192→0`), Freedreno ES 3.2 (`144` eventos) y Turnip Vulkan (`20` eventos `0→176128→0`) pasaron sin fallos SMMU.
+- **Causa raíz de `44b64ff0` (y de Etapa 2 `b58a1eee`):** `/proc/last_kmsg` confirmó aborto en **ABL (`Error: Dtb overlay failed`)** por ausencia de `/__symbols__` en el DTB `62 693 B` compilado sin `-@`. Recompilado exclusivamente el DTB con `DTC_FLAGS="-@"` (`628d395e...`, `81 506 B`, `276` símbolos, `0` diferencias funcionales; `libufdt 780c3b0f` + `E3-G` PASS `+3 870 B` slack) y añadido `DTC_FLAGS="-@"` + gate `__symbols__` en CI (`e9b352f`).
+- **Aislamiento modular (`=m`) vs integrado (`=y`):**
+  - `1c16145d...` (`=m` + DTB `-@`) y **Candidato A** (`d67dc4b0...`, `=m` + DTB `E8`): ambos superaron ABL (`Exit EBS`), pero no enumeraron Dual-ACM tras 45 s (variante modular descartada).
+  - **Candidato B** (`42802314...`, kernel integrado `=y` `ecdb577f...` + DTB CPUFreq `-@` `628d395e...` + initramfs GPU v2 `35df9288...`): **PASS** (`Dual-ACM` `23 s`, `deferred: 0`, `policy0` + `policy4` `14/14` frecuencias exactas a Stock, `CPU_FREQ_TIMES_TEST: PASS`, `DM_DEFAULT_KEY_TEST: PASS`, `UID_SYS_STATS_TEST: PASS`, `TRACE_GPU_MEM_TEST: EVENT_PRESENT`).
+- **Congelación:** Etiqueta **`a17-3-backports-dut-go`** (`42802314...`); Stock `4.19.157-perf` restaurado (`SELinux Enforcing`). Pendientes: regresión conjunta completa de periféricos sobre `42802314...`, prueba física Clang/LLVM (`49467385056`) e integración Android 17 con `OpenAndroid-A23`.

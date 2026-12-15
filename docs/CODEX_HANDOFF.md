@@ -240,3 +240,20 @@ La etapa 1 (kernel GCC A17-3 + DTB E8 conocido + initramfs A17-2) pasó enumerac
 - `gpu_mem_account_probe` falló al crear GEM (`GEM allocation ioctl`); el ring buffer no registró eventos. Conforme a la regla stop-on-failure no se reintentó ni se probaron multi-contextos, DMA-BUF, Freedreno, Turnip o regresiones.
 - Stock BOOT/DTBO se restauraron, hashes de entrada comprobados y uploads exitosos. ADB confirma `boot_completed=1`, `4.19.157-perf`, LineageOS 23.2 GSI y SELinux Enforcing. El readback 8/8 posterior no se intentó: SELinux ya había denegado el acceso a los bloques, sin cambios a política.
 - Evidencias: `first-boot/mission-a17-3-fix1/logs/gpu-accounting/attempt-fdce2089-result.txt`. CI `49586442993` compiló, pero falló en el paso de validación; nueva corrida `49596432700` está en curso con captura del comando que falle.
+
+
+---
+
+## Actualización Final — Congelación `a17-3-backports-dut-go` y Handoff a OpenAndroid-A23 (2026-12-15)
+
+- **Candidato congelado (`a17-3-backports-dut-go`):**
+  - Directorio congelado (`0444`): `/mnt/khaje-linux/home/KhajeCore-A23/first-boot/mission-a17-3-backports-dut-go/`
+  - `boot-a17-3-backports-dut-go.img` (`42802314e2e24e3a771664997f8e8ea49ed11d2ada52f8d860a8f0715105bd69`) — kernel GCC integrado `ecdb577f...` (`6.6.163-00091-gf6b81a358b98`, `CONFIG_ARM_QCOM_CPUFREQ_HW=y`) + DTB CPUFreq recompilado con `DTC_FLAGS="-@"` (`628d395e...`, `276` símbolos `/__symbols__`, `libufdt 780c3b0f` + `E3-G` PASS `+3 870 B`) + initramfs GPU Accounting v2 (`35df9288...`, `G_MSM_BO_WC`).
+  - Etiqueta Git **`a17-3-backports-dut-go`** aplicada en kernel (`2cf39cf8c`) y CI (`04fd343`, subida a `origin`).
+- **Resultados físicos cerrados hoy:**
+  1. **GPU Accounting (`6b5b97c2...`):** PASS completo (`gpu_probe_submit`, `gpu_mem_account_probe` PRIME sin doble conteo, Freedreno ES 3.2 `144` eventos, Turnip Vulkan `20` eventos `0→176128→0`, `0` fallos SMMU).
+  2. **CPUFreq (`42802314...`):** PASS completo (`policy0` + `policy4`, `14/14` frecuencias exactas a Stock, `qcom-cpufreq-hw`, `schedutil`, `CPU_FREQ_TIMES_TEST: PASS` en `cpu0` y `cpu4`) + `DM_DEFAULT_KEY_TEST: PASS` + `UID_SYS_STATS_TEST: PASS` + `TRACE_GPU_MEM_TEST: EVENT_PRESENT`.
+  3. **Variante modular (`=m`, `49605216098`):** descartada tras fallar `1c16145d...` (`=m` + DTB `-@`) y Candidato A `d67dc4b0...` (`=m` + DTB `E8`) antes de Dual-ACM.
+- **Handoff definitivo a `OpenAndroid-A23`:** [`A17_3_OPENANDROID_A23_HANDOFF.md`](A17_3_OPENANDROID_A23_HANDOFF.md).
+- **Pendientes antes de A17-4 / Android boot:** regresión conjunta completa de periféricos sobre `42802314...` (`OpenDisplay`, `OpenTouch`, `GPU DVFS`, `OpenUFS RO`, `OpenPower`), validación física Clang/LLVM (`49467385056` con DTB `-@`) e integración `/vendor` abierto en `OpenAndroid-A23`.
+- **Estado del teléfono:** Stock `4.19.157-perf` (`fdf58351...` / `9d490f7e...`) restaurado y verificado por ADB (`SELinux Enforcing`).

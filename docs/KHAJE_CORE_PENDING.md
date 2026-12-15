@@ -472,3 +472,17 @@ Khaje Core permanece estrictamente en **estado experimental offline**. Ningún c
 - **GPU runtime:** aún por probar handles/contextos, múltiples DRM files, DMA-BUF import/export y sharing entre PIDs, cierre concurrente, snapshots ordenados y cero final contra gpuservice. La métrica global implementada es tamaño virtual por identidad GEM/DMA-BUF, no páginas físicas residentes; wrappers DMA-BUF distintos que aliasen páginas no tienen identidad universal deducible.
 - **Próximo gate:** flash del BOOT A17-3 bloqueado por incompatibilidad demostrada: DTBO Stock Entry 1 requiere fixup/símbolo/nodo `bolero`, ausente en el DTB candidato; `fdtoverlay` falla con y sin `dtc -@`, aunque pasa sobre el DTB Stock de control. Los IDs coinciden, pero no bastan. Preparar/revisar un DTB que conserve ese nodo y valide el overlay, más BOOT con hash nuevo; pedir autorización para ese hash. No flashear el autorizado `26f078f4…`, no tocar DTBO/SUPER/userdata ni iniciar pruebas físicas. Stock estaba montando UFS RW; los flags `ro` quedaron denegados por SELinux. No se modificó el dispositivo. No editar OpenAndroid-A23.
 - **Restricciones persistentes:** no tocar `userdata` ni `SUPER`; UFS solo lectura; `QCOM_ICE`/`SCSI_UFS_CRYPTO` deshabilitados; candidatos congelados intactos; al final de cualquier prueba autorizada, restaurar Stock y verificar `8/8 EXACT MATCH`.
+
+
+---
+
+## Actualización Pendientes tras Congelación `a17-3-backports-dut-go` (2026-12-15)
+
+- **Cerrado físicamente en silicio (`SM-A235M`, kernel `6.6.163-00091-gf6b81a358b98`, DTB `628d395e...`):**
+  - `4/4` backports ACK validados en hardware real: `DM_DEFAULT_KEY` + `blk-crypto-fallback` (RAM-only `0/65536`), `UID_SYS_STATS` (`syscfs`), `TRACE_GPU_MEM` (`gpu_probe_submit`, `gpu_mem_account_probe` PRIME deduplicado, Freedreno ES 3.2, Turnip Vulkan) y `CPU_FREQ_TIMES` + `qcom-cpufreq-hw` (`=y`, `policy0` + `policy4` `14/14` frecuencias exactas a Stock).
+  - Causa raíz de fallo modular (`=m`) y DTB sin `-@` documentada y aislada.
+- **Pendiente (no declarado como probado aún):**
+  1. **Regresión conjunta completa sobre `a17-3-backports-dut-go` (`42802314...`):** ejecutar en un mismo arranque la batería completa de periféricos (`OpenDisplay` 90 Hz + brillo, `OpenTouch` 10 dedos, `GPU DVFS` 6/6 OPPs, `OpenUFS` RO `6/6 MATCH`, `OpenPower` TSENS y `OpenUSB`) junto con los 4 backports ya validados.
+  2. **Validación física de la variante Clang/LLVM (`49467385056`):** si se requiere soporte GKI Clang/LLVM (`CFI_CLANG` + `SHADOW_CALL_STACK`), empaquetar con el DTB `-@` (`628d395e...`) y validar físicamente en `SM-A235M`.
+  3. **Sincronizar fix `-@` en workflow principal CI (`ci/a235m-e8-mission-7.39.18-ft10`)** cuando se abra la siguiente ronda de compilación.
+  4. **Integración Android 17 con `OpenAndroid-A23`:** construir `/vendor` abierto (`202404`), `Mesa Freedreno/Turnip`, `minigbm_msm`, `drm_hwcomposer`, `fstab` `v2` (sin `wrappedkey_v0`) y estrategia `/data` de laboratorio sin tocar `userdata` Stock.
