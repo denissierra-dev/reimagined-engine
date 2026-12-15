@@ -178,7 +178,7 @@ fdce20890e70cbb0fae941a76f513217c37dbdd4e11f89fb0391659c0fa76f57  first-boot/mis
 ecdb577fd1d17d20863fd5c916228cf0d16b662b192501f2d5eb72c2637d5ef6  first-boot/mission-a17-3-fix1/gpu-accounting-a17-2usb-initramfs/kernel
 1e6fc2c4337055214094071cffc117a44c153850de1f46cd4e9bd12994c53fcc  first-boot/mission-a17-3-fix1/gpu-accounting-a17-2usb-initramfs/dtb
 5a3ecd94e66239598cb1eacf738c19d158fa88c31811a7634f62960285af471e  first-boot/mission-a17-3-fix1/gpu-accounting-a17-2usb-initramfs/build-full/initramfs-a17-3-gpu-a17-2usb.cpio.xz
-b4e4d317aa0db1772c644fed7029092656f1d206e45664d3e01224c6a7913944  first-boot/mission-a17-3-fix1/gpu-accounting-a17-2usb-initramfs/PACKAGING_VERIFICATION.txt
+32922c8e3873fb062a02fb2305e55c644d85aeb34cdfeb65cf5359d506c7e823  first-boot/mission-a17-3-fix1/gpu-accounting-a17-2usb-initramfs/PACKAGING_VERIFICATION.txt
 9364ab6649c580e42511c937b66e713cd08514add5e13e3cfde1927048d252c8  first-boot/mission-a17-3-fix1/gpu-accounting-a17-2usb-initramfs/SHA256SUMS.txt
 85cb0d6d09ae2cc31962f805f964ebac305d14bf513d2f47c4719d93ce95995b  first-boot/mission-a17-3-fix1/logs/gpu-accounting/postflash-no-gadget.txt
 48fd44dcd1b5b60a7fd047e80dabcde09c4f3e6f597f5f24e35b9dde60dfda27  first-boot/mission-a17-3-fix1/logs/gpu-accounting/stock-restore-2026-12-15.txt
