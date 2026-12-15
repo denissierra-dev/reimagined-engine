@@ -1,0 +1,181 @@
+name: Khaje Core A17-3 — GCC qcom-cpufreq-hw deferred-module candidate
+
+on:
+  workflow_dispatch:
+
+env:
+  CCACHE_DIR: ${{ github.workspace }}/.ccache-cpufreq-module
+  CCACHE_MAXSIZE: 4G
+  CCACHE_COMPRESS: "1"
+  CCACHE_SLOPPINESS: file_macro,locale,time_macros,include_file_mtime,include_file_ctime
+  CCACHE_NOHASHDIR: "1"
+  CCACHE_BASEDIR: /tmp
+  EXPECTED_TREE: "a0168fdea5540240994c7a77ab189ed3b8f03036"
+  BASE_COMMIT: "e2bb30811e063ce0db964484357973b855b06572"
+
+jobs:
+  build-cpufreq-module:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Restore isolated GCC ccache
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.CCACHE_DIR }}
+          key: a235m-gcc-cpufreq-module-6.6.163-${{ github.run_id }}
+          restore-keys: |
+            a235m-gcc-cpufreq-module-6.6.163-
+            a235m-gcc-6.6.163-
+
+      - name: Install ARM64 toolchain and module inspection tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu ccache \
+            bc bison flex libssl-dev libelf-dev dwarves device-tree-compiler \
+            cpio kmod rsync xz-utils git
+          ccache -z
+
+      - name: Reconstruct and verify the unchanged A17-3 kernel tree
+        run: |
+          set -euo pipefail
+          git clone --depth 1 --branch v6.6.163 \
+            https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git /tmp/linux-6.6
+          test "$(git -C /tmp/linux-6.6 rev-parse HEAD)" = "$BASE_COMMIT"
+          git -C /tmp/linux-6.6 config user.name 'Khaje Core A17-3 module CI'
+          git -C /tmp/linux-6.6 config user.email 'khaje-core-ci@localhost'
+          git -C /tmp/linux-6.6 am "$GITHUB_WORKSPACE"/patches-e8/*.patch
+          git -C /tmp/linux-6.6 diff --check v6.6.163..HEAD
+          actual_tree="$(git -C /tmp/linux-6.6 rev-parse HEAD^{tree})"
+          echo "actual_tree=$actual_tree"
+          echo "expected_tree=$EXPECTED_TREE"
+          test "$actual_tree" = "$EXPECTED_TREE"
+          git -C /tmp/linux-6.6 log --format='%H %s' v6.6.163..HEAD > "$GITHUB_WORKSPACE/kernel-commits.txt"
+          sha256sum patches-e8/*.patch > "$GITHUB_WORKSPACE/patch-SHA256SUMS.txt"
+          git -C /tmp/linux-6.6 rev-parse HEAD > "$GITHUB_WORKSPACE/kernel-commit.txt"
+
+      - name: Resolve Kconfig with only the CPUFreq driver changed to module
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/build-cpufreq
+          cd /tmp/linux-6.6
+          ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- scripts/kconfig/merge_config.sh -m -O /tmp/build-cpufreq \
+            arch/arm64/configs/defconfig \
+            arch/arm64/configs/khaje-core-a235m.config \
+            arch/arm64/configs/openmodem-a235m.config \
+            arch/arm64/configs/openbluetooth-a235m.config \
+            arch/arm64/configs/openusb-a235m.config \
+            arch/arm64/configs/openpower-a235m.config \
+            arch/arm64/configs/openufs-a23-experimental.config \
+            arch/arm64/configs/a235m-first-boot-diag.config \
+            arch/arm64/configs/a235m-integration.config \
+            arch/arm64/configs/khaje-core-a17.config \
+            "$GITHUB_WORKSPACE/.github/configs/a17-cpufreq-module.config" \
+            2>&1 | tee /tmp/build-cpufreq/merge.log
+          make O=/tmp/build-cpufreq ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- \
+            olddefconfig 2>&1 | tee /tmp/build-cpufreq/olddefconfig.log
+          python3 - <<'PY' | tee /tmp/build-cpufreq/config-check.log
+          from pathlib import Path
+          cfg = {}
+          for line in Path('/tmp/build-cpufreq/.config').read_text().splitlines():
+              if line.startswith('CONFIG_') and '=' in line:
+                  k, v = line.split('=', 1)
+                  cfg[k] = v
+          expected = {
+              'CONFIG_MODULES': 'y',
+              'CONFIG_ARM_QCOM_CPUFREQ_HW': 'm',
+              'CONFIG_CPU_FREQ_TIMES': 'y',
+              'CONFIG_TRACING': 'y',
+              'CONFIG_FTRACE': 'y',
+              'CONFIG_TRACE_GPU_MEM': 'y',
+              'CONFIG_DRM_MSM': 'y',
+              'CONFIG_SCSI_UFS_CRYPTO': None,
+              'CONFIG_QCOM_ICE': None,
+          }
+          errors = [f'{k}: expected {v}, got {cfg.get(k)}'
+                    for k, v in expected.items() if cfg.get(k) != v]
+          if errors:
+              print('KCONFIG AUDIT FAILED')
+              print('\n'.join(errors))
+              raise SystemExit(1)
+          print('KCONFIG AUDIT PASS: required symbols and safety options verified')
+          print(f"CONFIG_ARM_QCOM_CPUFREQ_HW={cfg['CONFIG_ARM_QCOM_CPUFREQ_HW']}")
+          PY
+
+      - name: Build Image, modules and experimental CPUFreq DTB with GCC
+        run: |
+          set -euo pipefail
+          cd /tmp/linux-6.6
+          make O=/tmp/build-cpufreq ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- \
+            CC='ccache aarch64-linux-gnu-gcc' W=1 -j"$(nproc)" \
+            Image Image.gz modules \
+            qcom/sm6225-samsung-a235m-a17-cpufreq.dtb \
+            2>&1 | tee /tmp/build-cpufreq/build.log
+          ccache -s | tee /tmp/build-cpufreq/ccache.log
+
+      - name: Validate module ABI, required symbols and package all outputs
+        run: |
+          set -euo pipefail
+          out=/tmp/build-cpufreq
+          art="$GITHUB_WORKSPACE/artifacts-cpufreq-module"
+          mkdir -p "$art/logs" "$art/dtbs" "$art/modules"
+          nm "$out/vmlinux" > "$out/vmlinux.nm"
+          grep -q ' cpufreq_times_create_policy$' "$out/vmlinux.nm"
+          grep -q ' msm_gem_open$' "$out/vmlinux.nm"
+          grep -q ' msm_gem_close$' "$out/vmlinux.nm"
+          ! grep -q ' qcom_cpufreq_hw_driver_probe$' "$out/vmlinux.nm"
+          mod="$out/drivers/cpufreq/qcom-cpufreq-hw.ko"
+          test -s "$mod"
+          test "$(modinfo -F name "$mod")" = qcom-cpufreq-hw
+          kernel_release="$(make -s -C /tmp/linux-6.6 O="$out" ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- kernelrelease)"
+          vermagic="$(modinfo -F vermagic "$mod")"
+          test "${vermagic%% *}" = "$kernel_release"
+          readelf -h "$mod" > "$out/qcom-cpufreq-hw.ko.elf-header.txt"
+          grep -q 'Machine:.*AArch64' "$out/qcom-cpufreq-hw.ko.elf-header.txt"
+          modinfo "$mod" > "$out/qcom-cpufreq-hw.modinfo.txt"
+          cp "$out/arch/arm64/boot/Image" "$out/arch/arm64/boot/Image.gz" \
+             "$out/.config" "$out/vmlinux" "$out/System.map" \
+             "$out/Module.symvers" "$out/modules.order" "$out/modules.builtin" "$art/"
+          cp "$out/vmlinux.nm" "$out/qcom-cpufreq-hw.ko.elf-header.txt" \
+             "$out/qcom-cpufreq-hw.modinfo.txt" "$out"/*.log "$art/logs/"
+          cp "$out/arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-a17-cpufreq.dtb" "$art/dtbs/"
+          : > "$art/logs/modules.log"
+          while IFS= read -r -d '' f; do
+            readelf -h "$f" | grep -q 'Machine:.*AArch64'
+            vm="$(modinfo -F vermagic "$f")"
+            test "${vm%% *}" = "$kernel_release"
+            printf '%s | %s | depends=%s\n' "${f#"$out"/}" "$vm" \
+              "$(modinfo -F depends "$f")" >> "$art/logs/modules.log"
+            rel="${f#"$out"/}"
+            mkdir -p "$art/modules/$(dirname "$rel")"
+            cp "$f" "$art/modules/$rel"
+          done < <(find "$out" -name '*.ko' -type f -print0 | sort -z)
+          {
+            echo "ci_commit=$GITHUB_SHA"
+            echo "kernel_commit=$(cat "$GITHUB_WORKSPACE/kernel-commit.txt")"
+            echo "kernel_tree=$(git -C /tmp/linux-6.6 rev-parse HEAD^{tree})"
+            echo "expected_tree=$EXPECTED_TREE"
+            echo "base_commit=$BASE_COMMIT"
+            echo "kernel_release=$kernel_release"
+            echo "cpufreq_module_vermagic=$vermagic"
+            echo "module_count=$(find "$art/modules" -name '*.ko' | wc -l)"
+            echo "cpufreq_module=$(modinfo -F name "$mod")"
+          } > "$art/BUILD-MANIFEST.txt"
+          cp "$GITHUB_WORKSPACE/kernel-commits.txt" "$GITHUB_WORKSPACE/patch-SHA256SUMS.txt" "$art/"
+          cd "$art"
+          find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
+          sha256sum -c SHA256SUMS > "$out/hash-verify.log"
+          cp "$out/hash-verify.log" logs/
+          cat BUILD-MANIFEST.txt
+          grep -E 'CONFIG_(MODULES|ARM_QCOM_CPUFREQ_HW|CPU_FREQ_TIMES|TRACE_GPU_MEM|TRACING|FTRACE)=' .config
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: a235m-a17-3-gcc-cpufreq-module-${{ github.sha }}
+          path: artifacts-cpufreq-module/
+          if-no-files-found: error
+          include-hidden-files: true
+          retention-days: 14
