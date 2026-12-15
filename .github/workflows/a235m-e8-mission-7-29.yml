@@ -121,6 +121,7 @@ jobs:
           out=/tmp/build-cpufreq
           art="$GITHUB_WORKSPACE/artifacts-cpufreq-module"
           mkdir -p "$art/logs" "$art/dtbs" "$art/modules"
+          trap 'rc=$?; printf "validation failure: line=%s exit=%s command=%s\n" "$LINENO" "$rc" "$BASH_COMMAND" > "$art/logs/validation-failure.txt"; exit "$rc"' ERR
           nm "$out/vmlinux" > "$out/vmlinux.nm"
           grep -q ' cpufreq_times_create_policy$' "$out/vmlinux.nm"
           grep -q ' msm_gem_open$' "$out/vmlinux.nm"
