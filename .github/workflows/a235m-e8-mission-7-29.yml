@@ -109,7 +109,7 @@ jobs:
           set -euo pipefail
           cd /tmp/linux-6.6
           make O=/tmp/build-cpufreq ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- \
-            CC='ccache aarch64-linux-gnu-gcc' W=1 -j"$(nproc)" \
+            CC='ccache aarch64-linux-gnu-gcc' DTC_FLAGS="-@" W=1 -j"$(nproc)" \
             Image Image.gz modules \
             qcom/sm6225-samsung-a235m-a17-cpufreq.dtb \
             2>&1 | tee /tmp/build-cpufreq/build.log
@@ -142,6 +142,7 @@ jobs:
           cp "$out/vmlinux.nm" "$out/qcom-cpufreq-hw.ko.elf-header.txt" \
              "$out/qcom-cpufreq-hw.modinfo.txt" "$out"/*.log "$art/logs/"
           cp "$out/arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-a17-cpufreq.dtb" "$art/dtbs/"
+          fdtget -l "$art/dtbs/sm6225-samsung-a235m-a17-cpufreq.dtb" / | grep -qx '__symbols__'
           : > "$art/logs/modules.log"
           while IFS= read -r -d '' f; do
             readelf -h "$f" | grep -q 'Machine:.*AArch64'
