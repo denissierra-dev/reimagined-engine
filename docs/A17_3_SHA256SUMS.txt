@@ -92,7 +92,7 @@ a9d593956c9ccc960604939568773ad40036767957f9ee7fd242fe1527b0d2a4  first-boot/mis
 c7d6eead73ae9e2c57d913c7d631e98390bddb6a5bfc3594b4335ad07dbc02e8  first-boot/mission-a17-3/logs/dut-gcc-e3-g/stock-8of8-verification.txt
 9c593aeaa44c7dce31c521700d3e7784587f002652b39f93d55a8a55b2bc5aba  first-boot/mission-a17-3/logs/dut-gcc-e3-g/stock-8of8-comparison.txt
 7a3eb77102e83725a7a1f78b639749b291d1cc9b12357d954da89432d4fc15b1  first-boot/mission-a17-3-fix1/PREFLIGHT.md
-c2cde19d51b072a12d28c4a48c7c060cd4201e952872164c7e80a3d1f7233cf7  first-boot/mission-a17-3-fix1/SHA256SUMS.txt
+a86d19b11395960368c15c57ec861f0949bed3e8d6b4c25a0a5d33fb1a6bdc4c  first-boot/mission-a17-3-fix1/SHA256SUMS.txt
 1e6fc2c4337055214094071cffc117a44c153850de1f46cd4e9bd12994c53fcc  first-boot/mission-a17-3-fix1/e8-stable-dtb-a17-2-validated.dtb
 b327c508650cf7c65fe9cbba793bc99809d13322cbff2e594d2c23b6b6fc217f  first-boot/mission-a17-3-fix1/stage1-kernel-e8dtb-a17-2ramdisk/boot.img
 a5c5ec3f7e7d02266339e181f21359f3b8f0c27b359e1ceecc9df3dd67e04d9e  first-boot/mission-a17-3-fix1/stage1-kernel-e8dtb-a17-2ramdisk/unpack.log
