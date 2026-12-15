@@ -148,5 +148,6 @@ jobs:
         with:
           name: a235m-a17-3-clang-llvm-${{ github.sha }}
           path: artifacts-clang/
-          if-no-files-found: warn
+          if-no-files-found: error
+          include-hidden-files: true
           retention-days: 14
