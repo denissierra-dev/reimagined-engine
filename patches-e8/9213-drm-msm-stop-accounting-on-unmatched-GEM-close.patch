@@ -1,0 +1,24 @@
+From 2cf39cf8c08809d0fdd91086d956e6a7e86231d3 Mon Sep 17 00:00:00 2001
+From: Khaje Core E8 CI <khaje-core-ci@localhost>
+Date: Mon, 14 Dec 2026 21:06:58 -0600
+Subject: [PATCH] drm/msm: stop accounting on unmatched GEM close
+
+---
+ drivers/gpu/drm/msm/msm_gem.c | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/drivers/gpu/drm/msm/msm_gem.c b/drivers/gpu/drm/msm/msm_gem.c
+index 9a977a4cf..a37835573 100644
+--- a/drivers/gpu/drm/msm/msm_gem.c
++++ b/drivers/gpu/drm/msm/msm_gem.c
+@@ -190,6 +190,7 @@ static int update_process_mem(struct drm_gem_object *obj,
+ 	} else if (WARN_ON_ONCE(!allocation || !owner || !owner->handles ||
+ 					!allocation->handles)) {
+ 		ret = -EINVAL;
++		goto out_unlock;
+ 	} else if (--owner->handles == 0) {
+ 		proc = find_gpu_mem_process(priv, pid);
+ 		if (WARN_ON_ONCE(!proc || proc->bytes < allocation->size)) {
+-- 
+2.56.1
+
