@@ -529,3 +529,7 @@ Con autorización expresa se flashearon únicamente BOOT GCC A17-3 (`26f078f41e8
 Después del reinicio, durante más de 30 s ADB no enumeró el SM-A235M, `lsusb` no mostró dispositivo Samsung y no aparecieron `/dev/ttyACM0/1`; por ello no fue posible iniciar la consola diagnóstica. Se detuvieron las pruebas antes de ejecutar cargas de CPU/GPU o regresiones. No se tocaron SUPER ni userdata. Stock tenía montajes `/data`, `/metadata` y `/cache` RW; no se accedió a ellos desde la sesión experimental.
 
 **Estado:** `DUT-INCOMPLETE`; las pruebas A17-3 no empezaron y no se puede concluir si el kernel arrancó. La restauración Stock está pendiente de que el propietario ponga el teléfono en Download Mode. Después se restaurarán solo BOOT/DTBO Stock y se verificará `8/8 EXACT MATCH`; el último `8/8` previo sigue siendo histórico (2026-12-12). Evidencias: `first-boot/mission-a17-3/logs/dut-gcc-e3-g/`.
+
+## Recuperación A17-3 y análisis del fallo (2026-12-15)
+
+Se restauraron BOOT/DTBO Stock tras el candidato GCC A17-3 no exponer ADB/ACM. SM-A235M vuelve a `4.19.157-perf`, `boot_completed=1`, SELinux Enforcing; hashes BOOT, DTBO y GPT `sda`–`sdf`: `8/8 EXACT MATCH`. No se tocaron ABL, SUPER ni userdata. CPUFreq, GPU accounting y regresiones no llegaron a probarse. El análisis estático separa `CPU_FREQ_TIMES`, habilitación DTS de `qcom-cpufreq-hw`, hooks de accounting GEM/DMA-BUF y el nuevo montaje tracefs; no hay logs del kernel candidato para atribuir causa. Ver `docs/A17_3_FAILURE_ISOLATION.md`.

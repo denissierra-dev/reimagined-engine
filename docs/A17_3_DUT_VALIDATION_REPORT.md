@@ -1,13 +1,13 @@
 # A17-3 — Informe de validación en SM-A235M
 
 **Fecha de corte:** 2026-12-15
-**Veredicto:** **`DUT-INCOMPLETE`**
-**Estado físico de referencia:** SM-A235M confirmado en Stock Samsung `4.19.157-perf`; captura CPUFreq A17-3 en solo lectura completada. El candidato A17-3 no se ha arrancado ni flasheado y sus pruebas de runtime siguen pendientes.
+**Veredicto:** **`DUT-NO-GO` para el candidato GCC A17-3** (sin consola USB diagnóstica tras el flash; pruebas funcionales detenidas; Stock restaurado).
+**Estado físico actual:** SM-A235M restaurado en Stock Samsung `4.19.157-perf`; verificado 8/8 hashes (BOOT, DTBO, GPT `sda`–`sdf`), `boot_completed=1`, SELinux Enforcing y pstore vacío. El candidato se flasheó, pero no expuso ADB/ACM; pruebas A17-3 detenidas.
 
 ## Seguridad y estado
 
 - ADB identificó `R58T43LK9LJ`, `SM-A235M`, fingerprint Stock `samsung/a23ub/a23:11/RP1A.200720.012/A235MUBSFEZB1`; KernelSU root y SELinux `Enforcing`. La captura Stock de CPUFreq se hizo solo con lecturas de sysfs/proc y logs. No se enviaron escrituras, cargas controladas, reinicio ni flasheo.
-- No se escribieron particiones, `userdata` ni `SUPER`; no se alteraron los candidatos congelados.
+- Se escribieron únicamente BOOT/DTBO experimentales y después se restauraron los respaldos Stock. No se escribieron `userdata`, SUPER ni ABL/bootloader; candidatos congelados intactos.
 - UFS en validaciones previas se mantuvo RO. `QCOM_ICE` y `SCSI_UFS_CRYPTO` permanecen fuera de alcance/deshabilitados en candidato A17.
 - Se trabajó offline en kernel y CI; la captura ADB solo leyó información. El veredicto no sustituye la validación del kernel candidato.
 
@@ -49,7 +49,7 @@ Repetir suites existentes de OpenUSB, OpenDisplay, OpenTouch, OpenGPU, GPU DVFS,
 
 ## Resultado
 
-La evidencia física A17-3 se limita a la captura Stock de solo lectura y al gate de compatibilidad DTBO, que no pasó. Ninguna prueba A17-3 ni regresión se ejecutó. El veredicto es **`DUT-INCOMPLETE`**; el preflight de flash es **BLOCKED**. Stock sigue siendo el último sistema observado y no requirió restauración porque no se flasheó; el `8/8 EXACT MATCH` más reciente disponible es el registro del 2026-12-12, no una lectura repetida al cierre. `userdata`, SUPER, DTBO y candidatos congelados siguen intactos.
+El candidato GCC A17-3 no proporcionó ADB ni consola ACM después del reinicio. Se detuvieron CPUFreq, GPU accounting y todas las suites de regresión. Se restauraron BOOT/DTBO Stock; el dispositivo arrancó 4.19.157-perf. **Veredicto: `DUT-NO-GO` para este candidato**. La comparación actual está en `first-boot/mission-a17-3/logs/dut-gcc-e3-g/stock-8of8-comparison.txt` y da `8/8 EXACT MATCH`; `boot_completed=1`, SELinux Enforcing y pstore vacío. La causa del fallo experimental no queda demostrada. El análisis está en `docs/A17_3_FAILURE_ISOLATION.md`.
 
 ## Addendum: preflight simplificado con DTBO E3-G de control (2026-12-15)
 
@@ -57,10 +57,15 @@ La incompatibilidad observada era específica del DTBO Stock Entry 1, que requie
 
 Par propuesto para autorización expresa: BOOT GCC A17-3 SHA-256 `26f078f41e859839fccfaa4fdd7a1edd50962a660e77692ae691c21f236c1d41` y DTBO E3-G control SHA-256 `2758b258a3d342ec730f610f514eec66d94956fc86f2ff8087aa44e9c2b0af6a`. Evidencia reproducible: `first-boot/mission-a17-3/preflight-physical/control-dtbo-a17-3/COMPATIBILITY_PREFLIGHT.txt`. No se flasheó ni reinició. El teléfono se desconectó durante una consulta anterior; en la consulta de cierre ADB vuelve a detectar `R58T43LK9LJ` (`SM-A235M`), a reconfirmar al iniciar pruebas. No se ejecutaron pruebas A17-3; veredicto actual `DUT-INCOMPLETE`. El `8/8 EXACT MATCH` vigente sigue siendo la evidencia histórica del 2026-12-12.
 
-## Ejecución física A17-3 — flash GCC y parada segura (2026-12-15)
+## Incidente de arranque A17-3 — situación antes de restaurar (2026-12-15)
 
 Con autorización expresa se flashearon únicamente BOOT GCC A17-3 (`26f078f41e859839fccfaa4fdd7a1edd50962a660e77692ae691c21f236c1d41`) y DTBO E3-G de control (`2758b258a3d342ec730f610f514eec66d94956fc86f2ff8087aa44e9c2b0af6a`). PIT confirmó BOOT 24,576 bloques (96 MiB) y DTBO 2,048 bloques (8 MiB). Heimdall confirmó `BOOT upload successful`, `DTBO upload successful` y reinició el DUT.
 
 Después del reinicio, durante más de 30 s ADB no enumeró el SM-A235M, `lsusb` no mostró dispositivo Samsung y no aparecieron `/dev/ttyACM0/1`; por ello no fue posible iniciar la consola diagnóstica. Se detuvieron las pruebas antes de ejecutar cargas de CPU/GPU o regresiones. No se tocaron SUPER ni userdata. Stock tenía montajes `/data`, `/metadata` y `/cache` RW; no se accedió a ellos desde la sesión experimental.
 
-**Estado:** `DUT-INCOMPLETE`; las pruebas A17-3 no empezaron y no se puede concluir si el kernel arrancó. La restauración Stock está pendiente de que el propietario ponga el teléfono en Download Mode. Después se restaurarán solo BOOT/DTBO Stock y se verificará `8/8 EXACT MATCH`; el último `8/8` previo sigue siendo histórico (2026-12-12). Evidencias: `first-boot/mission-a17-3/logs/dut-gcc-e3-g/`.
+**Estado en ese momento:** `DUT-INCOMPLETE`; no hubo consola de diagnóstico. La restauración posterior y el resultado actual están documentados abajo. Evidencias: `first-boot/mission-a17-3/logs/dut-gcc-e3-g/`.
+
+
+## Recuperación Stock y aislamiento (2026-12-15)
+
+La restauración limitada a BOOT/DTBO Stock pasó `8/8 EXACT MATCH`; el sistema reporta `boot_completed=1`, `4.19.157-perf`, SELinux Enforcing y pstore vacío. No se tocaron ABL/bootloader, SUPER ni userdata. A17-3 no entregó consola diagnóstica y sus pruebas no se ejecutaron. Ver [A17_3_FAILURE_ISOLATION.md](A17_3_FAILURE_ISOLATION.md) para el delta CPUFreq/GPU/initramfs y los límites de atribución causal.

@@ -1,11 +1,11 @@
 # CODEX HANDOFF — Proyecto Khaje Core A23 (Linux 6.6.163 / Android 16–17)
 
-- **Fecha de transferencia:** 2026-12-15 (`A17-3 flash gate bloqueado por incompatibilidad DTBO/DTB`)
+- **Fecha de transferencia:** 2026-12-15 (`A17-3 flasheado, sin consola; Stock restaurado 8/8`)
 - **Dispositivo objetivo:** Samsung Galaxy A23 4G (`SM-A235M`, S/N `R58T43LK9LJ`, rev 09)
 - **SoC:** Qualcomm Snapdragon 680 (`SM6225` / Khaje)
 - **Kernel base:** Linux `v6.6.163` (`e2bb30811e063ce0db964484357973b855b06572`)
 - **Estado del teléfono al cierre:** **Stock Samsung `4.19.157-perf` restaurado y verificado `8/8 EXACT MATCH`** (`BOOT`, `DTBO`, `6/6` GPT `sda..sdf`, `SELinux Enforcing`, `pstore` vacío).
-- **Estado actual de fase:** **A17-2 completada en silicio con veredicto `DUT-INCOMPLETE`** (0 regresiones de hardware, `DM_DEFAULT_KEY` PASS, `UID_SYS_STATS` PASS). A17-3 BOOT GCC empaquetado, pero no se flasheó: el DTBO Stock Entry 1 requiere `bolero`, ausente en el DTB candidato, y `fdtoverlay` falla. Stock fue el último estado observado; ADB se desconectó durante el preflight. A17-3 permanece `DUT-INCOMPLETE`.
+- **Estado actual:** SM-A235M restaurado a Stock `4.19.157-perf`, `boot_completed=1`, SELinux Enforcing y `8/8 EXACT MATCH` actual tras recuperación. A17-3 GCC no expuso ADB/ACM después del flash; pruebas detenidas, veredicto candidato `DUT-NO-GO`. No se tocaron ABL, SUPER ni userdata. Ver `docs/A17_3_FAILURE_ISOLATION.md`.
 
 ---
 
@@ -196,3 +196,10 @@ Con autorización expresa se flashearon únicamente BOOT GCC A17-3 (`26f078f41e8
 Después del reinicio, durante más de 30 s ADB no enumeró el SM-A235M, `lsusb` no mostró dispositivo Samsung y no aparecieron `/dev/ttyACM0/1`; por ello no fue posible iniciar la consola diagnóstica. Se detuvieron las pruebas antes de ejecutar cargas de CPU/GPU o regresiones. No se tocaron SUPER ni userdata. Stock tenía montajes `/data`, `/metadata` y `/cache` RW; no se accedió a ellos desde la sesión experimental.
 
 **Estado:** `DUT-INCOMPLETE`; las pruebas A17-3 no empezaron y no se puede concluir si el kernel arrancó. La restauración Stock está pendiente de que el propietario ponga el teléfono en Download Mode. Después se restaurarán solo BOOT/DTBO Stock y se verificará `8/8 EXACT MATCH`; el último `8/8` previo sigue siendo histórico (2026-12-12). Evidencias: `first-boot/mission-a17-3/logs/dut-gcc-e3-g/`.
+
+
+## A17-3 — recuperación y aislamiento más reciente (2026-12-15)
+
+- BOOT/DTBO experimentales se flashearon; tras reinicio no hubo ADB/ACM durante la ventana observada. No se ejecutaron pruebas de CPUFreq/GPU ni regresiones.
+- Restaurados solo BOOT/DTBO Stock. Estado actual `boot_completed=1`, kernel `4.19.157-perf`, SELinux Enforcing, pstore vacío; BOOT, DTBO y seis prefijos GPT comparados: `8/8 EXACT MATCH`.
+- ABL/bootloader no se escribió y no hay evidencia para culparlo. La causa del fallo no se pudo recuperar de dmesg/pstore experimental. Delta A17-3 aislado en `docs/A17_3_FAILURE_ISOLATION.md`. No reintentar flash sin revisar ese informe y preparar variantes de bisect independientes.

@@ -1,7 +1,7 @@
 # A17-3 — Auditoría CPUFreq / SM6225
 
 **Fecha de corte:** 2026-12-15
-**Estado:** `DUT-INCOMPLETE`; candidato GCC A17-3 empaquetado y auditado offline. Cotejo físico de frecuencias y coincidencia exacta de LUT siguen pendientes.
+**Estado físico A17-3:** `DUT-NO-GO` (el candidato no expuso consola USB; Stock restaurado y 8/8); candidato GCC A17-3 empaquetado y auditado offline. Cotejo físico de frecuencias y coincidencia exacta de LUT siguen pendientes.
 **Alcance:** fuentes/dumps de DT existentes, candidato experimental separado y driver Linux 6.6. No se accedió a MMIO ni se modificaron OPPs/voltajes.
 
 ## Topología observada en DT Stock
@@ -60,3 +60,8 @@ El paquete usa `Image.gz` GCC del artifact verificado `49467366397` y el DTB exp
 - [ACK Qualcomm CPUFreq HW driver](https://android.googlesource.com/kernel/common/+/refs/heads/android15-6.6/drivers/cpufreq/qcom-cpufreq-hw.c)
 - [ACK Qualcomm CPUFreq HW DT binding](https://android.googlesource.com/kernel/common/+/refs/heads/upstream-master/Documentation/devicetree/bindings/cpufreq/cpufreq-qcom-hw.yaml)
 - Evidencia local: `first-boot/mission-7.16/stock-merged.dts`, `running.dts`, `running.yaml`; candidato `worktrees/linux-6.6-e8-ft7b/arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-a17-cpufreq.dts`.
+
+
+## Resultado físico de A17-3
+
+El candidato no expuso consola diagnóstica tras el reinicio, por lo que CPUFreq no llegó a probarse en el DUT. Stock fue restaurado y pasó 8/8 EXACT MATCH. La causa no está demostrada; consultar `A17_3_FAILURE_ISOLATION.md` para el delta aislado.

@@ -2,14 +2,9 @@
 # Paths are relative to /mnt/khaje-linux/home/KhajeCore-A23.
 # Artifact SHA256SUMS entries cover downloaded build products and modules.
 
-bce97903be1e1b25fc8df6b9b890d682301c94cbe5580bf8b2aa64e1533bf627  ci-repo/docs/A17_3_CPUFREQ_LUT_REPORT.md
-9b41c165f773b2a5ce0d4ce772dd26c2d02da64f9be733ebd7a715906c7ba4f1  ci-repo/docs/A17_3_GPU_MEMORY_ACCOUNTING_REPORT.md
-da8ce5c5cb769f7bd6df79016bab1e178dca11dc2ead2c110ce7f3e4983554bd  ci-repo/docs/A17_3_DUT_VALIDATION_REPORT.md
 4c012148a4139fd265fe20cfb24741a56c0f3578994e5ec800121ff16ab03cec  ci-repo/docs/A17_3_CI_COMPARISON.md
-0bdb462dc5d778530e78e632a7237bd5fcbc7d6df37bd315f45e27dbe45a6d4a  ci-repo/docs/CODEX_HANDOFF.md
 452f0ebfbd09ac9748c5ee36d00122f2ad45d7e5c7d8d7a89ea9b41889fe2ecb  ci-repo/docs/KHAJE_CORE_BUILD_REPORT.md
 56d1803263758d78a024f351fc7bba59bf1d39e7b3386f4489a5e05c272557d9  ci-repo/docs/KHAJE_CORE_PENDING.md
-f0c2cb741168a9d1b254fb1e6ba94a890aa45c263735a47b4307da630bed21c6  ci-repo/docs/KHAJE_CORE_PROGRESS.md
 c934fc74da1f39277b310eca0b6fd9d79a95c0b2634464379e381c27ce17cd1f  worktrees/ci-repo-e8-ft8a/.github/workflows/a235m-a17-clang-llvm.yml
 6d5d95ec7435478a6216e34d86a21a01e0ab14e2eccfe343c7438aaac0d11f4d  worktrees/ci-repo-e8-ft8a/patches-e8/9208-drm-msm-add-Android-GPU-memory-accounting.patch
 06cf380ab0e5af7a4196d53d93fe2daa0e2dbfea512a90cd46561d8286f2daac  worktrees/ci-repo-e8-ft8a/patches-e8/9209-arm64-dts-qcom-enable-SM6225-CPUFreq-HW-A17-candidate.patch
@@ -90,3 +85,13 @@ fc588c8b2b8f25574ee48266cf18054228108f09b1e135cc5266c0400b36fa56  first-boot/mis
 b83d0e005fd2e0033a9a23c4f0685746034d7b7c2921bce9a669fdcfdd163a1b  first-boot/mission-a17-3/logs/dut-gcc-e3-g/heimdall-flash-resume.log
 788d84e39ca895b24c159362c7e3bddd21a07e26477167cc776bb7a310b6aa3c  first-boot/mission-a17-3/logs/dut-gcc-e3-g/pit-resume-check.log
 70a22029241c89a4ba7433cd86a85c55e15532a21d706b20633d55a5fd6acae9  first-boot/mission-a17-3/logs/dut-gcc-e3-g/heimdall-flash-resume2.log
+d218f9213a94bff773e0f6207197be3e0193bd9e38e2c3832aee549151a570e7  ci-repo/docs/A17_3_DUT_VALIDATION_REPORT.md
+4287d957efac3b52edff7ce7b9dcb6e865915273817837a53c600811b7b0c45e  ci-repo/docs/A17_3_CPUFREQ_LUT_REPORT.md
+f430bfe79a05ba14a4ad993a1efae922cb73f07825705d987b9160f5ba60d7d9  ci-repo/docs/A17_3_GPU_MEMORY_ACCOUNTING_REPORT.md
+b30b17ab5cfff21a25407603d91c4a3513e03198d7416a4438a160f97aaca7f1  ci-repo/docs/CODEX_HANDOFF.md
+665490260eebc373d9159a6d0053084fc272b2042ca7e448de66d7c3a9b84821  ci-repo/docs/KHAJE_CORE_PROGRESS.md
+6f51499a98eb05ac1113121ded5c0178562d7c3eee6a4749c60763a08b426f11  ci-repo/docs/A17_3_FAILURE_ISOLATION.md
+a9d593956c9ccc960604939568773ad40036767957f9ee7fd242fe1527b0d2a4  first-boot/mission-a17-3/logs/dut-gcc-e3-g/stock-recovery-verification.txt
+4a97002ef2fd298dd15d124ec46333c463eace23d6ae76dec0d764e41c158f01  first-boot/mission-a17-3/logs/dut-gcc-e3-g/heimdall-stock-restore.log
+c7d6eead73ae9e2c57d913c7d631e98390bddb6a5bfc3594b4335ad07dbc02e8  first-boot/mission-a17-3/logs/dut-gcc-e3-g/stock-8of8-verification.txt
+9c593aeaa44c7dce31c521700d3e7784587f002652b39f93d55a8a55b2bc5aba  first-boot/mission-a17-3/logs/dut-gcc-e3-g/stock-8of8-comparison.txt

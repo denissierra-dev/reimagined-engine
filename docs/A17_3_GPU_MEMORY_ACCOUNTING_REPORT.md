@@ -1,7 +1,7 @@
 # A17-3 — Auditoría GPU Memory Accounting (DRM/MSM)
 
 **Fecha de corte:** 2026-12-15
-**Estado:** auditoría estática corregida y compilada/verificada por CI GCC y Clang; pruebas de runtime y validación AOSP gpuservice en DUT pendientes.
+**Estado físico del candidato A17-3:** `DUT-NO-GO` (sin consola de diagnóstico tras el flash; Stock restaurado y 8/8). La auditoría estática y CI GCC/Clang pasaron; runtime y AOSP gpuservice no se pudieron probar en DUT.
 **Kernel candidate:** commits `96070ec81` and `2cf39cf8c`; patches reproducibles `9212–9213`; tree `a0168fdea5540240994c7a77ab189ed3b8f03036`.
 
 ## Contrato de snapshots
@@ -55,3 +55,8 @@ El handoff Khaje para OpenAndroid-A23 está en `first-boot/mission-a17-2/A17_2_A
 - [ACK DRM/MSM `msm_gem.c`](https://android.googlesource.com/kernel/common/+/77a436c93d10d68201bfd4941d1ca3230dfd1f40/drivers/gpu/drm/msm/msm_gem.c)
 - [AOSP gpuservice GPU memory BPF](https://android.googlesource.com/platform/frameworks/native/+/311ea1b9e8cf457a554c006691b08da848b1f3a6/services/gpuservice/bpfprogs/gpu_mem.c)
 - [ACK GPU memory tracepoint contract](https://android.googlesource.com/kernel/common/+/2414f45b93e884b9be77273fe327d01a08ddd603/include/trace/events/gpu_mem.h)
+
+
+## Resultado físico de A17-3
+
+El candidato no expuso consola diagnóstica tras el reinicio, por lo que GPU accounting no llegó a probarse en el DUT. Stock fue restaurado y pasó 8/8 EXACT MATCH. La causa no está demostrada; consultar `A17_3_FAILURE_ISOLATION.md` para el delta aislado.
