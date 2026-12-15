@@ -466,3 +466,14 @@ Khaje Core permanece estrictamente en **estado experimental offline**. Ningún c
   2. **`TRACE_GPU_MEM`:** Habilitar `CONFIG_FTRACE` / `CONFIG_TRACING` en `khaje-core-a17.config` (exponiendo `tracefs`) e instrumentar el productor `trace_gpu_mem_total()` en `drivers/gpu/drm/msm/` (actualmente `0` productores in-tree en Linux `6.6.163`).
   3. **Seguimiento Clang/LLVM:** Verificar el resultado final de CI Run [`49420831716`](https://github.com/denissierra-dev/reimagined-engine/actions/runs/49420831716) (`CFI_CLANG` + `SHADOW_CALL_STACK`) y contrastar su `.config` contra `compatibility_matrix.202404.xml`.
   4. **Seguridad / Almacenamiento:** Mantener `QCOM_ICE` y `SCSI_UFS_CRYPTO` deshabilitados y `userdata` intacta hasta que se autorice la fase de arranque Android con OpenAndroid-A23.
+
+
+## A17-3 pendientes de verificación offline / integración
+
+1. Obtener LUT CPUFreq original SM6225 en ambos dominios desde stock (lectura debug/driver o evidencia kernel 4.19) y comparar todas las frecuencias decodificadas por qcom-cpufreq-hw. Confirmar `scaling_available_frequencies`, policy y `/proc/self/time_in_state`; mantener el DTS experimental aislado.
+2. Compilar el productor DRM/MSM y verificar alloc/free, varios handles al mismo BO, varios DRM files/contextos del mismo PID, PRIME import compartido y evento final `size=0`; comprobar que snapshots PID agregados no pisan subtotales.
+3. Ejecutar CI Clang y GCC después de comprobar `EXPECTED_TREE=0904368cf6e08485dbece9dc00c5c0fb8867d61a`; conservar logs `vmlinux.nm` y validar DTB A17 CPUFreq como artefacto separado. CI `49420831716` original falló en validación (74), sin artifacts; no relanzado.
+4. Coordinar con OpenAndroid-A23: tracefs + `gpu_mem_total` agregado por PID y semántica size=0; interfaz CPUFreq y `time_in_state`; integración de consumidores gpuservice/HAL sin tocar sus archivos.
+5. No flashear ni reiniciar antes de revisión explícita. Preservar freezes, mantener `userdata` intacta y `QCOM_ICE`/`SCSI_UFS_CRYPTO` off.
+
+- La serie `9201–9210` ya se comprobó por reconstrucción exacta contra `EXPECTED_TREE`; falta reejecutar CI para obtener artefactos GCC/Clang y conservar `vmlinux.nm`.

@@ -501,3 +501,15 @@ Estado global: **Experimental offline completado y compilado (pendiente de prueb
 - **Workflow paralelo Clang/LLVM:** Lanzado en CI Run [`49420831716`](https://github.com/denissierra-dev/reimagined-engine/actions/runs/49420831716) (pasos 1–6 PASS, compilación ARM64 en curso, baseline GCC intacto).
 - **Restauración Stock `4.19.157-perf`:** **8/8 EXACT MATCH** (`BOOT`, `DTBO`, `sda..sdf`, `SELinux Enforcing`, `pstore` vacío).
 - **Veredicto Misión A17-2 DUT:** **`DUT-INCOMPLETE`** (0 regresiones; informes en `first-boot/mission-a17-2/A17_2_DUT_VALIDATION_REPORT.md`, `A17_2_CRYPTO_TEST_REPORT.md`, `A17_2_DUT_SHA256SUMS.txt`).
+
+
+## A17-3 — seguimiento offline (2026-12-14)
+
+- Kernel en rama `khaje-core/sm6225-6.6-e8-ft10`: commits `1d58146bb` (productor DRM/MSM), `e26cbd7f6` (DTS experimental CPUFreq separado), `56dc142b` (accounting agregada por PID). Árbol final `0904368cf6e08485dbece9dc00c5c0fb8867d61a`.
+- CPUFreq stock: `running.dts` y `running.yaml` confirman compatible `qcom,cpufreq-hw`, dos dominios a `0x0f521000`/`0x0f523000`, `qcom,max-lut-entries=12`, y CPU domain IDs 0/1. No existen OPP/frecuencias CPU en esa descripción; la comparación exacta queda pendiente de capturar LUT stock y compararla con `/sys/devices/system/cpu/cpufreq/policy*/scaling_available_frequencies` en Linux 6.6. El DTS experimental es un candidato independiente y no reemplaza el DTB congelado.
+- GPU DRM/MSM: ownership por `(PID, GEM object)` con referencias de handles; total de proceso compartido entre DRM files/contextos, eventos snapshot que evitan overwrite parcial; páginas de backing globales siguen contándose al asignar/liberar. La compilación y validación funcional siguen pendientes.
+- CI Clang `49420831716`: build ARM64 PASS; validación falló código 74 porque `llvm-nm | grep -q` produjo EPIPE bajo pipefail. Workflows actualizados para almacenar la salida `vmlinux.nm` antes de buscar símbolos; se añade DTB experimental separado. No se repitió CI remoto.
+- Coordinación OpenAndroid-A23: contrato requerido incluye tracefs + evento `gpu_mem_total` con valor total por PID, cero al liberar, y disponibilidad de CPUFreq policy/`time_in_state`; validar gpuservice/HAL desde su workspace por separado.
+- Sin flash/reinicio ni cambios a candidatos congelados.
+
+- **Patch series CI:** reconstrucción offline de los parches `9201–9210` desde `e2bb30811` coincide con `EXPECTED_TREE=0904368cf6e08485dbece9dc00c5c0fb8867d61a`; sin discrepancias. Checkout de auditoría y build conservados dentro de `/mnt/khaje-linux`.

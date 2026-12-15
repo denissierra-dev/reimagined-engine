@@ -481,3 +481,18 @@ La compilación exitosa de `Image`, módulos y `sm6225-samsung-a235m.dtb` confir
 - **Candidato físico A17-2 GCC:** `boot-a17-2-dut-validation-private-linux-6.6.img` (`80c7ef323f34d0e548eee1a4b4ca06ec391b992ea9a10ae048eaa00c5d10b042`), construido sobre `Image.gz` de CI Run [`49386472931`](https://github.com/denissierra-dev/reimagined-engine/actions/runs/49386472931) (`01316fff...`) + `initramfs-a17-2-dut-validation-private.cpio.xz` (`4096455e...`, `105/105` tests host PASS, `a17_2_test` ARM64 freestanding) + DTB congelado `1e6fc2c4...` + offsets Stock (`kernel=0x8000`, `tags=0x01e00000`, `dtb=0x01f00000`, `ramdisk=0x02000000`), verificado `3/3 cmp` con `unpack_bootimg`.
 - **Resultado físico en SM-A235M:** `8/8` subsistemas de hardware **PASS (0 regresiones)**; `DM_DEFAULT_KEY` + `blk-crypto-fallback` (RAM-only) **PASS**; `UID_SYS_STATS` **PASS**; `CPU_FREQ_TIMES` **INCOMPLETE** (sin `cpufreq` activo en `cpu0..7`); `TRACE_GPU_MEM` **INCOMPLETE** (`CONFIG_FTRACE` deshabilitado y `0` productores en `drm/msm`). Stock `4.19.157-perf` restaurado con **8/8 EXACT MATCH**. Veredicto: **`DUT-INCOMPLETE`**.
 - **Variante independiente Clang/LLVM:** Workflow `.github/workflows/a235m-a17-clang-llvm.yml` registrado en `main` (`93fca5c`) y disparado en CI Run [`49420831716`](https://github.com/denissierra-dev/reimagined-engine/actions/runs/49420831716) (`build-clang` con `CFI_CLANG` + `SHADOW_CALL_STACK`, pasos `1–6` PASS, compilación ARM64 en curso).
+
+
+## A17-3 offline — cambios y estado de verificación (2026-12-14)
+
+- Commits kernel: `1d58146bb`, `e26cbd7f6`, `56dc142b`; parches reproducibles `9208`, `9209`, `9210`. Expected source tree `0904368cf6e08485dbece9dc00c5c0fb8867d61a`; GPU object compile PASS; experimental DTB compile PASS (SHA-256 `8479877a9fb147d0867e66d6a1ab575c5278c73d0e902f7d995c48444c243f6e`).
+- `49420831716`: compilación Clang/LLVM ARM64 pasó; validación de símbolos falló (exit 74) por pipefail + cierre prematuro del pipe `llvm-nm | grep -q`; no hubo artefactos. Ambos workflows ahora vuelcan `nm` a `vmlinux.nm` y consultan ese archivo. Reejecución CI pendiente.
+- El candidato CPUFreq crea un DTS independiente basado en el DTB GPU-DVFS E8 y habilita el nodo heredado. Auditoría stock confirma dos dominios y LUT de hasta 12 filas; no se han comparado aún las frecuencias LUT, porque el DTS no contiene sus valores.
+- DRM/MSM ahora agrega bytes por PID/objeto GEM para que varios handles/contextos no dupliquen memoria ni sobrescriban el valor de proceso con subtotales. Requiere compilación y prueba funcional de varios handles, contextos, importación compartida y liberación a cero antes de aceptar.
+- No se flasheó ni reinició el teléfono.
+
+- **Verificación reproducible de parches:** `git am` de la serie completa `9201–9210` sobre `e2bb30811` reconstruyó exactamente `0904368cf6e08485dbece9dc00c5c0fb8867d61a` (`EXPECTED_TREE`).
+- Build offline: `olddefconfig` sin cambios; `msm_gem.o` y `msm_drv.o` GCC PASS; DTS `sm6225-samsung-a235m-a17-cpufreq.dtb` PASS, SHA-256 `8479877a9fb147d0867e66d6a1ab575c5278c73d0e902f7d995c48444c243f6e`. No se generó ni flasheó BOOT.
+- Espacio al cierre del trabajo: 13 GiB libres / 74 GiB (`84 %` usado); build y checkout de auditoría bajo `/mnt/khaje-linux`.
+
+- Validación CI actualizada para comprobar también `msm_gem_open` y `msm_gem_close` en `vmlinux.nm`, además de los símbolos ACK y la configuración de trace.
