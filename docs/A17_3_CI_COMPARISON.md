@@ -36,3 +36,7 @@ Cada artifact cuenta `1,236` `.ko`, y `modules.order`/`logs/modules.log` contien
 CI está `PASS` para ambos toolchains y para el job de device tree. Esto no establece equivalencia exacta de LUT CPUFreq con Stock ni valida runtime de GPU accounting. A17-3 DUT permanece `DUT-INCOMPLETE` hasta obtener evidencia física autorizada.
 
 Después de esos runs solo cambió el initramfs diagnóstico y el empaquetado BOOT privado; no cambió el árbol del kernel ni el `.config`. El initramfs compiló localmente como freestanding ARM64 y pasó los `105` host tests existentes. No se inició una compilación CI nueva; Clang conserva su artifact independiente.
+
+### Cierre FIX1 y variante de probe diferido
+
+La etapa 1 FIX1 y la variante GPU E8 + initramfs A17-3 reutilizan el mismo kernel GCC ya verificado; no justifican un build kernel adicional. La propuesta `CONFIG_ARM_QCOM_CPUFREQ_HW=m` sí cambia `.config`, por lo que necesita workflow/build independiente y `.ko` con `vermagic` correspondiente antes de que exista un BOOT flashable. Se preparó y compiló localmente la copia initramfs con carga manual (`DEFERRED_PROBE.md`), pero no se disparó CI ni se reconstruyó kernel. Los runs GCC/Clang de esta tabla siguen describiendo exclusivamente el candidato anterior con driver integrado `=y`.
