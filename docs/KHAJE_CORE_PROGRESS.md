@@ -533,3 +533,9 @@ Después del reinicio, durante más de 30 s ADB no enumeró el SM-A235M, `lsusb`
 ## Recuperación A17-3 y análisis del fallo (2026-12-15)
 
 Se restauraron BOOT/DTBO Stock tras el candidato GCC A17-3 no exponer ADB/ACM. SM-A235M vuelve a `4.19.157-perf`, `boot_completed=1`, SELinux Enforcing; hashes BOOT, DTBO y GPT `sda`–`sdf`: `8/8 EXACT MATCH`. No se tocaron ABL, SUPER ni userdata. CPUFreq, GPU accounting y regresiones no llegaron a probarse. El análisis estático separa `CPU_FREQ_TIMES`, habilitación DTS de `qcom-cpufreq-hw`, hooks de accounting GEM/DMA-BUF y el nuevo montaje tracefs; no hay logs del kernel candidato para atribuir causa. Ver `docs/A17_3_FAILURE_ISOLATION.md`.
+
+## A17-3-FIX1 — secuencia incremental preparada (2026-12-15)
+
+Tres BOOT GCC se prepararon sin recompilar kernel, con E3-G constante: (1) kernel A17-3 + DTB E8 extraído del BOOT A17-2 físicamente probado + initramfs A17-2 validado, SHA b327c508…; (2) mismo kernel/initramfs y DTB CPUFreq A17-3, SHA b58a1eee…; (3) kernel + DTB CPUFreq + initramfs A17-3, SHA 26f078f4…. La tercera imagen reproduce el candidato que no expuso consola. Los tres paquetes pasaron desempaquetado y cmp exacto 3/3. No se flashearon. Preflight completo: first-boot/mission-a17-3-fix1/PREFLIGHT.md.
+
+La recuperación Stock sigue limitada a BOOT/DTBO y al control 8/8. El initramfs diagnóstico deniega reboot; entre etapas que arranquen se requiere Download Mode físico para aplicar el siguiente BOOT. Se solicita autorización para ejecutar esta secuencia escalonada, detenerse ante la primera falla y restaurar Stock.

@@ -33,3 +33,9 @@ El GCC .config A17-3 contiene CONFIG_ARM_QCOM_CPUFREQ_HW=y, CONFIG_CPU_FREQ_TIME
 No se obtuvo dmesg del kernel experimental ni registro pstore del intento fallido; el pstore vacío se observó después de restaurar Stock y no demuestra ausencia de panic previo. Por tanto, no se puede afirmar que la causa fuera CPUFreq, GPU accounting, tracefs, DTBO, USB gadget o ABL. La evidencia solo establece que después del flash del par experimental no se observó ADB/ACM, y que al restaurar únicamente BOOT/DTBO Stock el teléfono completó el arranque y pasó 8/8.
 
 **Veredicto del candidato GCC A17-3:** DUT-NO-GO para aceptación física; CPUFreq, CPU_FREQ_TIMES, GPU accounting y regresiones no llegaron a probarse. Stock está restaurado y 8/8 EXACT MATCH actual. No se reintentará el flash. Cualquier bisección futura debe mantener E3-G constante y producir variantes independientes que habiliten por separado (1) tracefs/initramfs, (2) CPUFreq DT y CPU_FREQ_TIMES, y (3) GPU accounting; no inferir causalidad de la compilación CI.
+
+## A17-3-FIX1 — secuencia incremental preparada (2026-12-15)
+
+Tres BOOT GCC se prepararon sin recompilar kernel, con E3-G constante: (1) kernel A17-3 + DTB E8 extraído del BOOT A17-2 físicamente probado + initramfs A17-2 validado, SHA b327c508…; (2) mismo kernel/initramfs y DTB CPUFreq A17-3, SHA b58a1eee…; (3) kernel + DTB CPUFreq + initramfs A17-3, SHA 26f078f4…. La tercera imagen reproduce el candidato que no expuso consola. Los tres paquetes pasaron desempaquetado y cmp exacto 3/3. No se flashearon. Preflight completo: first-boot/mission-a17-3-fix1/PREFLIGHT.md.
+
+La recuperación Stock sigue limitada a BOOT/DTBO y al control 8/8. El initramfs diagnóstico deniega reboot; entre etapas que arranquen se requiere Download Mode físico para aplicar el siguiente BOOT. Se solicita autorización para ejecutar esta secuencia escalonada, detenerse ante la primera falla y restaurar Stock.
