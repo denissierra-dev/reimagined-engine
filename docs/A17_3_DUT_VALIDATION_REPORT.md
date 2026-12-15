@@ -76,6 +76,14 @@ Después del reinicio, durante más de 30 s ADB no enumeró el SM-A235M, `lsusb`
 
 La restauración limitada a BOOT/DTBO Stock pasó `8/8 EXACT MATCH`; el sistema reporta `boot_completed=1`, `4.19.157-perf`, SELinux Enforcing y pstore vacío. No se tocaron ABL/bootloader, SUPER ni userdata. A17-3 no entregó consola diagnóstica y sus pruebas no se ejecutaron. Ver [A17_3_FAILURE_ISOLATION.md](A17_3_FAILURE_ISOLATION.md) para el delta CPUFreq/GPU/initramfs y los límites de atribución causal.
 
+## Reintento aislado GPU y estado de recuperación (2026-12-15)
+
+El candidato `ad822a5d…` (kernel A17-3 + DTB E8 + initramfs A17-3) se flasheó junto al DTBO E3-G con autorización. El teléfono mostró el splash de Linux, pero no aparecieron ADB, el gadget USB Linux ni puertos ACM; no se obtuvo consola y se detuvieron las pruebas antes de ejecutar cargas. Se restauraron BOOT/DTBO de respaldo: sus SHA locales coincidieron con los valores Stock y Heimdall reportó ambas subidas exitosas. ADB confirmó `boot_completed=1`, `4.19.157-perf`, LineageOS 23.2 GSI, SELinux Enforcing y pstore vacío.
+
+No se pudo repetir readback de los bloques para un nuevo 8/8: SELinux denegó su lectura aun con KernelSU root. Se mantuvo SELinux sin cambios. El último 8/8 completo previo sigue en `first-boot/mission-a17-3-fix1/logs/recovery/stock-final-8of8-comparison.txt`; la restauración más reciente se acredita por los artefactos de entrada exactos, Heimdall y el arranque Stock, no por un nuevo readback 8/8. No hubo escrituras a GPT, ABL, SUPER ni userdata. Logs: `first-boot/mission-a17-3-fix1/logs/gpu-accounting/`.
+
+El nuevo candidato para reintentar GPU accounting mantiene el kernel y DTB anteriores, pero vuelve al rootfs e init USB A17-2 validados y agrega solo comandos GPU manuales. BOOT `fdce20890e70cbb0fae941a76f513217c37dbdd4e11f89fb0391659c0fa76f57`; **no flasheado ni validado en DUT**. Host suite 107/107; el guard impide montar tracefs antes de Dual-ACM.
+
 ## A17-3-FIX1 — secuencia incremental preparada (2026-12-15)
 
 Tres BOOT GCC se prepararon sin recompilar kernel, con E3-G constante: (1) kernel A17-3 + DTB E8 extraído del BOOT A17-2 físicamente probado + initramfs A17-2 validado, SHA b327c508…; (2) mismo kernel/initramfs y DTB CPUFreq A17-3, SHA b58a1eee…; (3) kernel + DTB CPUFreq + initramfs A17-3, SHA 26f078f4…. La tercera imagen reproduce el candidato que no expuso consola. Los tres paquetes pasaron desempaquetado y cmp exacto 3/3. No se flashearon. Preflight completo: first-boot/mission-a17-3-fix1/PREFLIGHT.md.

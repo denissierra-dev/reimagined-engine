@@ -1,7 +1,6 @@
 # A17-3 SHA-256 manifest
 # Paths are relative to /mnt/khaje-linux/home/KhajeCore-A23.
 # Artifact SHA256SUMS entries cover downloaded build products and modules.
-
 568b028097be030d46267cc220dcc0dcb47072e3472fe5edc3025439168ca4b5  ci-repo/docs/A17_3_CI_COMPARISON.md
 452f0ebfbd09ac9748c5ee36d00122f2ad45d7e5c7d8d7a89ea9b41889fe2ecb  ci-repo/docs/KHAJE_CORE_BUILD_REPORT.md
 56d1803263758d78a024f351fc7bba59bf1d39e7b3386f4489a5e05c272557d9  ci-repo/docs/KHAJE_CORE_PENDING.md
@@ -86,7 +85,7 @@ b83d0e005fd2e0033a9a23c4f0685746034d7b7c2921bce9a669fdcfdd163a1b  first-boot/mis
 788d84e39ca895b24c159362c7e3bddd21a07e26477167cc776bb7a310b6aa3c  first-boot/mission-a17-3/logs/dut-gcc-e3-g/pit-resume-check.log
 70a22029241c89a4ba7433cd86a85c55e15532a21d706b20633d55a5fd6acae9  first-boot/mission-a17-3/logs/dut-gcc-e3-g/heimdall-flash-resume2.log
 f7617b74d4cd9f6f844c2fa321aba91f9ddcda7819e5b7ee369cdb1bd6454e0d  ci-repo/docs/A17_3_CPUFREQ_LUT_REPORT.md
-dd584c42ac04b3e2a9d1d7511042d243924e5e9d5c7acee250aabe8d133223a0  ci-repo/docs/A17_3_GPU_MEMORY_ACCOUNTING_REPORT.md
+1610287123e213c9994f133a69c07c66c81f40fe90c010e3b8b4bf979dc2a323  ci-repo/docs/A17_3_GPU_MEMORY_ACCOUNTING_REPORT.md
 a9d593956c9ccc960604939568773ad40036767957f9ee7fd242fe1527b0d2a4  first-boot/mission-a17-3/logs/dut-gcc-e3-g/stock-recovery-verification.txt
 4a97002ef2fd298dd15d124ec46333c463eace23d6ae76dec0d764e41c158f01  first-boot/mission-a17-3/logs/dut-gcc-e3-g/heimdall-stock-restore.log
 c7d6eead73ae9e2c57d913c7d631e98390bddb6a5bfc3594b4335ad07dbc02e8  first-boot/mission-a17-3/logs/dut-gcc-e3-g/stock-8of8-verification.txt
@@ -129,11 +128,11 @@ c360dbae9ba037044c55cb58aadf44f3625507888d87c025764280121cb78763  first-boot/mis
 4a97002ef2fd298dd15d124ec46333c463eace23d6ae76dec0d764e41c158f01  first-boot/mission-a17-3-fix1/logs/recovery/heimdall-stock-restore.log
 dc3702aa6e911b53ec685c99778583655af24056f9d24eb89fec1e6f04dc7e8a  first-boot/mission-a17-3-fix1/logs/recovery/stock-boot-dtbo-verification.txt
 5a6f2dd4c0b9b557590837da609fdffea4237334cf5f49694a770105e673ff97  first-boot/mission-a17-3-fix1/logs/recovery/stock-hashes-before-flash.txt
-852c857530056d9c6f47c4d0e13ed85a58a82cddcda229baef37193094f2e981  ci-repo/docs/A17_3_DUT_VALIDATION_REPORT.md
-5e1623b1cac5ab7aec232227b332f559403ec3c73c60d75b3f6418471e8bb73e  ci-repo/docs/A17_3_FAILURE_ISOLATION.md
-80341bb7ad83713f763b1960ae1245d8dfb4129b1aa1a76ad8eece5f2d69aa6b  ci-repo/docs/CODEX_HANDOFF.md
+781186102d7a36a50338e0d1a90ee100bda8a5ba4b9636e2bcc94adee6276446  ci-repo/docs/A17_3_DUT_VALIDATION_REPORT.md
+81be74fdcfd1d1a9dd487c36e5b37fc66ffd509482796c4f2dd37bb7b8273a68  ci-repo/docs/A17_3_FAILURE_ISOLATION.md
+16d8ed07efb90ff38ea765016f2c5b9cf2916416f98524f14b766009b32884c6  ci-repo/docs/CODEX_HANDOFF.md
 2b85b934ec3ff3e4f6ba9d42346ad7d1c62acfbe273268d883902fdcc5fdd9cd  ci-repo/docs/KHAJE_CORE_PROGRESS.md
-7ed0a9fe3e396f93f3247a04bb6bab8c344ba58ae786b89cbb97d2d931e80f44  ci-repo/docs/A17_3_FIX1_REPORT.md
+c25cced8ebfb28e47e4a5d0222521589f4e0f7c80cd8ebce146a92745aef9017  ci-repo/docs/A17_3_FIX1_REPORT.md
 ad822a5d11888f2882f66739f6b45f20a84b247b3bd641cae0d6a669f477e9ae  first-boot/mission-a17-3-fix1/gpu-accounting-e8dtb-a17-3ramdisk/boot.img
 ecdb577fd1d17d20863fd5c916228cf0d16b662b192501f2d5eb72c2637d5ef6  first-boot/mission-a17-3-fix1/gpu-accounting-e8dtb-a17-3ramdisk/kernel
 a6a4e552bd68e6f35ad79c8beded1a54fa9b44e078833be5d0b06db91e560cca  first-boot/mission-a17-3-fix1/gpu-accounting-e8dtb-a17-3ramdisk/ramdisk
@@ -175,3 +174,11 @@ e53f3339550382f5a4834b5b34973b0b3bddfa04ad780b44611d8955f941a2fb  first-boot/mis
 9d5fcf225db21f45af0f0c3663ea81d0d4188a40db323649bcdc73de67af6166  first-boot/mission-a17-3-fix1/deferred-cpufreq/build/init.unstripped
 b02d4527091fafc8053f7300da121424557ad1cb2796d2649c3e71898a5075c8  first-boot/mission-a17-3-fix1/deferred-cpufreq/build/rootfs/init
 9a755da6ae8835ba64c3d832bc7c01f3df752f3cac16bc33160080e1d00bcfe6  first-boot/mission-a17-3-fix1/deferred-cpufreq/SHA256SUMS.txt
+fdce20890e70cbb0fae941a76f513217c37dbdd4e11f89fb0391659c0fa76f57  first-boot/mission-a17-3-fix1/gpu-accounting-a17-2usb-initramfs/boot.img
+ecdb577fd1d17d20863fd5c916228cf0d16b662b192501f2d5eb72c2637d5ef6  first-boot/mission-a17-3-fix1/gpu-accounting-a17-2usb-initramfs/kernel
+1e6fc2c4337055214094071cffc117a44c153850de1f46cd4e9bd12994c53fcc  first-boot/mission-a17-3-fix1/gpu-accounting-a17-2usb-initramfs/dtb
+5a3ecd94e66239598cb1eacf738c19d158fa88c31811a7634f62960285af471e  first-boot/mission-a17-3-fix1/gpu-accounting-a17-2usb-initramfs/build-full/initramfs-a17-3-gpu-a17-2usb.cpio.xz
+b4e4d317aa0db1772c644fed7029092656f1d206e45664d3e01224c6a7913944  first-boot/mission-a17-3-fix1/gpu-accounting-a17-2usb-initramfs/PACKAGING_VERIFICATION.txt
+9364ab6649c580e42511c937b66e713cd08514add5e13e3cfde1927048d252c8  first-boot/mission-a17-3-fix1/gpu-accounting-a17-2usb-initramfs/SHA256SUMS.txt
+85cb0d6d09ae2cc31962f805f964ebac305d14bf513d2f47c4719d93ce95995b  first-boot/mission-a17-3-fix1/logs/gpu-accounting/postflash-no-gadget.txt
+48fd44dcd1b5b60a7fd047e80dabcde09c4f3e6f597f5f24e35b9dde60dfda27  first-boot/mission-a17-3-fix1/logs/gpu-accounting/stock-restore-2026-12-15.txt

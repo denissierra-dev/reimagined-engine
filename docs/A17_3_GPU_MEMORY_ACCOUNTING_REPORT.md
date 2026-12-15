@@ -68,3 +68,11 @@ Antes del posible flash de esta variante Stock fue re-verificado **8/8 EXACT MAT
 ## Resultado físico de A17-3
 
 El candidato no expuso consola diagnóstica tras el reinicio, por lo que GPU accounting no llegó a probarse en el DUT. Stock fue restaurado y pasó 8/8 EXACT MATCH. La causa no está demostrada; consultar `A17_3_FAILURE_ISOLATION.md` para el delta aislado.
+
+## Initramfs de diagnóstico revisado tras el fallo de consola (2026-12-15)
+
+La primera variante GPU con initramfs A17-3 se flasheó con autorización. Mostró el splash Linux, pero no enumeró el gadget USB ni ADB/ACM; no se ejecutó ninguna prueba de accounting. Se restauraron BOOT/DTBO Stock con hashes de respaldo verificados antes de escribir, Heimdall confirmó ambas subidas y Android volvió a `boot_completed=1` con kernel `4.19.157-perf`. No se obtuvo readback actual de los bloques: SELinux lo denegó y no se alteró la política. Por rigor no se atribuye un 8/8 nuevo a esta última restauración; el último 8/8 completo permanece como evidencia previa.
+
+Nueva variante preparada: `first-boot/mission-a17-3-fix1/gpu-accounting-a17-2usb-initramfs/boot.img` (SHA256 `fdce20890e70cbb0fae941a76f513217c37dbdd4e11f89fb0391659c0fa76f57`). Conserva kernel GCC A17-3 y DTB E8 idénticos (`ecdb577f…`, `1e6fc2c4…`), y parte del rootfs A17-2 completo validado. `init_main.c` se mantiene byte idéntico: tracefs no se monta durante el arranque y el orden/configuración Dual-ACM permanece intacto.
+
+Los diagnósticos añadidos son órdenes manuales. `gpu_tracefs_mount` exige `dual_acm`, `acm_bound` y `ttyGS1`; `gpu_mem_trace` exige además que ese montaje manual haya funcionado. El probe conocido GEM/PRIME de 4 KiB + 8 KiB no somete la GPU y registra su ciclo completo en el ring buffer. El conjunto de archivos del rootfs coincide con A17-2. Compilación freestanding y empaquetado PASS; host suite **107 PASS / 0 FAIL**, incluidas las guardas de montaje. `unpack_bootimg`/`cmp`: kernel, ramdisk y DTB 3/3 exactos. No se recompiló kernel ni se tocó DTB; este BOOT está **sin flashear** y necesita autorización separada.

@@ -1,11 +1,11 @@
 # CODEX HANDOFF — Proyecto Khaje Core A23 (Linux 6.6.163 / Android 16–17)
 
-- **Fecha de transferencia:** 2026-12-15 (`A17-3 flasheado, sin consola; Stock restaurado 8/8`)
+- **Fecha de transferencia:** 2026-12-15 (`GPU initramfs sin consola; BOOT/DTBO Stock restaurados y Android arrancado`)
 - **Dispositivo objetivo:** Samsung Galaxy A23 4G (`SM-A235M`, S/N `R58T43LK9LJ`, rev 09)
 - **SoC:** Qualcomm Snapdragon 680 (`SM6225` / Khaje)
 - **Kernel base:** Linux `v6.6.163` (`e2bb30811e063ce0db964484357973b855b06572`)
-- **Estado actual del teléfono:** LineageOS 23.2 GSI arrancado sobre kernel Stock Samsung `4.19.157-perf`; ADB, boot_completed y SELinux Enforcing confirmados. BOOT/DTBO y GPT sda–sdf tienen verificación actual 8/8 EXACT MATCH posterior a FIX1.
-- **Estado actual:** SM-A235M restaurado a Stock `4.19.157-perf`, `boot_completed=1`, SELinux Enforcing y `8/8 EXACT MATCH` actual tras recuperación. En FIX1, etapa 1 (E8 + initramfs A17-2) arrancó; etapa 2 (solo DTB CPUFreq cambiado) no enumeró ADB/ACM, y etapa 3 se detuvo. No se tocaron ABL, SUPER ni userdata. Se preparó una variante separada E8 + initramfs A17-3 para probar GPU accounting sin activar CPUFreq; no está flasheada.
+- **Estado actual del teléfono:** LineageOS 23.2 GSI arrancado sobre kernel Stock Samsung `4.19.157-perf`; `boot_completed=1`, SELinux Enforcing y pstore vacío confirmados. Stock BOOT/DTBO se reflashearon desde los respaldos verificados y Heimdall confirmó ambas escrituras. La lectura de bloques posterior fue denegada por SELinux; el último readback completo 8/8 previo se conserva en logs, pero no se declara un 8/8 nuevo tras esta última restauración.
+- **Estado actual:** FIX1 etapa 1 (E8 + initramfs A17-2) arrancó; etapa 2 (solo DTB CPUFreq cambiado) no enumeró ADB/ACM; etapa 3 se detuvo. Luego se probó el BOOT GPU `ad822a5d…`: pantalla Linux, sin gadget/ADB/ACM; no se iniciaron pruebas funcionales. Se restauró Stock BOOT/DTBO y Android arrancó. Se preparó, pero no se flasheó, la variante `gpu-accounting-a17-2usb-initramfs/boot.img` (`fdce2089…`) que conserva el initramfs A17-2 y agrega comandos GPU manuales después de Dual-ACM. ABL, SUPER, userdata y GPT no se escribieron.
 
 ---
 
@@ -222,3 +222,13 @@ La etapa 1 (kernel GCC A17-3 + DTB E8 conocido + initramfs A17-2) pasó enumerac
 - CPUFreq: el fallo de etapa 2 coincide con activar por DT el nodo `qcom-cpufreq-hw`; no hay dmesg del intento fallido. Fuentes 4.19 y 6.6 comparten offsets standard, pero difieren en initcall y secuencia de probe/OPP/clock. Frecuencias exportadas Stock son baseline; no se accedió LUT segura, por tanto no declarar igualdad exacta de LUT.
 - Activación diferida es viable en una variante **separada** con `CONFIG_ARM_QCOM_CPUFREQ_HW=m`. Se preparó copia aislada de initramfs con `cpufreq_probe_module` (carga un único path fijo por `finit_module`) y se compiló el ejecutable estático ARM64; hash ELF sin strip `9d5fcf225db21f45af0f0c3663ea81d0d4188a40db323649bcdc73de67af6166`. El host debe guardar dmesg/estado antes de emitir la orden manual; la carga es síncrona y si el probe bloquea podría no haber snapshot posterior. Kernel variante y `.ko` aún no se compilaron; no existe BOOT flashable. No utilizar blacklist de initcall como solución, pues no proporciona registro tardío.
 - Espacio libre medido después de preparar BOOT: 8.5 GiB en `/mnt/khaje-linux`. No se inició nuevo CI, no se cambió OpenAndroid-A23 y no se avanzó A17-4.
+
+## Actualización posterior: fallo de gadget GPU y nueva variante A17-2-USB (2026-12-15)
+
+- El BOOT GPU anterior `ad822a5d…` se flasheó con autorización junto al DTBO E3-G. Heimdall confirmó ambas escrituras. La pantalla del DUT mostró Linux, pero no enumeró el gadget `1d6b:0104`, ADB ni ACM. Se detuvieron las pruebas; no hubo dmesg de host ni pruebas funcionales de GPU.
+- Stock BOOT/DTBO se restauraron desde `backup-live-2026-12-04/` tras validar los hashes locales. Heimdall confirmó ambas subidas. ADB confirma `boot_completed=1`, kernel `4.19.157-perf`, LineageOS 23.2 GSI, SELinux Enforcing y pstore vacío. KernelSU root no pudo leer los nodos de bloque por la política SELinux; no se relajó la política. El último 8/8 físico completo es el de `first-boot/mission-a17-3-fix1/logs/recovery/stock-final-8of8-comparison.txt`; no afirmar un nuevo readback 8/8 en la restauración más reciente.
+- Evidencias de ese intento/restauración: `first-boot/mission-a17-3-fix1/logs/gpu-accounting/postflash-no-gadget.txt` y `stock-restore-2026-12-15.txt`.
+- Nueva BOOT preparada, no flasheada: `first-boot/mission-a17-3-fix1/gpu-accounting-a17-2usb-initramfs/boot.img`; SHA256 `fdce20890e70cbb0fae941a76f513217c37dbdd4e11f89fb0391659c0fa76f57`, 26,038,272 B. Reutiliza sin rebuild el kernel A17-3 y DTB E8, y el rootfs A17-2 completo. `init_main.c` conserva exactamente el orden y configuración USB A17-2. Los comandos de GPU son manuales; `gpu_tracefs_mount` solo permite el montaje luego de Dual-ACM enlazado con `ttyGS1`, y `gpu_mem_trace` queda bloqueado hasta ese montaje. Host suite 107/107; lista de archivos rootfs idéntica a A17-2; `unpack_bootimg`/cmp 3/3.
+- Esta nueva imagen tiene SHA distinto al BOOT `ad822a5d…` autorizado anteriormente. No se flasheará sin autorización para esta revisión concreta. No recompilar kernel, alterar DTB E8 ni modificar A17-2 validado.
+- El CI independiente `49586442993` de CPUFreq como módulo continúa en ejecución en GitHub Actions; `EXPECTED_TREE` y resolución Kconfig pasaron; el build GCC aún estaba en curso al actualizar este handoff.
+- Libre en `/mnt/khaje-linux`: 8.4 GiB medidos. No se escribieron UFS, GPT, ABL, SUPER ni userdata.
