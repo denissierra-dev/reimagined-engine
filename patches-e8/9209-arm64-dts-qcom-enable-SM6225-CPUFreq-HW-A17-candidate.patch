@@ -1,0 +1,54 @@
+From e26cbd7f61a06baccb993bccc5b2f66685aabce5 Mon Sep 17 00:00:00 2001
+From: Khaje Core E8 CI <khaje-core-ci@localhost>
+Date: Mon, 14 Dec 2026 20:03:45 -0600
+Subject: [PATCH] arm64: dts: qcom: enable SM6225 CPUFreq HW in A17 candidate
+
+---
+ arch/arm64/boot/dts/qcom/Makefile             |  1 +
+ .../qcom/sm6225-samsung-a235m-a17-cpufreq.dts | 22 +++++++++++++++++++
+ 2 files changed, 23 insertions(+)
+ create mode 100644 arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-a17-cpufreq.dts
+
+diff --git a/arch/arm64/boot/dts/qcom/Makefile b/arch/arm64/boot/dts/qcom/Makefile
+index 9de0aeb07..c639fd0fb 100644
+--- a/arch/arm64/boot/dts/qcom/Makefile
++++ b/arch/arm64/boot/dts/qcom/Makefile
+@@ -198,6 +198,7 @@ dtb-$(CONFIG_ARCH_QCOM)	+= sm6115p-lenovo-j606f.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= sm6125-sony-xperia-seine-pdx201.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= sm6125-xiaomi-laurel-sprout.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= sm6225-samsung-a235m.dtb
++dtb-$(CONFIG_ARCH_QCOM)	+= sm6225-samsung-a235m-a17-cpufreq.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= sm6225-samsung-a235m-e5-minimal.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= sm6225-samsung-a235m-e7t-thermal.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= sm6225-samsung-a235m-e7i-interconnect.dtb
+diff --git a/arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-a17-cpufreq.dts b/arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-a17-cpufreq.dts
+new file mode 100644
+index 000000000..5bef0c233
+--- /dev/null
++++ b/arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-a17-cpufreq.dts
+@@ -0,0 +1,22 @@
++// SPDX-License-Identifier: GPL-2.0
++/*
++ * Samsung Galaxy A23 4G (SM-A235M, Khaje / SM6225)
++ * A17-3 CPUFreq candidate, layered on the frozen E8 GPU-DVFS DTS.
++ *
++ * The shared SM6115 DTSI already describes the two QCOM CPUFreq HW domains
++ * used by SM6225.  Samsung's SM-A235M stock DT audit confirms the same
++ * freq-domain0/1 MMIO windows at 0x0f521000 and 0x0f523000.  The driver reads
++ * the on-chip LUT; this candidate adds no guessed OPP or voltage data.
++ */
++
++/dts-v1/;
++
++#include "sm6225-samsung-a235m-e8-dut-gpu-dvfs.dts"
++
++/ {
++	model = "Samsung Galaxy A23 4G (SM-A235M, A17-3 CPUFreq)";
++};
++
++&cpufreq_hw {
++	status = "okay";
++};
+-- 
+2.56.1
+

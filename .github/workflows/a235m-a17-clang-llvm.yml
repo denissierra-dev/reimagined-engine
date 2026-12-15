@@ -10,7 +10,7 @@ env:
   CCACHE_SLOPPINESS: file_macro,locale,time_macros,include_file_mtime,include_file_ctime
   CCACHE_NOHASHDIR: "1"
   CCACHE_BASEDIR: /tmp
-  EXPECTED_TREE: "9a7b47c44c803a18649bf5452faf24e400251fce"
+  EXPECTED_TREE: "0904368cf6e08485dbece9dc00c5c0fb8867d61a"
 
 jobs:
   build-clang:
@@ -71,7 +71,7 @@ jobs:
             arch/arm64/configs/khaje-core-a17.config \
             /tmp/build-clang/clang-hardening.config 2>&1 | tee /tmp/build-clang/merge.log
           make O=/tmp/build-clang ARCH=arm64 LLVM=1 LLVM_IAS=1 olddefconfig 2>&1 | tee /tmp/build-clang/olddefconfig.log
-          for sym in CONFIG_CC_IS_CLANG=y CONFIG_LD_IS_LLD=y CONFIG_AS_IS_LLVM=y CONFIG_CFI_CLANG=y CONFIG_SHADOW_CALL_STACK=y CONFIG_DM_DEFAULT_KEY=y CONFIG_CPU_FREQ_TIMES=y CONFIG_UID_SYS_STATS=y CONFIG_TRACE_GPU_MEM=y; do
+          for sym in CONFIG_CC_IS_CLANG=y CONFIG_LD_IS_LLD=y CONFIG_AS_IS_LLVM=y CONFIG_CFI_CLANG=y CONFIG_SHADOW_CALL_STACK=y CONFIG_TRACING=y CONFIG_FTRACE=y CONFIG_DM_DEFAULT_KEY=y CONFIG_CPU_FREQ_TIMES=y CONFIG_ARM_QCOM_CPUFREQ_HW=y CONFIG_UID_SYS_STATS=y CONFIG_TRACE_GPU_MEM=y; do
             grep -qx "$sym" /tmp/build-clang/.config || { echo "MISSING $sym"; exit 1; }
           done
           ! grep -qx 'CONFIG_DRM_VGEM=y' /tmp/build-clang/.config
@@ -84,7 +84,8 @@ jobs:
           make O=/tmp/build-clang ARCH=arm64 LLVM=1 LLVM_IAS=1 \
             CC='ccache clang' -j"$(nproc)" \
             Image Image.gz modules \
-            qcom/sm6225-samsung-a235m-e8-dut-gpu-dvfs.dtb 2>&1 | tee /tmp/build-clang/build.log
+            qcom/sm6225-samsung-a235m-e8-dut-gpu-dvfs.dtb \
+            qcom/sm6225-samsung-a235m-a17-cpufreq.dtb 2>&1 | tee /tmp/build-clang/build.log
           ccache -s | tee /tmp/build-clang/ccache.log
 
       - name: Validate Clang/LLVM build products and collect artifacts
@@ -93,13 +94,18 @@ jobs:
           out=/tmp/build-clang
           art="$GITHUB_WORKSPACE/artifacts-clang"
           mkdir -p "$art/logs" "$art/dtbs"
-          ! llvm-nm "$out/vmlinux" | grep -q ' vgem_init$'
-          llvm-nm "$out/vmlinux" | grep -q ' default_key_ctr$'
-          llvm-nm "$out/vmlinux" | grep -q ' cpufreq_times_create_policy$'
-          llvm-nm "$out/vmlinux" | grep -q ' proc_uid_sys_stats_init$'
+          llvm-nm "$out/vmlinux" > "$out/vmlinux.nm"
+          ! grep -q ' vgem_init$' "$out/vmlinux.nm"
+          grep -q ' default_key_ctr$' "$out/vmlinux.nm"
+          grep -q ' cpufreq_times_create_policy$' "$out/vmlinux.nm"
+          grep -q ' proc_uid_sys_stats_init$' "$out/vmlinux.nm"
+          grep -q ' msm_gem_open$' "$out/vmlinux.nm"
+          grep -q ' msm_gem_close$' "$out/vmlinux.nm"
           cp "$out/arch/arm64/boot/Image" "$out/arch/arm64/boot/Image.gz" \
              "$out/.config" "$out/System.map" "$out/Module.symvers" "$art/"
+          cp "$out/vmlinux.nm" "$art/logs/"
           cp "$out/arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-e8-dut-gpu-dvfs.dtb" "$art/dtbs/"
+          cp "$out/arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-a17-cpufreq.dtb" "$art/dtbs/"
           cp "$out"/*.log "$art/logs/"
           cd "$art"
           find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS

@@ -1,0 +1,171 @@
+From 1d58146bb988bb294c50e044de27723d1902d2fc Mon Sep 17 00:00:00 2001
+From: Khaje Core E8 CI <khaje-core-ci@localhost>
+Date: Mon, 14 Dec 2026 20:03:32 -0600
+Subject: [PATCH] drm/msm: account and trace GPU memory totals for Android
+
+---
+ arch/arm64/configs/khaje-core-a17.config |  2 ++
+ drivers/gpu/drm/msm/Kconfig              |  1 +
+ drivers/gpu/drm/msm/msm_drv.c            |  2 ++
+ drivers/gpu/drm/msm/msm_drv.h            |  2 ++
+ drivers/gpu/drm/msm/msm_gem.c            | 39 ++++++++++++++++++++++++
+ drivers/gpu/drm/msm/msm_gpu.h            |  2 ++
+ 6 files changed, 48 insertions(+)
+
+diff --git a/arch/arm64/configs/khaje-core-a17.config b/arch/arm64/configs/khaje-core-a17.config
+index 4b6c4bbd9..a2cbab306 100644
+--- a/arch/arm64/configs/khaje-core-a17.config
++++ b/arch/arm64/configs/khaje-core-a17.config
+@@ -172,6 +172,8 @@ CONFIG_UDMABUF=y
+ CONFIG_SYNC_FILE=y
+ CONFIG_SW_SYNC=y
+ CONFIG_TRACE_GPU_MEM=y
++CONFIG_TRACING=y
++CONFIG_FTRACE=y
+ # CONFIG_DRM_VGEM is not set
+ 
+ # ==============================================================================
+diff --git a/drivers/gpu/drm/msm/Kconfig b/drivers/gpu/drm/msm/Kconfig
+index 6309a857c..044e6733f 100644
+--- a/drivers/gpu/drm/msm/Kconfig
++++ b/drivers/gpu/drm/msm/Kconfig
+@@ -28,6 +28,7 @@ config DRM_MSM
+ 	select WANT_DEV_COREDUMP
+ 	select SND_SOC_HDMI_CODEC if SND_SOC
+ 	select SYNC_FILE
++	select TRACE_GPU_MEM
+ 	select PM_OPP
+ 	select NVMEM
+ 	select PM_GENERIC_DOMAINS
+diff --git a/drivers/gpu/drm/msm/msm_drv.c b/drivers/gpu/drm/msm/msm_drv.c
+index 4bd028fa7..6f2652b03 100644
+--- a/drivers/gpu/drm/msm/msm_drv.c
++++ b/drivers/gpu/drm/msm/msm_drv.c
+@@ -592,6 +592,7 @@ static int context_init(struct drm_device *dev, struct drm_file *file)
+ 	ctx = kzalloc(sizeof(*ctx), GFP_KERNEL);
+ 	if (!ctx)
+ 		return -ENOMEM;
++	atomic64_set(&ctx->ctx_mem, 0);
+ 
+ 	INIT_LIST_HEAD(&ctx->submitqueues);
+ 	rwlock_init(&ctx->queuelock);
+@@ -1239,6 +1240,7 @@ int msm_drv_probe(struct device *master_dev,
+ 	priv = devm_kzalloc(master_dev, sizeof(*priv), GFP_KERNEL);
+ 	if (!priv)
+ 		return -ENOMEM;
++	atomic64_set(&priv->total_mem, 0);
+ 
+ 	priv->kms_init = kms_init;
+ 	dev_set_drvdata(master_dev, priv);
+diff --git a/drivers/gpu/drm/msm/msm_drv.h b/drivers/gpu/drm/msm/msm_drv.h
+index 223bf9042..38e67b122 100644
+--- a/drivers/gpu/drm/msm/msm_drv.h
++++ b/drivers/gpu/drm/msm/msm_drv.h
+@@ -97,6 +97,8 @@ struct msm_drm_thread {
+ struct msm_drm_private {
+ 
+ 	struct drm_device *dev;
++	/* Total resident GPU backing pages. */
++	atomic64_t total_mem;
+ 
+ 	struct msm_kms *kms;
+ 	int (*kms_init)(struct drm_device *dev);
+diff --git a/drivers/gpu/drm/msm/msm_gem.c b/drivers/gpu/drm/msm/msm_gem.c
+index aaf7c338e..9b8b53227 100644
+--- a/drivers/gpu/drm/msm/msm_gem.c
++++ b/drivers/gpu/drm/msm/msm_gem.c
+@@ -9,9 +9,14 @@
+ #include <linux/spinlock.h>
+ #include <linux/shmem_fs.h>
+ #include <linux/dma-buf.h>
++#include <linux/pid.h>
++#include <linux/rcupdate.h>
+ #include <linux/pfn_t.h>
+ 
+ #include <drm/drm_prime.h>
++#include <drm/drm_file.h>
++
++#include <trace/events/gpu_mem.h>
+ 
+ #include "msm_drv.h"
+ #include "msm_fence.h"
+@@ -19,6 +24,34 @@
+ #include "msm_gpu.h"
+ #include "msm_mmu.h"
+ 
++static void update_device_mem(struct msm_drm_private *priv, ssize_t size)
++{
++	u64 total_mem = atomic64_add_return(size, &priv->total_mem);
++
++	trace_gpu_mem_total(0, 0, total_mem);
++}
++
++static void update_ctx_mem(struct drm_file *file, ssize_t size)
++{
++	struct msm_file_private *ctx = file->driver_priv;
++	u64 ctx_mem = atomic64_add_return(size, &ctx->ctx_mem);
++
++	rcu_read_lock(); /* Protects file->pid. */
++	trace_gpu_mem_total(0, pid_nr(rcu_dereference(file->pid)), ctx_mem);
++	rcu_read_unlock();
++}
++
++static int msm_gem_open(struct drm_gem_object *obj, struct drm_file *file)
++{
++	update_ctx_mem(file, obj->size);
++	return 0;
++}
++
++static void msm_gem_close(struct drm_gem_object *obj, struct drm_file *file)
++{
++	update_ctx_mem(file, -obj->size);
++}
++
+ static dma_addr_t physaddr(struct drm_gem_object *obj)
+ {
+ 	struct msm_gem_object *msm_obj = to_msm_bo(obj);
+@@ -156,6 +189,8 @@ static struct page **get_pages(struct drm_gem_object *obj)
+ 			return p;
+ 		}
+ 
++		update_device_mem(dev->dev_private, obj->size);
++
+ 		msm_obj->pages = p;
+ 
+ 		msm_obj->sgt = drm_prime_pages_to_sg(obj->dev, p, npages);
+@@ -214,6 +249,8 @@ static void put_pages(struct drm_gem_object *obj)
+ 		else
+ 			put_pages_vram(obj);
+ 
++		update_device_mem(obj->dev->dev_private, -obj->size);
++
+ 		msm_obj->pages = NULL;
+ 		update_lru(obj);
+ 	}
+@@ -1118,6 +1155,8 @@ static const struct vm_operations_struct vm_ops = {
+ 
+ static const struct drm_gem_object_funcs msm_gem_object_funcs = {
+ 	.free = msm_gem_free_object,
++	.open = msm_gem_open,
++	.close = msm_gem_close,
+ 	.pin = msm_gem_prime_pin,
+ 	.unpin = msm_gem_prime_unpin,
+ 	.get_sg_table = msm_gem_prime_get_sg_table,
+diff --git a/drivers/gpu/drm/msm/msm_gpu.h b/drivers/gpu/drm/msm/msm_gpu.h
+index 4252e3839..08177d041 100644
+--- a/drivers/gpu/drm/msm/msm_gpu.h
++++ b/drivers/gpu/drm/msm/msm_gpu.h
+@@ -359,8 +359,10 @@ struct msm_gpu_perfcntr {
+  * @aspace:       the per-process GPU address-space
+  * @ref:          reference count
+  * @seqno:        unique per process seqno
++ * @ctx_mem:      current GEM handle bytes reported for this DRM file
+  */
+ struct msm_file_private {
++	atomic64_t ctx_mem;
+ 	rwlock_t queuelock;
+ 	struct list_head submitqueues;
+ 	int queueid;
+-- 
+2.56.1
+

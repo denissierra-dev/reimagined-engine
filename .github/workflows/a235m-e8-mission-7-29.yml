@@ -12,7 +12,7 @@ env:
   CCACHE_SLOPPINESS: file_macro,locale,time_macros,include_file_mtime,include_file_ctime
   CCACHE_NOHASHDIR: "1"
   CCACHE_BASEDIR: /tmp
-  EXPECTED_TREE: "9a7b47c44c803a18649bf5452faf24e400251fce"
+  EXPECTED_TREE: "0904368cf6e08485dbece9dc00c5c0fb8867d61a"
 
 jobs:
   build:
@@ -98,9 +98,9 @@ jobs:
               "CONFIG_FS_ENCRYPTION", "CONFIG_FS_ENCRYPTION_INLINE_CRYPT", "CONFIG_FS_VERITY",
               "CONFIG_BLK_INLINE_ENCRYPTION", "CONFIG_BLK_INLINE_ENCRYPTION_FALLBACK",
               "CONFIG_DMABUF_HEAPS", "CONFIG_DMABUF_HEAPS_SYSTEM", "CONFIG_DMABUF_HEAPS_CMA",
-              "CONFIG_SYNC_FILE", "CONFIG_TRACE_GPU_MEM", "CONFIG_ANDROID_BINDER_IPC", "CONFIG_ANDROID_BINDERFS",
+              "CONFIG_SYNC_FILE", "CONFIG_TRACING", "CONFIG_FTRACE", "CONFIG_TRACE_GPU_MEM", "CONFIG_ANDROID_BINDER_IPC", "CONFIG_ANDROID_BINDERFS",
               "CONFIG_PSI", "CONFIG_PM_WAKELOCKS", "CONFIG_UCLAMP_TASK", "CONFIG_UCLAMP_TASK_GROUP",
-              "CONFIG_CPU_FREQ_TIMES", "CONFIG_UID_SYS_STATS",
+              "CONFIG_CPU_FREQ_TIMES", "CONFIG_ARM_QCOM_CPUFREQ_HW", "CONFIG_UID_SYS_STATS",
               "CONFIG_USERFAULTFD", "CONFIG_CGROUP_MISC", "CONFIG_NAMESPACES", "CONFIG_NET_NS",
               "CONFIG_UTS_NS", "CONFIG_NF_TABLES", "CONFIG_BPF_JIT_ALWAYS_ON", "CONFIG_ZRAM",
           ]
@@ -148,6 +148,7 @@ jobs:
             qcom/sm6225-samsung-a235m-e8-dut-gpu-smmu-probe.dtb \
             qcom/sm6225-samsung-a235m-e8-dut-gpu-probe-320mhz.dtb \
             qcom/sm6225-samsung-a235m-e8-dut-gpu-dvfs.dtb \
+            qcom/sm6225-samsung-a235m-a17-cpufreq.dtb \
             qcom/openufs-a23-experimental.dtb 2>&1 | tee /tmp/build/build.log
           ccache -s | tee /tmp/build/ccache.log
 
@@ -157,36 +158,40 @@ jobs:
           mkdir -p "$GITHUB_WORKSPACE/artifacts/modules" "$GITHUB_WORKSPACE/artifacts/logs" "$GITHUB_WORKSPACE/artifacts/dtbs"
           out=/tmp/build
           art="$GITHUB_WORKSPACE/artifacts"
+          nm "$out/vmlinux" > "$out/vmlinux.nm"
+          cp "$out/vmlinux.nm" "$art/logs/"
           grep -qx 'CONFIG_TOUCHSCREEN_NOVATEK_SAMSUNGREF_DIAG=y' "$out/.config"
           ! grep -qx 'CONFIG_TOUCHSCREEN_NOVATEK_NT36672C_SPI=y' "$out/.config"
-          nm "$out/vmlinux" | grep -q ' samsungref_ts$'
+          grep -q ' samsungref_ts$' "$out/vmlinux.nm"
           grep -qx 'CONFIG_TOUCHSCREEN_NOVATEK_NT36672C_FT4_DIAG=y' "$out/.config"
           grep -qx 'CONFIG_DEBUG_FS=y' "$out/.config"
-          nm "$out/vmlinux" | grep -q ' nvt_diag_stats_show$'
-          nm "$out/vmlinux" | grep -q ' nvt_diag_snapshot_show$'
-          nm "$out/vmlinux" | grep -q ' msm_gpio34_ft4_show$'
-          nm "$out/vmlinux" | grep -q ' msm_gpio34_ft4_record$'
+          grep -q ' nvt_diag_stats_show$' "$out/vmlinux.nm"
+          grep -q ' nvt_diag_snapshot_show$' "$out/vmlinux.nm"
+          grep -q ' msm_gpio34_ft4_show$' "$out/vmlinux.nm"
+          grep -q ' msm_gpio34_ft4_record$' "$out/vmlinux.nm"
           grep -qx 'CONFIG_SM_GPUCC_6225=y' "$out/.config"
           grep -qx 'CONFIG_DYNAMIC_DEBUG=y' "$out/.config"
           grep -qx 'CONFIG_ARM_SMMU_DISABLE_BYPASS_BY_DEFAULT=y' "$out/.config"
-          nm "$out/vmlinux" | grep -q ' adreno_gpu_init$'
-          nm "$out/vmlinux" | grep -q ' gpu_cc_sm6225_probe$'
-          nm "$out/vmlinux" | grep -q ' qcom_adreno_smmu_sm6225_cfg_probe$'
-          nm "$out/vmlinux" | grep -q ' qcom_adreno_smmu_sm6225_reset$'
-          nm "$out/vmlinux" | grep -q ' qcom_adreno_smmu_sm6225_alloc_context_bank$'
-          nm "$out/vmlinux" | grep -q ' qcom_adreno_smmu_sm6225_write_s2cr$'
-          nm "$out/vmlinux" | grep -q ' selinux_init$'
-          nm "$out/vmlinux" | grep -q ' init_f2fs_fs$'
-          nm "$out/vmlinux" | grep -q ' erofs_module_init$'
-          nm "$out/vmlinux" | grep -q ' dm_init$'
-          nm "$out/vmlinux" | grep -q ' system_heap_create$'
-          nm "$out/vmlinux" | grep -q ' psi_init$'
-          nm "$out/vmlinux" | grep -q ' pm_wake_lock$'
-          ! nm "$out/vmlinux" | grep -q ' vgem_init$'
-          nm "$out/vmlinux" | grep -q ' default_key_ctr$'
-          nm "$out/vmlinux" | grep -q ' cpufreq_times_create_policy$'
-          nm "$out/vmlinux" | grep -q ' proc_uid_sys_stats_init$'
+          grep -q ' adreno_gpu_init$' "$out/vmlinux.nm"
+          grep -q ' gpu_cc_sm6225_probe$' "$out/vmlinux.nm"
+          grep -q ' qcom_adreno_smmu_sm6225_cfg_probe$' "$out/vmlinux.nm"
+          grep -q ' qcom_adreno_smmu_sm6225_reset$' "$out/vmlinux.nm"
+          grep -q ' qcom_adreno_smmu_sm6225_alloc_context_bank$' "$out/vmlinux.nm"
+          grep -q ' qcom_adreno_smmu_sm6225_write_s2cr$' "$out/vmlinux.nm"
+          grep -q ' selinux_init$' "$out/vmlinux.nm"
+          grep -q ' init_f2fs_fs$' "$out/vmlinux.nm"
+          grep -q ' erofs_module_init$' "$out/vmlinux.nm"
+          grep -q ' dm_init$' "$out/vmlinux.nm"
+          grep -q ' system_heap_create$' "$out/vmlinux.nm"
+          grep -q ' psi_init$' "$out/vmlinux.nm"
+          grep -q ' pm_wake_lock$' "$out/vmlinux.nm"
+          ! grep -q ' vgem_init$' "$out/vmlinux.nm"
+          grep -q ' default_key_ctr$' "$out/vmlinux.nm"
+          grep -q ' cpufreq_times_create_policy$' "$out/vmlinux.nm"
+          grep -q ' proc_uid_sys_stats_init$' "$out/vmlinux.nm"
           grep -qx 'CONFIG_TRACE_GPU_MEM=y' "$out/.config"
+          grep -q ' msm_gem_open$' "$out/vmlinux.nm"
+          grep -q ' msm_gem_close$' "$out/vmlinux.nm"
           for f in arch/arm64/boot/Image arch/arm64/boot/Image.gz vmlinux System.map \
                    Module.symvers modules.order modules.builtin .config \
                    arch/arm64/boot/dts/qcom/sm6225-samsung-a235m.dtb \
@@ -200,6 +205,7 @@ jobs:
                    arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-e8-dut-gpu-smmu-probe.dtb \
                    arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-e8-dut-gpu-probe-320mhz.dtb \
                    arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-e8-dut-gpu-dvfs.dtb \
+                   arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-a17-cpufreq.dtb \
                    arch/arm64/boot/dts/qcom/openufs-a23-experimental.dtb; do
             test -s "$out/$f"
           done
@@ -313,6 +319,7 @@ jobs:
             qcom/sm6225-samsung-a235m-e8-dut-gpu-smmu-probe.dtb \
             qcom/sm6225-samsung-a235m-e8-dut-gpu-probe-320mhz.dtb \
             qcom/sm6225-samsung-a235m-e8-dut-gpu-dvfs.dtb \
+            qcom/sm6225-samsung-a235m-a17-cpufreq.dtb \
             qcom/openufs-a23-experimental.dtb; do
             name="$(basename "$dtb" .dtb)"
             make O=/tmp/dt-build ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- -j"$(nproc)"               CHECK_DTBS=y "$dtb" 2>&1 | tee "$GITHUB_WORKSPACE/schema-logs/dtbs-$name.log"
