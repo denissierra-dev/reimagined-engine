@@ -4,12 +4,12 @@
 
 bce97903be1e1b25fc8df6b9b890d682301c94cbe5580bf8b2aa64e1533bf627  ci-repo/docs/A17_3_CPUFREQ_LUT_REPORT.md
 9b41c165f773b2a5ce0d4ce772dd26c2d02da64f9be733ebd7a715906c7ba4f1  ci-repo/docs/A17_3_GPU_MEMORY_ACCOUNTING_REPORT.md
-4ea9438ef164459a4f3c7eacdff3d2c7f01a388c20a76446bdea99c1ce6714ca  ci-repo/docs/A17_3_DUT_VALIDATION_REPORT.md
+da8ce5c5cb769f7bd6df79016bab1e178dca11dc2ead2c110ce7f3e4983554bd  ci-repo/docs/A17_3_DUT_VALIDATION_REPORT.md
 4c012148a4139fd265fe20cfb24741a56c0f3578994e5ec800121ff16ab03cec  ci-repo/docs/A17_3_CI_COMPARISON.md
-ad8dcdf114aa7fa965af3844ace461ada303e5588cef25b731bb248b4f95268e  ci-repo/docs/CODEX_HANDOFF.md
+0bdb462dc5d778530e78e632a7237bd5fcbc7d6df37bd315f45e27dbe45a6d4a  ci-repo/docs/CODEX_HANDOFF.md
 452f0ebfbd09ac9748c5ee36d00122f2ad45d7e5c7d8d7a89ea9b41889fe2ecb  ci-repo/docs/KHAJE_CORE_BUILD_REPORT.md
 56d1803263758d78a024f351fc7bba59bf1d39e7b3386f4489a5e05c272557d9  ci-repo/docs/KHAJE_CORE_PENDING.md
-95d60953f3713d15cebdb567262edbf967f6015d6f3567570ee3712618a0a7a2  ci-repo/docs/KHAJE_CORE_PROGRESS.md
+f0c2cb741168a9d1b254fb1e6ba94a890aa45c263735a47b4307da630bed21c6  ci-repo/docs/KHAJE_CORE_PROGRESS.md
 c934fc74da1f39277b310eca0b6fd9d79a95c0b2634464379e381c27ce17cd1f  worktrees/ci-repo-e8-ft8a/.github/workflows/a235m-a17-clang-llvm.yml
 6d5d95ec7435478a6216e34d86a21a01e0ab14e2eccfe343c7438aaac0d11f4d  worktrees/ci-repo-e8-ft8a/patches-e8/9208-drm-msm-add-Android-GPU-memory-accounting.patch
 06cf380ab0e5af7a4196d53d93fe2daa0e2dbfea512a90cd46561d8286f2daac  worktrees/ci-repo-e8-ft8a/patches-e8/9209-arm64-dts-qcom-enable-SM6225-CPUFreq-HW-A17-candidate.patch
@@ -84,3 +84,9 @@ ba9fdfc79b81fdd9fc5fe7c6c890cb8bf67935ce5b6f268f5943b7ae5b5f32dc  first-boot/mis
 fc588c8b2b8f25574ee48266cf18054228108f09b1e135cc5266c0400b36fa56  first-boot/mission-a17-3/preflight-physical/control-dtbo-a17-3/e3-g-entry1.dtbo
 8479877a9fb147d0867e66d6a1ab575c5278c73d0e902f7d995c48444c243f6e  first-boot/mission-a17-3/preflight-physical/control-dtbo-a17-3/dtb-a17-3-with-control-e3-g.dtb
 8f6e42289478f66256a5eb10dd75177cc0e9137509d9435a4e0f84b441bcd4bc  first-boot/mission-a17-3/preflight-physical/control-dtbo-a17-3/table.txt
+726dac64ae089c25a27cf88caf0f39b4f92a3c16722d3f474fa9b2915bda7e76  first-boot/mission-a17-3/logs/dut-gcc-e3-g/preflash-preflight.txt
+362c6e3163dc7230f3e717c6291f02fca782290ac6e2538a9d11dbade74f8b50  first-boot/mission-a17-3/logs/dut-gcc-e3-g/pit-preflash.txt
+48b68ec6380223877e5030edcdd2b0e6fe7fda3c3ff3997df7667910255be134  first-boot/mission-a17-3/logs/dut-gcc-e3-g/heimdall-flash.log
+b83d0e005fd2e0033a9a23c4f0685746034d7b7c2921bce9a669fdcfdd163a1b  first-boot/mission-a17-3/logs/dut-gcc-e3-g/heimdall-flash-resume.log
+788d84e39ca895b24c159362c7e3bddd21a07e26477167cc776bb7a310b6aa3c  first-boot/mission-a17-3/logs/dut-gcc-e3-g/pit-resume-check.log
+70a22029241c89a4ba7433cd86a85c55e15532a21d706b20633d55a5fd6acae9  first-boot/mission-a17-3/logs/dut-gcc-e3-g/heimdall-flash-resume2.log
