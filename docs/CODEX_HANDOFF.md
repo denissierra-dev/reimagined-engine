@@ -5,7 +5,7 @@
 - **SoC:** Qualcomm Snapdragon 680 (`SM6225` / Khaje)
 - **Kernel base:** Linux `v6.6.163` (`e2bb30811e063ce0db964484357973b855b06572`)
 - **Estado actual del teléfono:** LineageOS 23.2 GSI arrancado sobre kernel Stock Samsung `4.19.157-perf`; `boot_completed=1`, SELinux Enforcing y pstore vacío confirmados. Stock BOOT/DTBO se reflashearon desde los respaldos verificados y Heimdall confirmó ambas escrituras. La lectura de bloques posterior fue denegada por SELinux; el último readback completo 8/8 previo se conserva en logs, pero no se declara un 8/8 nuevo tras esta última restauración.
-- **Estado actual:** FIX1 etapa 1 (E8 + initramfs A17-2) arrancó; etapa 2 (solo DTB CPUFreq cambiado) no enumeró ADB/ACM; etapa 3 se detuvo. Luego se probó el BOOT GPU `ad822a5d…`: pantalla Linux, sin gadget/ADB/ACM; no se iniciaron pruebas funcionales. Se restauró Stock BOOT/DTBO y Android arrancó. Se preparó, pero no se flasheó, la variante `gpu-accounting-a17-2usb-initramfs/boot.img` (`fdce2089…`) que conserva el initramfs A17-2 y agrega comandos GPU manuales después de Dual-ACM. ABL, SUPER, userdata y GPT no se escribieron.
+- **Estado actual:** FIX1 etapa 1 (E8 + initramfs A17-2) arrancó; etapa 2 (solo DTB CPUFreq cambiado) no enumeró ADB/ACM; etapa 3 se detuvo. El BOOT GPU anterior `ad822a5d…` no enumeró consola. La variante `fdce2089…` sí estableció Dual-ACM, montó tracefs manualmente y mostró Adreno 610/DRM minor 0, pero `gpu_mem_account_probe` falló en `GEM allocation ioctl`; no hubo eventos trace. Se detuvieron las pruebas y Stock BOOT/DTBO fueron restaurados. Android confirma `boot_completed=1`, kernel `4.19.157-perf`, SELinux Enforcing. No se repitió readback 8/8 tras esta restauración. ABL, SUPER, userdata y GPT no se escribieron.
 
 ---
 
@@ -232,3 +232,11 @@ La etapa 1 (kernel GCC A17-3 + DTB E8 conocido + initramfs A17-2) pasó enumerac
 - Esta nueva imagen tiene SHA distinto al BOOT `ad822a5d…` autorizado anteriormente. No se flasheará sin autorización para esta revisión concreta. No recompilar kernel, alterar DTB E8 ni modificar A17-2 validado.
 - El CI independiente `49586442993` de CPUFreq como módulo continúa en ejecución en GitHub Actions; `EXPECTED_TREE` y resolución Kconfig pasaron; el build GCC aún estaba en curso al actualizar este handoff.
 - Libre en `/mnt/khaje-linux`: 8.4 GiB medidos. No se escribieron UFS, GPT, ABL, SUPER ni userdata.
+
+## Resultado del intento GPU fdce2089 (2026-12-15)
+
+- Se flasheó con autorización BOOT `fdce20890e70cbb0fae941a76f513217c37dbdd4e11f89fb0391659c0fa76f57` + DTBO E3-G `2758b258…`; ambos hashes pasaron y Heimdall confirmó uploads.
+- El gadget Dual-ACM apareció y el daemon alcanzó READY. `gpu_tracefs_mount` manual pasó después de Dual-ACM. `gpu_mem_total` era legible; start/stop tracefs pasaron. `gpu_info` confirmó MSM DRM minor 0, Adreno 610, runtime active y firmware cargado.
+- `gpu_mem_account_probe` falló al crear GEM (`GEM allocation ioctl`); el ring buffer no registró eventos. Conforme a la regla stop-on-failure no se reintentó ni se probaron multi-contextos, DMA-BUF, Freedreno, Turnip o regresiones.
+- Stock BOOT/DTBO se restauraron, hashes de entrada comprobados y uploads exitosos. ADB confirma `boot_completed=1`, `4.19.157-perf`, LineageOS 23.2 GSI y SELinux Enforcing. El readback 8/8 posterior no se intentó: SELinux ya había denegado el acceso a los bloques, sin cambios a política.
+- Evidencias: `first-boot/mission-a17-3-fix1/logs/gpu-accounting/attempt-fdce2089-result.txt`. CI `49586442993` compiló, pero falló en el paso de validación; nueva corrida `49596432700` está en curso con captura del comando que falle.

@@ -84,6 +84,12 @@ No se pudo repetir readback de los bloques para un nuevo 8/8: SELinux denegó su
 
 El nuevo candidato para reintentar GPU accounting mantiene el kernel y DTB anteriores, pero vuelve al rootfs e init USB A17-2 validados y agrega solo comandos GPU manuales. BOOT `fdce20890e70cbb0fae941a76f513217c37dbdd4e11f89fb0391659c0fa76f57`; **no flasheado ni validado en DUT**. Host suite 107/107; el guard impide montar tracefs antes de Dual-ACM.
 
+## Resultado DUT de la variante fdce2089 (2026-12-15)
+
+La variante se flasheó con autorización junto al DTBO E3-G. Dual-ACM apareció; `gpu_tracefs_mount` se ejecutó manualmente y pasó; `gpu_mem_total` estaba accesible y la captura inició/detuvo correctamente. `gpu_info` confirmó Adreno 610, DRM/MSM minor 0, firmware cargado y runtime activo. El probe conocido falló en `GEM allocation ioctl` y tracefs registró 0 entradas. Se detuvieron las pruebas en ese primer fallo; no se intentaron otros tamaños, import/export, varios contextos, Freedreno, Turnip ni regresiones.
+
+Stock BOOT/DTBO se restauraron desde los respaldos después de validar hashes y Heimdall confirmó ambas escrituras. Android volvió con `boot_completed=1`, kernel `4.19.157-perf`, LineageOS 23.2 GSI y SELinux Enforcing. No se hizo readback 8/8 posterior porque el acceso raw a bloques está bloqueado por SELinux; no se cambió la política. No se escribieron GPT, ABL, SUPER ni userdata. Evidencia completa: `first-boot/mission-a17-3-fix1/logs/gpu-accounting/attempt-fdce2089-result.txt` y logs vecinos.
+
 ## A17-3-FIX1 — secuencia incremental preparada (2026-12-15)
 
 Tres BOOT GCC se prepararon sin recompilar kernel, con E3-G constante: (1) kernel A17-3 + DTB E8 extraído del BOOT A17-2 físicamente probado + initramfs A17-2 validado, SHA b327c508…; (2) mismo kernel/initramfs y DTB CPUFreq A17-3, SHA b58a1eee…; (3) kernel + DTB CPUFreq + initramfs A17-3, SHA 26f078f4…. La tercera imagen reproduce el candidato que no expuso consola. Los tres paquetes pasaron desempaquetado y cmp exacto 3/3. No se flashearon. Preflight completo: first-boot/mission-a17-3-fix1/PREFLIGHT.md.

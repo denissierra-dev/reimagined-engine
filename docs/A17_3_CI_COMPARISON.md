@@ -35,6 +35,12 @@ Cada artifact cuenta `1,236` `.ko`, y `modules.order`/`logs/modules.log` contien
 
 CI está `PASS` para ambos toolchains y para el job de device tree. Esto no establece equivalencia exacta de LUT CPUFreq con Stock ni valida runtime de GPU accounting. A17-3 DUT permanece `DUT-INCOMPLETE` hasta obtener evidencia física autorizada.
 
+## Candidato CPUFreq diferido como módulo — ejecución autorizada (2026-12-15)
+
+En la rama independiente `ci/a17-3-cpufreq-module-diagnostic`, run [`49586442993`](https://github.com/denissierra-dev/reimagined-engine/actions/runs/49586442993) reconstruyó `EXPECTED_TREE=a0168fdea5540240994c7a77ab189ed3b8f03036`, resolvió Kconfig con `CONFIG_ARM_QCOM_CPUFREQ_HW=m` y compiló `Image`, módulos y DTB experimental con GCC. Falló después, en el paso de validar el ABI del módulo y empaquetar; no se publicó artifact. Las comprobaciones exactas de ese paso no quedaron impresas por el workflow inicial.
+
+Se añadió un `ERR trap` que guarda línea y comando fallido dentro del artifact de diagnóstico, y se inició [`49596432700`](https://github.com/denissierra-dev/reimagined-engine/actions/runs/49596432700) sobre el mismo árbol/parches. Al corte de esta actualización la nueva corrida sigue en ejecución. No se cambió el árbol del kernel; los artifacts de las corridas GCC/Clang integradas anteriores se conservan sin cambios. Logs completos de la primera corrida: `worktrees/ci-cpufreq-module-a17-3/logs/run-49586442993.log`.
+
 Después de esos runs solo cambió el initramfs diagnóstico y el empaquetado BOOT privado; no cambió el árbol del kernel ni el `.config`. El initramfs compiló localmente como freestanding ARM64 y pasó los `105` host tests existentes. No se inició una compilación CI nueva; Clang conserva su artifact independiente.
 
 ### Cierre FIX1 y variante de probe diferido
