@@ -1,14 +1,27 @@
 # A17-3 — Auditoría CPUFreq / SM6225
 
 **Fecha de corte:** 2026-12-15
-**Estado:** `DUT-INCOMPLETE`; auditoría estática y compilación CI completadas, lectura física de Stock y comparación exacta de LUT pendientes.
+**Estado:** `DUT-INCOMPLETE`; auditoría estática, compilación CI y baseline Stock sysfs completados. Arranque del candidato y coincidencia exacta de LUT pendientes.
 **Alcance:** fuentes/dumps de DT existentes, candidato experimental separado y driver Linux 6.6. No se accedió a MMIO ni se modificaron OPPs/voltajes.
 
 ## Topología observada en DT Stock
 
 El DT extraído de Stock (`first-boot/mission-7.16/stock-merged.dts`, derivado de la evidencia existente) describe el nodo `qcom,cpufreq-hw` con dos ventanas de 4 KiB: `0x0f521000` (`freq-domain0`) y `0x0f523000` (`freq-domain1`). Declara clocks `xo` y `alternate`, `qcom,no-accumulative-counter`, `qcom,max-lut-entries = <12>` y `#freq-domain-cells = <2>`.
 
-Los ocho CPU nodes asignan CPUs 0–3 al índice de dominio 0 y CPUs 4–7 al índice 1. La evidencia disponible no contiene los valores de frecuencia/voltaje de cada fila ni capturas de `scaling_available_frequencies`, límites, governor o `time_in_state` tomadas del kernel Stock. Por tanto, no se inventan esos valores.
+Los ocho CPU nodes asignan CPUs 0–3 al índice de dominio 0 y CPUs 4–7 al índice 1. El DT no contiene los valores de frecuencia/voltaje de cada fila LUT. La captura Stock en sysfs se presenta en la sección siguiente; no permite recuperar los campos binarios de las filas.
+
+## Captura física Stock (ADB solo lectura)
+
+El 2026-12-15, el SM-A235M conectado reportó kernel `4.19.157-perf`, build `samsung/a23ub/a23:11/RP1A.200720.012/A235MUBSFEZB1`, KernelSU root (`uid=0`) y SELinux `Enforcing`. Los ocho CPUs estaban online. Los `physical_package_id` agrupan 0–3 y 4–7; las capacidades observadas son `506` y `1024`, respectivamente. La evidencia ADB íntegra está en `first-boot/mission-a17-3/stock-cpufreq-capture.txt`.
+
+| Política | CPUs relacionados | Driver / governor | Frecuencias disponibles (kHz) | Rango hardware (kHz) | Límites activos (kHz) |
+|---|---|---|---|---|---|
+| `policy0` | `0 1 2 3` | `qcom-cpufreq-hw` / `schedutil` | `300000 691200 940800 1190400 1516800 1804800 1900800` | `300000–1900800` | `691200–1900800` |
+| `policy4` | `4 5 6 7` | `qcom-cpufreq-hw` / `schedutil` | `300000 806400 1056000 1344000 1766400 2208000 2400000` | `300000–2400000` | `1056000–2400000` |
+
+Ambas políticas enumeran `conservative ondemand userspace powersave performance schedutil`. El `cpuinfo_cur_freq` leído en esa captura fue `691200` para policy0 y `2400000` para policy4; es solo una muestra instantánea. `cpuinfo_transition_latency` reporta `0`. No se cambiaron governor ni límites.
+
+Los ficheros `policy{0,4}/stats/{total_trans,time_in_state,trans_table}` no existen en este Stock. En cambio, `/proc/self/time_in_state` sí se leyó y lista las siete frecuencias por cada clúster con contadores pequeños del proceso de captura. Es una muestra de disponibilidad de la interfaz, no una medición bajo carga ni una comparación temporal controlada. Las zonas térmicas `cpu-1-*`, `cpuss-*` y `hepta-cpu-max-step` reportaron aproximadamente `37.0–39.7 °C` durante esta captura; no se aplicó carga ni se alteró governor.
 
 ## Driver y compatibilidad
 
@@ -22,11 +35,11 @@ GCC `49467366397` y Clang `49467385056` compilaron el DTB experimental; en ambos
 
 ## LUT, lectura segura y conclusión
 
-El DT Stock incluye un nodo `qcom,cpufreq-hw-debug`, pero los artefactos guardados no incluyen una salida runtime de ese nodo ni una interfaz segura que exponga las filas LUT completas. Los archivos de DT solo identifican registros y clocks: no son una lectura de sus valores. El intento histórico de captura Stock `first-boot/mission-7.28/live-stock-419/cpufreq-live.txt` contiene únicamente `adb: device 'R58T43LK9LJ' not found`, por tanto no aporta frecuencias ni estadísticas.
+El DT Stock incluye un nodo `qcom,cpufreq-hw-debug`, pero en la captura ADB de esta ronda no hay debugfs montado ni existe `/sys/kernel/debug`; tampoco apareció una interfaz de filas LUT en los sysfs de policy. El DT y sus nodos debug identifican registros/clocks, no sus valores leídos. La captura histórica `first-boot/mission-7.28/live-stock-419/cpufreq-live.txt` solo decía que ADB no encontraba el dispositivo; la evidencia nueva ahora aporta las tablas de frecuencias sysfs.
 
-La verificación física exigida —dos políticas, frecuencias disponibles y máximas/mínimas, governors, estadísticas por política y `/proc/*/time_in_state`— requiere conectar el teléfono en Stock. No se harán lecturas MMIO directas ni escrituras. Si Stock solo expone frecuencias por sysfs, se compararán esas frecuencias observables con las del candidato y se documentará que eso no demuestra igualdad byte a byte de índices, fuentes, multiplicadores ni voltajes de las LUT.
+La captura Stock confirma ambos dominios, frecuencias sysfs, límites, governors disponibles, governor activo y `/proc/self/time_in_state`; no ofrece estadísticas `policy/stats` ni un lector LUT seguro. Esto demuestra las frecuencias originales que exporta el driver Stock, pero no permite reconstruir ni comparar filas LUT, índices, fuentes, multiplicadores o voltajes. No se afirma coincidencia exacta. Después de revisar esta captura, una prueba autorizada del candidato podría cotejar sus frecuencias exportadas con estas tablas; aun así no probaría igualdad eléctrica completa sin interfaz LUT legible. No se hicieron lecturas MMIO directas ni escrituras.
 
-**Resultado:** no puede afirmarse que las frecuencias extraídas de la LUT coincidan exactamente con Stock. Hasta recopilar evidencia en modo de solo lectura, CPUFreq queda `INCOMPLETE` y no se autoriza su validación física con el candidato.
+**Resultado:** baseline Stock en sysfs capturado; frecuencia observable disponible para cotejo posterior. No puede afirmarse que las frecuencias decodificadas de las filas LUT coincidan exactamente con Stock porque no existe interfaz de lectura LUT segura. CPUFreq permanece `INCOMPLETE`; no se ha arrancado el DTB experimental.
 
 ## Referencias primarias
 

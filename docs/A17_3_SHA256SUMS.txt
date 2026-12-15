@@ -2,14 +2,14 @@
 # Paths are relative to /mnt/khaje-linux/home/KhajeCore-A23.
 # Artifact SHA256SUMS entries cover all downloaded build products and modules.
 
-6c4fcb2a25e3fa9bffd79c238a59a995a8c59c54a317787962d1f7cd8b51e28a  ci-repo/docs/A17_3_CPUFREQ_LUT_REPORT.md
+8f0db9b074007eacc4f8ba192944905ea4fce4480375a7029d7c6df42396b92d  ci-repo/docs/A17_3_CPUFREQ_LUT_REPORT.md
 b7b0908e3dc126338e3060c7cbad8b887df8aec32c3bfa90bb35a7dac0e6161c  ci-repo/docs/A17_3_GPU_MEMORY_ACCOUNTING_REPORT.md
-fb15bbc887a74ee81982d33d8dbef6afdb0eb50ecf4bbd862176b107eeee337c  ci-repo/docs/A17_3_DUT_VALIDATION_REPORT.md
+f0f1866f2ef1378cb5e4b09c70920c058fb032e51af733dc33c21be24fb3b705  ci-repo/docs/A17_3_DUT_VALIDATION_REPORT.md
 be89b36f739ea004f30588c6c9c379c1495c1033a2f843b1e91b1f03cf92e0c9  ci-repo/docs/A17_3_CI_COMPARISON.md
-3257fd4e10c14969316720c6a00273562e2c81009f32bfef2914789a7ce1126b  ci-repo/docs/CODEX_HANDOFF.md
+35cf7261b371c25d83ab2613d8fb4278b9fc10037e476731a53cbf46fa838c49  ci-repo/docs/CODEX_HANDOFF.md
 452f0ebfbd09ac9748c5ee36d00122f2ad45d7e5c7d8d7a89ea9b41889fe2ecb  ci-repo/docs/KHAJE_CORE_BUILD_REPORT.md
-6093a63a1fd49a7e394aa1ae7d4bc54fa6baca8507d1d02b7d01e825c60bc959  ci-repo/docs/KHAJE_CORE_PENDING.md
-57d895c707c1cff06224598382b3f6c92c750618a22849b1fd9b7ec76383d19e  ci-repo/docs/KHAJE_CORE_PROGRESS.md
+669a0944f38a9d7d34f76bc2c54451c96d7abc7effce33655fb1c8c068b15d14  ci-repo/docs/KHAJE_CORE_PENDING.md
+7c85493c33cbeea57ef8b1b4109065388904cf4eb2039bc03cf5c66446c6980a  ci-repo/docs/KHAJE_CORE_PROGRESS.md
 c934fc74da1f39277b310eca0b6fd9d79a95c0b2634464379e381c27ce17cd1f  worktrees/ci-repo-e8-ft8a/.github/workflows/a235m-a17-clang-llvm.yml
 6d5d95ec7435478a6216e34d86a21a01e0ab14e2eccfe343c7438aaac0d11f4d  worktrees/ci-repo-e8-ft8a/patches-e8/9208-drm-msm-add-Android-GPU-memory-accounting.patch
 06cf380ab0e5af7a4196d53d93fe2daa0e2dbfea512a90cd46561d8286f2daac  worktrees/ci-repo-e8-ft8a/patches-e8/9209-arm64-dts-qcom-enable-SM6225-CPUFreq-HW-A17-candidate.patch
@@ -33,3 +33,7 @@ dc48d740200e4af082a394ddc26a63ccfc2e72026c5b704bb13637e08b867121  first-boot/mis
 1e6fc2c4337055214094071cffc117a44c153850de1f46cd4e9bd12994c53fcc  first-boot/mission-7.40.4/dt-local-test/sm6225-samsung-a235m-e8-dut-gpu-dvfs-symbols.dtb
 2758b258a3d342ec730f610f514eec66d94956fc86f2ff8087aa44e9c2b0af6a  first-boot/mission-7.23/e3-g-candidate/dtbo-control-e3-g.img
 2224bc078644c8bffcbc3690df6d0f0ccd1b847cff2cdfaee409b4aed54632ac  first-boot/mission-a17-2/A17_2_ANDROID_GRAPHICS_HANDOFF.md
+13d86795e705f9b374cb4ea302aea28efcdca95b8a71d5a8172a0d5db3d6e795  first-boot/mission-a17-3/stock-cpufreq-capture.txt
+037d222ebbe3b22fb0725cd55e467bcda1af22e2ebaf99f32cbd5cfd51f39148  first-boot/mission-a17-3/preflight-stock-boot/fstab.default
+5094dd7bbd7e5cea0fb4822ded899c094d37ad01ce75e50ce92c01ef49072df6  first-boot/mission-a17-3/preflight-stock-boot/mkbootimg_args.txt
+fdf5835166de0260fe6d7b4ee54fdb82544dda6202a6de43b9444ba52f88274f  first-boot/backup-live-2026-12-04/boot.img
