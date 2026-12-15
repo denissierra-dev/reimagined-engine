@@ -1,0 +1,380 @@
+From 96070ec815a07a88957705b0a3929198990e27cb Mon Sep 17 00:00:00 2001
+From: Khaje Core E8 CI <khaje-core-ci@localhost>
+Date: Mon, 14 Dec 2026 20:59:28 -0600
+Subject: [PATCH] drm/msm: dedupe GPU snapshots by DMA-BUF identity
+
+---
+ drivers/gpu/drm/msm/msm_drv.c  |   2 +-
+ drivers/gpu/drm/msm/msm_drv.h  |   6 +-
+ drivers/gpu/drm/msm/msm_gem.c  | 185 ++++++++++++++++++++++++---------
+ drivers/gpu/drm/msm/msm_gem.h  |   7 +-
+ include/trace/events/gpu_mem.h |   9 +-
+ 5 files changed, 148 insertions(+), 61 deletions(-)
+
+diff --git a/drivers/gpu/drm/msm/msm_drv.c b/drivers/gpu/drm/msm/msm_drv.c
+index 93958e134..f8fdead2b 100644
+--- a/drivers/gpu/drm/msm/msm_drv.c
++++ b/drivers/gpu/drm/msm/msm_drv.c
+@@ -1239,9 +1239,9 @@ int msm_drv_probe(struct device *master_dev,
+ 	priv = devm_kzalloc(master_dev, sizeof(*priv), GFP_KERNEL);
+ 	if (!priv)
+ 		return -ENOMEM;
+-	atomic64_set(&priv->total_mem, 0);
+ 	mutex_init(&priv->gpu_mem_lock);
+ 	INIT_LIST_HEAD(&priv->gpu_mem_processes);
++	INIT_LIST_HEAD(&priv->gpu_mem_allocations);
+ 
+ 	priv->kms_init = kms_init;
+ 	dev_set_drvdata(master_dev, priv);
+diff --git a/drivers/gpu/drm/msm/msm_drv.h b/drivers/gpu/drm/msm/msm_drv.h
+index 00f6d0f2a..8da685879 100644
+--- a/drivers/gpu/drm/msm/msm_drv.h
++++ b/drivers/gpu/drm/msm/msm_drv.h
+@@ -97,11 +97,11 @@ struct msm_drm_thread {
+ struct msm_drm_private {
+ 
+ 	struct drm_device *dev;
+-	/* Total resident GPU backing pages. */
+-	atomic64_t total_mem;
+-	/* Process totals shared by all DRM files and GEM contexts. */
++	/* Global and per-process allocation snapshots, serialized by gpu_mem_lock. */
++	u64 total_mem;
+ 	struct mutex gpu_mem_lock;
+ 	struct list_head gpu_mem_processes;
++	struct list_head gpu_mem_allocations;
+ 
+ 	struct msm_kms *kms;
+ 	int (*kms_init)(struct drm_device *dev);
+diff --git a/drivers/gpu/drm/msm/msm_gem.c b/drivers/gpu/drm/msm/msm_gem.c
+index c88f8f6c9..9a977a4cf 100644
+--- a/drivers/gpu/drm/msm/msm_gem.c
++++ b/drivers/gpu/drm/msm/msm_gem.c
+@@ -10,6 +10,7 @@
+ #include <linux/shmem_fs.h>
+ #include <linux/dma-buf.h>
+ #include <linux/pid.h>
++#include <linux/overflow.h>
+ #include <linux/rcupdate.h>
+ #include <linux/slab.h>
+ #include <linux/pfn_t.h>
+@@ -25,29 +26,26 @@
+ #include "msm_gpu.h"
+ #include "msm_mmu.h"
+ 
+-struct msm_gem_pid_ref {
++struct msm_gpu_mem_process {
+ 	struct list_head node;
+ 	struct pid *pid;
+-	unsigned int handles;
++	u64 bytes;
+ };
+ 
+-struct msm_gpu_mem_process {
++struct msm_gpu_mem_owner {
+ 	struct list_head node;
+ 	struct pid *pid;
+-	u64 bytes;
++	unsigned int handles;
+ };
+ 
+-static void update_device_mem(struct msm_drm_private *priv, ssize_t size)
+-{
+-	u64 total_mem;
+-
+-	/* Keep trace snapshots ordered with the counter updates. */
+-	mutex_lock(&priv->gpu_mem_lock);
+-	total_mem = atomic64_add_return(size, &priv->total_mem);
+-
+-	trace_gpu_mem_total(0, 0, total_mem);
+-	mutex_unlock(&priv->gpu_mem_lock);
+-}
++struct msm_gpu_mem_allocation {
++	struct list_head node;
++	struct list_head owners;
++	struct dma_buf *dmabuf;
++	struct drm_gem_object *obj;
++	u64 size;
++	unsigned int handles;
++};
+ 
+ static struct msm_gpu_mem_process *find_gpu_mem_process(
+ 		struct msm_drm_private *priv, struct pid *pid)
+@@ -60,16 +58,32 @@ static struct msm_gpu_mem_process *find_gpu_mem_process(
+ 	return NULL;
+ }
+ 
++static struct msm_gpu_mem_allocation *find_gpu_mem_allocation(
++		struct msm_drm_private *priv, struct msm_gem_object *msm_obj)
++{
++	struct msm_gpu_mem_allocation *allocation;
++	struct dma_buf *dmabuf = msm_obj->accounting_dmabuf;
++	struct drm_gem_object *obj = &msm_obj->base;
++
++	list_for_each_entry(allocation, &priv->gpu_mem_allocations, node)
++		if (dmabuf ? allocation->dmabuf == dmabuf :
++		    (!allocation->dmabuf && allocation->obj == obj))
++			return allocation;
++	return NULL;
++}
++
+ static int update_process_mem(struct drm_gem_object *obj,
+ 		struct drm_file *file, bool add)
+ {
+ 	struct msm_gem_object *msm_obj = to_msm_bo(obj);
+ 	struct msm_drm_private *priv = obj->dev->dev_private;
+-	struct msm_gem_pid_ref *owner;
++	struct msm_gpu_mem_allocation *allocation;
++	struct msm_gpu_mem_owner *owner;
+ 	struct msm_gpu_mem_process *proc;
+ 	struct pid *pid;
+ 	int pid_nr_value;
+-	u64 total;
++	u64 global_total, process_total;
++	bool new_allocation = false;
+ 	int ret = 0;
+ 
+ 	rcu_read_lock();
+@@ -80,59 +94,133 @@ static int update_process_mem(struct drm_gem_object *obj,
+ 	pid_nr_value = pid_nr(pid);
+ 
+ 	mutex_lock(&priv->gpu_mem_lock);
++	if (!msm_obj->accounting_key_set) {
++		msm_obj->accounting_dmabuf = obj->import_attach ?
++			obj->import_attach->dmabuf : NULL;
++		msm_obj->accounting_key_set = true;
++	}
++	allocation = find_gpu_mem_allocation(priv, msm_obj);
+ 	owner = NULL;
+-	list_for_each_entry(owner, &msm_obj->accounting_pids, node)
+-		if (owner->pid == pid)
+-			break;
+-	if (&owner->node == &msm_obj->accounting_pids)
++	if (allocation)
++		list_for_each_entry(owner, &allocation->owners, node)
++			if (owner->pid == pid)
++				break;
++	if (!allocation || &owner->node == &allocation->owners)
+ 		owner = NULL;
++	if (WARN_ON_ONCE(allocation && allocation->size != obj->size)) {
++		ret = -EINVAL;
++		goto out_unlock;
++	}
+ 
+ 	if (add) {
+-		if (owner) {
+-			owner->handles++;
+-		} else {
++		if (WARN_ON_ONCE((owner && owner->handles == UINT_MAX) ||
++				 (allocation && allocation->handles == UINT_MAX))) {
++			ret = -EOVERFLOW;
++			goto out_unlock;
++		}
++		if (!allocation) {
++			allocation = kzalloc(sizeof(*allocation), GFP_KERNEL);
++			if (!allocation) { ret = -ENOMEM; goto out_unlock; }
++			INIT_LIST_HEAD(&allocation->owners);
++			allocation->dmabuf = msm_obj->accounting_dmabuf;
++			allocation->obj = allocation->dmabuf ? NULL : obj;
++			allocation->size = obj->size;
++			if (allocation->dmabuf)
++				get_dma_buf(allocation->dmabuf);
++			if (check_add_overflow(priv->total_mem, allocation->size,
++					       &global_total)) {
++				if (allocation->dmabuf)
++					dma_buf_put(allocation->dmabuf);
++				kfree(allocation);
++				ret = -EOVERFLOW; goto out_unlock;
++			}
++			new_allocation = true;
++		}
++		if (!owner) {
+ 			owner = kzalloc(sizeof(*owner), GFP_KERNEL);
++			proc = find_gpu_mem_process(priv, pid);
+ 			if (!owner) {
+-				ret = -ENOMEM;
+-				goto out_unlock;
++				if (new_allocation) {
++					if (allocation->dmabuf)
++						dma_buf_put(allocation->dmabuf);
++					kfree(allocation);
++				}
++				ret = -ENOMEM; goto out_unlock;
+ 			}
+-
+-			proc = find_gpu_mem_process(priv, pid);
+ 			if (!proc) {
+ 				proc = kzalloc(sizeof(*proc), GFP_KERNEL);
+ 				if (!proc) {
+ 					kfree(owner);
+-					ret = -ENOMEM;
+-					goto out_unlock;
++					if (new_allocation) {
++						if (allocation->dmabuf)
++							dma_buf_put(allocation->dmabuf);
++						kfree(allocation);
++					}
++					ret = -ENOMEM; goto out_unlock;
+ 				}
+ 				proc->pid = get_pid(pid);
+ 				list_add(&proc->node, &priv->gpu_mem_processes);
+ 			}
++			if (check_add_overflow(proc->bytes, allocation->size,
++					       &process_total)) {
++				kfree(owner);
++				if (!proc->bytes) {
++					list_del(&proc->node); put_pid(proc->pid); kfree(proc);
++				}
++				if (new_allocation) {
++					if (allocation->dmabuf)
++						dma_buf_put(allocation->dmabuf);
++					kfree(allocation);
++				}
++				ret = -EOVERFLOW; goto out_unlock;
++			}
++			proc->bytes = process_total;
+ 			owner->pid = get_pid(pid);
+-			owner->handles = 1;
+-			list_add(&owner->node, &msm_obj->accounting_pids);
+-			proc->bytes += obj->size;
++			owner->handles = 0;
++			list_add(&owner->node, &allocation->owners);
++			trace_gpu_mem_total(0, pid_nr_value, proc->bytes);
++		}
++		if (new_allocation) {
++			list_add(&allocation->node, &priv->gpu_mem_allocations);
++			priv->total_mem = global_total;
++			trace_gpu_mem_total(0, 0, priv->total_mem);
+ 		}
++		owner->handles++;
++		allocation->handles++;
++	} else if (WARN_ON_ONCE(!allocation || !owner || !owner->handles ||
++					!allocation->handles)) {
++		ret = -EINVAL;
++	} else if (--owner->handles == 0) {
+ 		proc = find_gpu_mem_process(priv, pid);
+-	} else if (owner && --owner->handles == 0) {
++		if (WARN_ON_ONCE(!proc || proc->bytes < allocation->size)) {
++			owner->handles++;
++			ret = -EINVAL;
++			goto out_unlock;
++		}
++		proc->bytes -= allocation->size;
+ 		list_del(&owner->node);
+ 		put_pid(owner->pid);
+ 		kfree(owner);
+-		proc = find_gpu_mem_process(priv, pid);
+-		if (proc && proc->bytes >= obj->size)
+-			proc->bytes -= obj->size;
+-		if (proc && !proc->bytes) {
+-			list_del(&proc->node);
+-			put_pid(proc->pid);
+-			kfree(proc);
+-			proc = NULL;
++		trace_gpu_mem_total(0, pid_nr_value, proc->bytes);
++		if (!proc->bytes) {
++			list_del(&proc->node); put_pid(proc->pid); kfree(proc);
+ 		}
+ 	} else {
+-		proc = find_gpu_mem_process(priv, pid);
++		/* One process attribution remains while any handle is open. */
+ 	}
+-	total = proc ? proc->bytes : 0;
+-	trace_gpu_mem_total(0, pid_nr_value, total);
+-	out_unlock:
++	if (!add && allocation && allocation->handles &&
++	    --allocation->handles == 0) {
++		if (WARN_ON_ONCE(priv->total_mem < allocation->size))
++			priv->total_mem = 0;
++		else
++			priv->total_mem -= allocation->size;
++		list_del(&allocation->node);
++		trace_gpu_mem_total(0, 0, priv->total_mem);
++		if (allocation->dmabuf)
++			dma_buf_put(allocation->dmabuf);
++		kfree(allocation);
++	}
++out_unlock:
+ 	mutex_unlock(&priv->gpu_mem_lock);
+ 	put_pid(pid);
+ 	return ret;
+@@ -285,8 +373,6 @@ static struct page **get_pages(struct drm_gem_object *obj)
+ 			return p;
+ 		}
+ 
+-		update_device_mem(dev->dev_private, obj->size);
+-
+ 		msm_obj->pages = p;
+ 
+ 		msm_obj->sgt = drm_prime_pages_to_sg(obj->dev, p, npages);
+@@ -345,8 +431,6 @@ static void put_pages(struct drm_gem_object *obj)
+ 		else
+ 			put_pages_vram(obj);
+ 
+-		update_device_mem(obj->dev->dev_private, -obj->size);
+-
+ 		msm_obj->pages = NULL;
+ 		update_lru(obj);
+ 	}
+@@ -1292,7 +1376,6 @@ static int msm_gem_new_impl(struct drm_device *dev,
+ 	msm_obj->madv = MSM_MADV_WILLNEED;
+ 
+ 	INIT_LIST_HEAD(&msm_obj->node);
+-	INIT_LIST_HEAD(&msm_obj->accounting_pids);
+ 	INIT_LIST_HEAD(&msm_obj->vmas);
+ 
+ 	*obj = &msm_obj->base;
+diff --git a/drivers/gpu/drm/msm/msm_gem.h b/drivers/gpu/drm/msm/msm_gem.h
+index f3a848398..d3bd04e3f 100644
+--- a/drivers/gpu/drm/msm/msm_gem.h
++++ b/drivers/gpu/drm/msm/msm_gem.h
+@@ -12,6 +12,8 @@
+ #include "drm/gpu_scheduler.h"
+ #include "msm_drv.h"
+ 
++struct dma_buf;
++
+ /* Make all GEM related WARN_ON()s ratelimited.. when things go wrong they
+  * tend to go wrong 1000s of times in a short timespan.
+  */
+@@ -94,8 +96,9 @@ struct msm_gem_object {
+ 	 * priv->obj_lock
+ 	 */
+ 	struct list_head node;
+-	/* Per-process handle references used to avoid counting a shared BO twice. */
+-	struct list_head accounting_pids;
++	/* Stable process-accounting identity; imported wrappers share dma_buf. */
++	struct dma_buf *accounting_dmabuf;
++	bool accounting_key_set;
+ 
+ 	struct page **pages;
+ 	struct sg_table *sgt;
+diff --git a/include/trace/events/gpu_mem.h b/include/trace/events/gpu_mem.h
+index 26d871f96..08a194577 100644
+--- a/include/trace/events/gpu_mem.h
++++ b/include/trace/events/gpu_mem.h
+@@ -14,17 +14,18 @@
+ #include <linux/tracepoint.h>
+ 
+ /*
+- * The gpu_memory_total event indicates that there's an update to either the
+- * global or process total gpu memory counters.
++ * The gpu_memory_total event reports global or per-process GPU virtual
++ * allocation snapshots.
+  *
+  * This event should be emitted whenever the kernel device driver allocates,
+  * frees, imports, unimports memory in the GPU addressable space.
+  *
+  * @gpu_id: This is the gpu id.
+  *
+- * @pid: Put 0 for global total, while positive pid for process total.
++ * @pid: Put 0 for device-wide unique allocations, positive pid for a process.
+  *
+- * @size: Size of the allocation in bytes.
++ * @size: Total virtual allocation bytes. Shared buffers count once per
++ *        process and once globally by backing object identity.
+  *
+  */
+ TRACE_EVENT(gpu_mem_total,
+-- 
+2.56.1
+

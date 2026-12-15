@@ -10,7 +10,7 @@ env:
   CCACHE_SLOPPINESS: file_macro,locale,time_macros,include_file_mtime,include_file_ctime
   CCACHE_NOHASHDIR: "1"
   CCACHE_BASEDIR: /tmp
-  EXPECTED_TREE: "851e82f21a23c41d2e529219209590d62fe8e9a9"
+  EXPECTED_TREE: "b2b3d41d1dab0d843be404af8dde08cd35144a08"
 
 jobs:
   build-clang:
