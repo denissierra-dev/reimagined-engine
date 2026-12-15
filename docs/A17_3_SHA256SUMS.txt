@@ -85,14 +85,14 @@ fc588c8b2b8f25574ee48266cf18054228108f09b1e135cc5266c0400b36fa56  first-boot/mis
 b83d0e005fd2e0033a9a23c4f0685746034d7b7c2921bce9a669fdcfdd163a1b  first-boot/mission-a17-3/logs/dut-gcc-e3-g/heimdall-flash-resume.log
 788d84e39ca895b24c159362c7e3bddd21a07e26477167cc776bb7a310b6aa3c  first-boot/mission-a17-3/logs/dut-gcc-e3-g/pit-resume-check.log
 70a22029241c89a4ba7433cd86a85c55e15532a21d706b20633d55a5fd6acae9  first-boot/mission-a17-3/logs/dut-gcc-e3-g/heimdall-flash-resume2.log
-1fcbf700e4f03ee3d79bcd78c6dec602fedd97bcd5771ef39772f3b1e5ede8c3  ci-repo/docs/A17_3_CPUFREQ_LUT_REPORT.md
+f7617b74d4cd9f6f844c2fa321aba91f9ddcda7819e5b7ee369cdb1bd6454e0d  ci-repo/docs/A17_3_CPUFREQ_LUT_REPORT.md
 dd584c42ac04b3e2a9d1d7511042d243924e5e9d5c7acee250aabe8d133223a0  ci-repo/docs/A17_3_GPU_MEMORY_ACCOUNTING_REPORT.md
 a9d593956c9ccc960604939568773ad40036767957f9ee7fd242fe1527b0d2a4  first-boot/mission-a17-3/logs/dut-gcc-e3-g/stock-recovery-verification.txt
 4a97002ef2fd298dd15d124ec46333c463eace23d6ae76dec0d764e41c158f01  first-boot/mission-a17-3/logs/dut-gcc-e3-g/heimdall-stock-restore.log
 c7d6eead73ae9e2c57d913c7d631e98390bddb6a5bfc3594b4335ad07dbc02e8  first-boot/mission-a17-3/logs/dut-gcc-e3-g/stock-8of8-verification.txt
 9c593aeaa44c7dce31c521700d3e7784587f002652b39f93d55a8a55b2bc5aba  first-boot/mission-a17-3/logs/dut-gcc-e3-g/stock-8of8-comparison.txt
 7a3eb77102e83725a7a1f78b639749b291d1cc9b12357d954da89432d4fc15b1  first-boot/mission-a17-3-fix1/PREFLIGHT.md
-ba36f97574269465997e68e512ff310fb7df0e535ad74818e6750d2e99c79330  first-boot/mission-a17-3-fix1/SHA256SUMS.txt
+dfcb366f2b273c3b3f23db0a096949e8711dcb28b7c85efd3dc9990486b50ec0  first-boot/mission-a17-3-fix1/SHA256SUMS.txt
 1e6fc2c4337055214094071cffc117a44c153850de1f46cd4e9bd12994c53fcc  first-boot/mission-a17-3-fix1/e8-stable-dtb-a17-2-validated.dtb
 b327c508650cf7c65fe9cbba793bc99809d13322cbff2e594d2c23b6b6fc217f  first-boot/mission-a17-3-fix1/stage1-kernel-e8dtb-a17-2ramdisk/boot.img
 a5c5ec3f7e7d02266339e181f21359f3b8f0c27b359e1ceecc9df3dd67e04d9e  first-boot/mission-a17-3-fix1/stage1-kernel-e8dtb-a17-2ramdisk/unpack.log
@@ -131,7 +131,7 @@ dc3702aa6e911b53ec685c99778583655af24056f9d24eb89fec1e6f04dc7e8a  first-boot/mis
 5a6f2dd4c0b9b557590837da609fdffea4237334cf5f49694a770105e673ff97  first-boot/mission-a17-3-fix1/logs/recovery/stock-hashes-before-flash.txt
 852c857530056d9c6f47c4d0e13ed85a58a82cddcda229baef37193094f2e981  ci-repo/docs/A17_3_DUT_VALIDATION_REPORT.md
 5e1623b1cac5ab7aec232227b332f559403ec3c73c60d75b3f6418471e8bb73e  ci-repo/docs/A17_3_FAILURE_ISOLATION.md
-3f53145c6d9053306189619d7c2d834436b4ec5670bf5b8eb51ee14677d56e7b  ci-repo/docs/CODEX_HANDOFF.md
+80341bb7ad83713f763b1960ae1245d8dfb4129b1aa1a76ad8eece5f2d69aa6b  ci-repo/docs/CODEX_HANDOFF.md
 2b85b934ec3ff3e4f6ba9d42346ad7d1c62acfbe273268d883902fdcc5fdd9cd  ci-repo/docs/KHAJE_CORE_PROGRESS.md
 7ed0a9fe3e396f93f3247a04bb6bab8c344ba58ae786b89cbb97d2d931e80f44  ci-repo/docs/A17_3_FIX1_REPORT.md
 ad822a5d11888f2882f66739f6b45f20a84b247b3bd641cae0d6a669f477e9ae  first-boot/mission-a17-3-fix1/gpu-accounting-e8dtb-a17-3ramdisk/boot.img
@@ -144,7 +144,7 @@ b93b33d76025d0b182762f5dba6e031059b961b072f1517d3247d47ec8de875b  first-boot/mis
 03817b4094eb83aa545beafc06be365df43c0a2ff5bfb1beb0b2db3296f012ca  first-boot/mission-a17-3-fix1/gpu-accounting-e8dtb-a17-3ramdisk/SHA256SUMS.txt
 fca395f38170bd5a0298bcc199656945bfc09ee318c72562464d74d9f540ed31  first-boot/mission-a17-3-fix1/logs/recovery/stock-final-8of8.txt
 dae55bfb0d9c9fb66ff5e638cf65b2f99085be744641d1c710f5b879d05bd5e5  first-boot/mission-a17-3-fix1/logs/recovery/stock-final-8of8-comparison.txt
-94ef23a394d7fdf2912894ef6d494a5a57423b27582826cc3d6b0285a9e143d8  first-boot/mission-a17-3-fix1/deferred-cpufreq/DEFERRED_PROBE.md
+cf7a32528e683fdbcaa4955e40829aafe92aaa30e03a119889ffde0cdff4294a  first-boot/mission-a17-3-fix1/deferred-cpufreq/DEFERRED_PROBE.md
 799fae39d6ad2fe6f1615e5ed392544e4787f84a647e45af239d5c8dbd2c5dd7  first-boot/mission-a17-3-fix1/deferred-cpufreq/khaje-cpufreq-deferred.config
 346bc5ac40434b1a8a19565207d2928349abbfc86af340c5b5f1fe68ff379b60  first-boot/mission-a17-3-fix1/deferred-cpufreq/initramfs-src/tracefs_diag.h
 9d16780b87431f745b5429fa5d1b1482f251f9c18689344681167d83795abaa0  first-boot/mission-a17-3-fix1/deferred-cpufreq/initramfs-src/security.c
@@ -160,7 +160,7 @@ b8bc9963a1d789919b91e6e90cc4f66c5ee265796d7c2acde973a99cb8f7009d  first-boot/mis
 02a4046d4d837bcc05022d8808821b70769ce406c7941821df22fe22154e6d45  first-boot/mission-a17-3-fix1/deferred-cpufreq/initramfs-src/sys_compat.h
 be0b91d522f0fbf4d4e92e8a2d94e7d571981f23e28b530d9707142d77a93eb6  first-boot/mission-a17-3-fix1/deferred-cpufreq/initramfs-src/freestanding_compat.c
 98ffd9d04a9b8c944475930c6c6cda4c451cbe96570ddad5dac97374a119ba4d  first-boot/mission-a17-3-fix1/deferred-cpufreq/initramfs-src/touch_diag.c
-c6d5f7357903669a28357a61a9f80e62dcb3f29fa29775de5b500771931409f3  first-boot/mission-a17-3-fix1/deferred-cpufreq/initramfs-src/cpufreq_diag.c
+f7faf8c0754c72786cb6d4bca36702039836577dfa10426f865f7659e67e8c3b  first-boot/mission-a17-3-fix1/deferred-cpufreq/initramfs-src/cpufreq_diag.c
 49459754fb5651e9df0659442cf8f0c7109a12d59b8412308ca13198eb614128  first-boot/mission-a17-3-fix1/deferred-cpufreq/initramfs-src/touch_diag.h
 e5c38875d75953b9637f4daa4d3a473e25c4345fca44df448f5cbcecaade4b11  first-boot/mission-a17-3-fix1/deferred-cpufreq/initramfs-src/cpufreq_diag.h
 3a357875bef527189b71e8b37c6b38d62c9acde1a2bf21286d3fd10519d05e9b  first-boot/mission-a17-3-fix1/deferred-cpufreq/initramfs-src/tracefs_diag.c
@@ -172,6 +172,6 @@ e53f3339550382f5a4834b5b34973b0b3bddfa04ad780b44611d8955f941a2fb  first-boot/mis
 9dcfa8fd8e9a8dcf26647774b9ed3b7cd18ac3fb6dc03008a6f220600aa3cf85  first-boot/mission-a17-3-fix1/deferred-cpufreq/initramfs-src/Makefile
 353aeaf74a3c7ebbd38d4e9db695d0829ea7f68a514abfe54de331fb24e67f26  first-boot/mission-a17-3-fix1/deferred-cpufreq/initramfs-src/drm_penguin.c
 8ea7d3d28c9d57326176befec05c88237769a076f27c94221d97c856b4ad0901  first-boot/mission-a17-3-fix1/deferred-cpufreq/initramfs-src/gpu_diag.h
-dfc407933268d427f839655dd1affe3fbe6e8943b56b1fff92f84bc2017dde99  first-boot/mission-a17-3-fix1/deferred-cpufreq/build/init.unstripped
-4e4f4cc9f9c9933937c6602671873c9bcde40464b75f8219d8cbb26c11b1fecd  first-boot/mission-a17-3-fix1/deferred-cpufreq/build/rootfs/init
-b501231ac642a7dc428efe529f64633cc9c05d666997c91f67eee4b40ac6a077  first-boot/mission-a17-3-fix1/deferred-cpufreq/SHA256SUMS.txt
+9d5fcf225db21f45af0f0c3663ea81d0d4188a40db323649bcdc73de67af6166  first-boot/mission-a17-3-fix1/deferred-cpufreq/build/init.unstripped
+b02d4527091fafc8053f7300da121424557ad1cb2796d2649c3e71898a5075c8  first-boot/mission-a17-3-fix1/deferred-cpufreq/build/rootfs/init
+9a755da6ae8835ba64c3d832bc7c01f3df752f3cac16bc33160080e1d00bcfe6  first-boot/mission-a17-3-fix1/deferred-cpufreq/SHA256SUMS.txt
