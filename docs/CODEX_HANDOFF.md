@@ -4,8 +4,8 @@
 - **Dispositivo objetivo:** Samsung Galaxy A23 4G (`SM-A235M`, S/N `R58T43LK9LJ`, rev 09)
 - **SoC:** Qualcomm Snapdragon 680 (`SM6225` / Khaje)
 - **Kernel base:** Linux `v6.6.163` (`e2bb30811e063ce0db964484357973b855b06572`)
-- **Estado actual del teléfono:** LineageOS 23.2 GSI arrancado sobre kernel Stock Samsung `4.19.157-perf`; ADB, boot_completed y SELinux Enforcing confirmados. BOOT/DTBO actuales coinciden con respaldos. El 8/8 completo anterior no se repitió tras FIX1.
-- **Estado actual:** SM-A235M restaurado a Stock `4.19.157-perf`, `boot_completed=1`, SELinux Enforcing y `8/8 EXACT MATCH` actual tras recuperación. A17-3 GCC no expuso ADB/ACM después del flash; Stock se restauró y se verificó 8/8. Veredicto de ese candidato `DUT-NO-GO`. A17-3-FIX1 con tres BOOT aislados está preparado, pendiente autorización. No se tocaron ABL, SUPER ni userdata.
+- **Estado actual del teléfono:** LineageOS 23.2 GSI arrancado sobre kernel Stock Samsung `4.19.157-perf`; ADB, boot_completed y SELinux Enforcing confirmados. BOOT/DTBO y GPT sda–sdf tienen verificación actual 8/8 EXACT MATCH posterior a FIX1.
+- **Estado actual:** SM-A235M restaurado a Stock `4.19.157-perf`, `boot_completed=1`, SELinux Enforcing y `8/8 EXACT MATCH` actual tras recuperación. En FIX1, etapa 1 (E8 + initramfs A17-2) arrancó; etapa 2 (solo DTB CPUFreq cambiado) no enumeró ADB/ACM, y etapa 3 se detuvo. No se tocaron ABL, SUPER ni userdata. Se preparó una variante separada E8 + initramfs A17-3 para probar GPU accounting sin activar CPUFreq; no está flasheada.
 
 ---
 
@@ -166,11 +166,11 @@
 
 ## 10. Almacenamiento Disponible e Instrucciones Exactas para Continuar en A17-3
 
-- **Almacenamiento en `/mnt/khaje-linux` (`/dev/loop9`):** `74 GiB` totales, `65 GiB` usados, **`9 GiB` libres (`88 %`)** al guardar los dos artifacts finales. Mantener todo bajo `/mnt/khaje-linux` y volver a comprobar espacio antes de descargar o compilar más.
-- **Estado de continuación:** patches `9201–9213`; replay exacto `EXPECTED_TREE=a0168fdea5540240994c7a77ab189ed3b8f03036`; CI GCC/Clang y schemas PASS. Captura Stock CPUFreq obtenida y candidate GCC A17-3 preparado (ver sección A17-3 abajo). Veredicto DUT sigue `DUT-INCOMPLETE`; no se ha autorizado flasheo.
+- **Almacenamiento en `/mnt/khaje-linux` (`/dev/loop9`):** `74 GiB` totales, `66 GiB` usados, **`8.5 GiB` libres** tras preparar la variante GPU. Mantener todo el almacenamiento bajo `/mnt/khaje-linux` y volver a comprobar espacio antes de descargar o compilar más.
+- **Estado de continuación:** patches `9201–9213`; replay exacto `EXPECTED_TREE=a0168fdea5540240994c7a77ab189ed3b8f03036`; CI GCC/Clang y schemas PASS. Captura Stock CPUFreq obtenida. FIX1 etapa 1 PASS y etapa 2 FAIL al activar el DTB CPUFreq. Stock recuperado 8/8. La variante GPU E8 + ramdisk A17-3 está preparada, sin flashear.
 - **Límites conocidos:** sin interfaz LUT legible segura, no afirmar coincidencia exacta de índices/fuentes/multiplicadores/voltajes; las siete frecuencias sysfs Stock son el baseline. GPU accounting compila y el probe offline cubre dos drm_file/PRIME en un PID, pero faltan validaciones cross-PID, concurrentes, gpuservice y runtime.
-- **Próxima acción (actualizada por preflight E3-G):** solicitar autorización explícita para flashear el par BOOT GCC A17-3 `26f078f4…` + DTBO de control E3-G `2758b258…` y ejecutar la validación física. La compatibilidad básica del overlay E3-G con el DTB candidato pasó; no se ha flasheado ni arrancado.
-- **No repetir** pruebas cerradas (`E8`, `A17-1-FIX1-NOVGEM`, `DM_DEFAULT_KEY` RAM-only, `UID_SYS_STATS`). Mantener `userdata`, SUPER y candidatos congelados intactos; `QCOM_ICE`/`SCSI_UFS_CRYPTO` deshabilitados. Mantener los archivos en `/mnt/khaje-linux`; quedan `8.8 GiB` libres.
+- **Siguiente gate físico:** no usar el BOOT CPUFreq fallido. Para probar GPU accounting, solicitar autorización explícita para BOOT `ad822a5d…` (kernel A17-3 + DTB E8 + initramfs A17-3), manteniendo el control E3-G validado si corresponde. No se ha flasheado la variante GPU.
+- **No repetir** pruebas cerradas (`E8`, etapa 1 FIX1, `A17-1-FIX1-NOVGEM`, `DM_DEFAULT_KEY` RAM-only, `UID_SYS_STATS`). Mantener `userdata`, SUPER y candidatos congelados intactos; `QCOM_ICE`/`SCSI_UFS_CRYPTO` deshabilitados. Espacio final medido: 8.5 GiB libres.
 
 ### Preflight final A17-3 (offline, 2026-12-15)
 
@@ -179,7 +179,7 @@
 - Empaquetado header v2 verificado con `unpack_bootimg` y `cmp` exacto de kernel/ramdisk/DTB (`3/3`). Offsets: page `0x1000`, base `0`, kernel `0x8000`, ramdisk `0x02000000`, second `0`, tags `0x01e00000`, DTB `0x01f00000`; cmdline `rdinit=/init root=/dev/ram0`. No hay fstab ni block mounts en el initramfs. Solo se reemplazó `/init`; 27 ficheros A17-2 restantes idénticos.
 - Nuevas herramientas de initramfs: `cpufreq_info`, `cpufreq_load 0|4 1..30`, `gpu_mem_trace status|start|stop|read`, `gpu_mem_account_probe`. Las escrituras de tracefs son solo los controles fijos del evento/tracing y el clear del ring buffer. Sin writes de governor/voltaje ni MMIO.
 - Recuperación, si se autoriza y se flashea únicamente BOOT: restaurar backup BOOT `fdf5835166de0260fe6d7b4ee54fdb82544dda6202a6de43b9444ba52f88274f` y Stock DTBO `9d490f7e2d69d87ed84a59f6d53437a8bc685bfde4f6a822d057af6bfcf98a8b`; comprobar `8/8 EXACT MATCH`, SELinux Enforcing y pstore vacío.
-- Evidencia y logs: `/mnt/khaje-linux/home/KhajeCore-A23/first-boot/mission-a17-3/preflight-a17-3-boot/`; manifiesto permanente `docs/A17_3_SHA256SUMS.txt`. Espacio libre medido: `8.8 GiB`.
+- Evidencia y logs: `/mnt/khaje-linux/home/KhajeCore-A23/first-boot/mission-a17-3/preflight-a17-3-boot/`; manifiesto permanente `docs/A17_3_SHA256SUMS.txt`. Espacio libre en esa medición histórica: `8.8 GiB` (medición actual 8.5 GiB).
 - Gate actualizado: `BLOCKED`. La tabla DTBO Stock tiene cuatro entradas; Entry 1 coincide en MSM/board IDs pero el overlay referencia `bolero`. El DTB autorizado no contiene ese símbolo/nodo; aplicar overlay falla incluso con prueba `dtc -@`. Los flags block `ro` no fueron legibles por SELinux y Stock mostró particiones montadas RW. No se flasheó/reinició ni se escribieron particiones. Preflight detallado: `/mnt/khaje-linux/home/KhajeCore-A23/first-boot/mission-a17-3/preflight-physical/DTBO_COMPATIBILITY_GATE.md` y `dtbo-compatibility.log`.
 - Verificación de respaldo: BOOT `96 MiB`, DTBO `8 MiB`; ambos respaldos Stock se verificaron por tamaño y SHA offline. Última lectura live exacta de BOOT/DTBO y GPT: 2026-12-12 (`mission-7.39.19/logs/stock_post_restore_verify.txt`). En esta sesión SELinux bloqueó hashes directos desde KernelSU; teléfono seguía en Stock al último ADB y después se desconectó. No hubo que restaurar porque no se cambió BOOT.
 
@@ -187,7 +187,7 @@
 
 La incompatibilidad observada era específica del DTBO Stock Entry 1, que requiere `bolero`. A petición del propietario se probó el DTBO E3-G de control previamente validado, sin alterar su artefacto congelado. La Entry 1 extraída del contenedor Android DTBO coincide con el candidato en `compatible` (`samsung,a235m`, `qcom,sm6225`), MSM ID (`0x206/0x10000`) y board ID (`0x10022/0x09`); no contiene fixups externos. `fdtoverlay` la aplica al DTB GCC A17-3 y el resultado es idéntico byte por byte al DTB embebido. **Compatibilidad básica PASS para el par propuesto**; esto no sustituye la comprobación del selector activo en el DUT ni autoriza por sí mismo una escritura.
 
-Par propuesto para autorización expresa: BOOT GCC A17-3 SHA-256 `26f078f41e859839fccfaa4fdd7a1edd50962a660e77692ae691c21f236c1d41` y DTBO E3-G control SHA-256 `2758b258a3d342ec730f610f514eec66d94956fc86f2ff8087aa44e9c2b0af6a`. Evidencia reproducible: `first-boot/mission-a17-3/preflight-physical/control-dtbo-a17-3/COMPATIBILITY_PREFLIGHT.txt`. No se flasheó ni reinició. ADB vuelve a detectar `R58T43LK9LJ` (`SM-A235M`) en la consulta de cierre; reconfirmar conexión en el preflight de ejecución. No se ejecutaron pruebas A17-3; veredicto actual `DUT-INCOMPLETE`. El `8/8 EXACT MATCH` vigente sigue siendo la evidencia histórica del 2026-12-12.
+El par original propuesto aquí (BOOT `26f078f4…` + DTBO E3-G) quedó superado por el aislamiento FIX1: etapa 2 falló al activar DTB CPUFreq y ese candidato no se debe volver a usar. El Stock 8/8 del 2026-12-12 fue reemplazado por la verificación nueva en `mission-a17-3-fix1/logs/recovery/stock-final-8of8-comparison.txt`.
 
 ## Ejecución física A17-3 — flash GCC y parada segura (2026-12-15)
 
@@ -195,7 +195,7 @@ Con autorización expresa se flashearon únicamente BOOT GCC A17-3 (`26f078f41e8
 
 Después del reinicio, durante más de 30 s ADB no enumeró el SM-A235M, `lsusb` no mostró dispositivo Samsung y no aparecieron `/dev/ttyACM0/1`; por ello no fue posible iniciar la consola diagnóstica. Se detuvieron las pruebas antes de ejecutar cargas de CPU/GPU o regresiones. No se tocaron SUPER ni userdata. Stock tenía montajes `/data`, `/metadata` y `/cache` RW; no se accedió a ellos desde la sesión experimental.
 
-**Estado:** `DUT-INCOMPLETE`; las pruebas A17-3 no empezaron y no se puede concluir si el kernel arrancó. La restauración Stock está pendiente de que el propietario ponga el teléfono en Download Mode. Después se restaurarán solo BOOT/DTBO Stock y se verificará `8/8 EXACT MATCH`; el último `8/8` previo sigue siendo histórico (2026-12-12). Evidencias: `first-boot/mission-a17-3/logs/dut-gcc-e3-g/`.
+**Estado en esa ejecución histórica:** `DUT-INCOMPLETE`; el DUT ya fue restaurado y pasó después la verificación actual 8/8. El candidato original no se reintenta; evidencia de la fase original: `first-boot/mission-a17-3/logs/dut-gcc-e3-g/`.
 
 
 ## A17-3 — recuperación y aislamiento más reciente (2026-12-15)
@@ -206,10 +206,19 @@ Después del reinicio, durante más de 30 s ADB no enumeró el SM-A235M, `lsusb`
 
 ## A17-3-FIX1 — secuencia incremental preparada (2026-12-15)
 
-Tres BOOT GCC se prepararon sin recompilar kernel, con E3-G constante: (1) kernel A17-3 + DTB E8 extraído del BOOT A17-2 físicamente probado + initramfs A17-2 validado, SHA b327c508…; (2) mismo kernel/initramfs y DTB CPUFreq A17-3, SHA b58a1eee…; (3) kernel + DTB CPUFreq + initramfs A17-3, SHA 26f078f4…. La tercera imagen reproduce el candidato que no expuso consola. Los tres paquetes pasaron desempaquetado y cmp exacto 3/3. No se flashearon. Preflight completo: first-boot/mission-a17-3-fix1/PREFLIGHT.md.
+Se prepararon tres BOOT GCC sin recompilar kernel, con E3-G constante; se ejecutaron etapas 1 y 2. La etapa 1 arrancó; la etapa 2, que solo habilitó CPUFreq por DTB, falló; etapa 3 no se flasheó. Ahora existe además variante GPU E8 + initramfs A17-3 SHA `ad822a5d…`, sin flashear. Detalle y resultados: `first-boot/mission-a17-3-fix1/` y `docs/A17_3_FIX1_REPORT.md`.
 
 La recuperación Stock sigue limitada a BOOT/DTBO y al control 8/8. El initramfs diagnóstico deniega reboot; entre etapas que arranquen se requiere Download Mode físico para aplicar el siguiente BOOT. Se solicita autorización para ejecutar esta secuencia escalonada, detenerse ante la primera falla y restaurar Stock.
 
 ## A17-3-FIX1 — resultado físico (2026-12-15)
 
-La etapa 1 (kernel GCC A17-3 + DTB E8 conocido + initramfs A17-2) pasó enumeración y comprobaciones básicas. La etapa 2 cambió solo el DTB al CPUFreq A17-3 y no expuso ADB/ACM tras 28 s; se detuvo la secuencia y no se flasheó etapa 3. Esto aísla la falla al DTB CPUFreq habilitado o su interacción con el kernel. Se restauraron BOOT/DTBO y ADB verificó LineageOS 23.2 GSI arrancado sobre kernel 4.19.157-perf, SELinux Enforcing y hashes exactos de ambos bloques. No se repitió 8/8 ni suites completas. Informe: docs/A17_3_FIX1_REPORT.md.
+La etapa 1 (kernel GCC A17-3 + DTB E8 conocido + initramfs A17-2) pasó enumeración y comprobaciones básicas. La etapa 2 cambió solo el DTB al CPUFreq A17-3 y no expuso ADB/ACM tras 28 s; se detuvo la secuencia y no se flasheó etapa 3. Esto aísla el disparador al DTB CPUFreq habilitado o su interacción con el kernel, sin identificar el mecanismo interno. Se restauraron BOOT/DTBO y ADB verificó LineageOS 23.2 GSI sobre kernel 4.19.157-perf. Después se completó una nueva verificación **8/8 EXACT MATCH** con pstore vacío. Informe: docs/A17_3_FIX1_REPORT.md.
+
+## Estado vigente al cierre de FIX1 y preparación GPU (2026-12-15)
+
+- Se conserva sin cambios el BOOT FIX1 etapa 1 validado: `first-boot/mission-a17-3-fix1/stage1-kernel-e8dtb-a17-2ramdisk/boot.img`, SHA256 `b327c508650cf7c65fe9cbba793bc99809d13322cbff2e594d2c23b6b6fc217f`.
+- Variante GPU preparada sin kernel rebuild: `first-boot/mission-a17-3-fix1/gpu-accounting-e8dtb-a17-3ramdisk/boot.img`, SHA256 `ad822a5d11888f2882f66739f6b45f20a84b247b3bd641cae0d6a669f477e9ae`, tamaño 26,038,272 B. Mantiene exactamente kernel A17-3 GCC y DTB E8; cambia solo initramfs A17-2→A17-3. `unpack_bootimg` y `cmp` 3/3 PASS. No se ha flasheado; hace falta autorización antes de probarlo.
+- Stock 8/8 vigente: `first-boot/mission-a17-3-fix1/logs/recovery/stock-final-8of8-comparison.txt`. BOOT/DTBO tienen hashes de respaldo exactos; GPT prefijos sda–sdf exactos; `boot_completed=1`, kernel `4.19.157-perf`, SELinux Enforcing, pstore vacío.
+- CPUFreq: el fallo de etapa 2 coincide con activar por DT el nodo `qcom-cpufreq-hw`; no hay dmesg del intento fallido. Fuentes 4.19 y 6.6 comparten offsets standard, pero difieren en initcall y secuencia de probe/OPP/clock. Frecuencias exportadas Stock son baseline; no se accedió LUT segura, por tanto no declarar igualdad exacta de LUT.
+- Activación diferida es viable en una variante **separada** con `CONFIG_ARM_QCOM_CPUFREQ_HW=m`: iniciar ACM, capturar dmesg, cargar manualmente `qcom-cpufreq-hw.ko` y capturar el probe. El candidato actual usa `=y`; el módulo/kernel variante aún no se ha compilado. No utilizar blacklist de initcall como solución, pues no proporciona registro tardío.
+- Espacio libre medido después de preparar BOOT: 8.5 GiB en `/mnt/khaje-linux`. No se inició nuevo CI, no se cambió OpenAndroid-A23 y no se avanzó A17-4.

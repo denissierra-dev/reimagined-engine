@@ -56,6 +56,14 @@ El handoff Khaje para OpenAndroid-A23 está en `first-boot/mission-a17-2/A17_2_A
 - [AOSP gpuservice GPU memory BPF](https://android.googlesource.com/platform/frameworks/native/+/311ea1b9e8cf457a554c006691b08da848b1f3a6/services/gpuservice/bpfprogs/gpu_mem.c)
 - [ACK GPU memory tracepoint contract](https://android.googlesource.com/kernel/common/+/2414f45b93e884b9be77273fe327d01a08ddd603/include/trace/events/gpu_mem.h)
 
+## Variante FIX1 para aislar runtime GPU
+
+Se conserva como base de arranque FIX1 etapa 1, que ya pasó la enumeración y comprobaciones básicas: BOOT SHA256 `b327c508650cf7c65fe9cbba793bc99809d13322cbff2e594d2c23b6b6fc217f` (kernel GCC A17-3 + DTB E8 + initramfs A17-2). Se preparó una variante para cambiar una sola variable: mismo kernel, mismo DTB E8, initramfs A17-3 con herramientas de tracefs/GPU. BOOT: `first-boot/mission-a17-3-fix1/gpu-accounting-e8dtb-a17-3ramdisk/boot.img`, SHA256 `ad822a5d11888f2882f66739f6b45f20a84b247b3bd641cae0d6a669f477e9ae`, 26,038,272 bytes. `unpack_bootimg` y `cmp` exacto de kernel/ramdisk/DTB: PASS 3/3. Kernel y DTB reusados; no hubo rebuild. El artefacto queda sin flashear y no se afirma validación GPU física.
+
+La selección de E8 evita activar el nodo CPUFreq experimental que disparó el fallo en FIX1 etapa 2; así una próxima prueba aprobada podrá evaluar que A17-3 arranca, tracefs monta y el evento/probe GPU existe sin confundirlo con esa activación. E8 no cambia el código CPUFreq incluido en el kernel, pero deja el hardware CPUFreq desactivado por DT.
+
+Antes del posible flash de esta variante Stock fue re-verificado **8/8 EXACT MATCH** (BOOT, DTBO, GPT sda–sdf), pstore vacío, `boot_completed=1`, SELinux Enforcing, kernel `4.19.157-perf`; el espacio libre luego de empaquetar es ~8.5 GiB. No se flasheó este BOOT. Esta preparación no cambia los hallazgos de accounting estático ni satisface todavía las pruebas de múltiples procesos, imports compartidos, gpuservice, Freedreno o Turnip.
+
 
 ## Resultado físico de A17-3
 

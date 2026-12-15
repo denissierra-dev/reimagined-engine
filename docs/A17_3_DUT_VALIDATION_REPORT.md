@@ -2,7 +2,7 @@
 
 **Fecha de corte:** 2026-12-15
 **Veredicto:** **`DUT-NO-GO` para el candidato GCC A17-3** (sin consola USB diagnóstica tras el flash; pruebas funcionales detenidas; Stock restaurado).
-**Estado físico actual:** SM-A235M arranca LineageOS 23.2 GSI sobre kernel Stock Samsung `4.19.157-perf`; `boot_completed=1`, SELinux Enforcing y hashes BOOT/DTBO exactos. A17-3-FIX1 etapa 1 pasó y etapa 2 falló; no se repitió 8/8 completo en esta restauración.
+**Estado físico actual:** SM-A235M arranca LineageOS 23.2 GSI sobre kernel Stock Samsung `4.19.157-perf`; `boot_completed=1`, SELinux Enforcing, pstore vacío y verificación restaurada **8/8 EXACT MATCH**. A17-3-FIX1 etapa 1 pasó y etapa 2 falló; la etapa 3 no se flasheó.
 
 ## Seguridad y estado
 
@@ -51,11 +51,17 @@ Repetir suites existentes de OpenUSB, OpenDisplay, OpenTouch, OpenGPU, GPU DVFS,
 
 El candidato GCC A17-3 no proporcionó ADB ni consola ACM después del reinicio. Se detuvieron CPUFreq, GPU accounting y todas las suites de regresión. Se restauraron BOOT/DTBO Stock; el dispositivo arrancó 4.19.157-perf. **Veredicto: `DUT-NO-GO` para este candidato**. La comparación actual está en `first-boot/mission-a17-3/logs/dut-gcc-e3-g/stock-8of8-comparison.txt` y da `8/8 EXACT MATCH`; `boot_completed=1`, SELinux Enforcing y pstore vacío. La causa del fallo experimental no queda demostrada. El análisis está en `docs/A17_3_FAILURE_ISOLATION.md`.
 
+## Actualización tras FIX1 y preparación de variante GPU (2026-12-15)
+
+FIX1 etapa 1 (kernel GCC A17-3 + DTB E8 + initramfs A17-2) arrancó y pasó las comprobaciones básicas. Etapa 2 cambió solo el DTB para habilitar qcom-cpufreq-hw y no enumeró ADB/ACM tras 28 s; etapa 3 no se flasheó. Esto aísla el disparador observado a la activación del DTB CPUFreq o su interacción con el kernel, pero no prueba la causa interna ni proporciona dmesg del fallo. Stock se restauró y **la verificación completa 8/8 se repitió** después: `first-boot/mission-a17-3-fix1/logs/recovery/stock-final-8of8-comparison.txt`.
+
+Para probar GPU accounting independientemente de esa activación se preparó BOOT `first-boot/mission-a17-3-fix1/gpu-accounting-e8dtb-a17-3ramdisk/boot.img`, SHA256 `ad822a5d11888f2882f66739f6b45f20a84b247b3bd641cae0d6a669f477e9ae`. Mantiene kernel A17-3 y DTB E8 de etapa 1, cambia únicamente al initramfs A17-3. Empaquetado verificado `3/3 cmp`; sin rebuild ni flash. Su validación física queda pendiente de autorización. No se modificó UFS; no se tocaron ABL, SUPER ni userdata.
+
 ## Addendum: preflight simplificado con DTBO E3-G de control (2026-12-15)
 
 La incompatibilidad observada era específica del DTBO Stock Entry 1, que requiere `bolero`. A petición del propietario se probó el DTBO E3-G de control previamente validado, sin alterar su artefacto congelado. La Entry 1 extraída del contenedor Android DTBO coincide con el candidato en `compatible` (`samsung,a235m`, `qcom,sm6225`), MSM ID (`0x206/0x10000`) y board ID (`0x10022/0x09`); no contiene fixups externos. `fdtoverlay` la aplica al DTB GCC A17-3 y el resultado es idéntico byte por byte al DTB embebido. **Compatibilidad básica PASS para el par propuesto**; esto no sustituye la comprobación del selector activo en el DUT ni autoriza por sí mismo una escritura.
 
-Par propuesto para autorización expresa: BOOT GCC A17-3 SHA-256 `26f078f41e859839fccfaa4fdd7a1edd50962a660e77692ae691c21f236c1d41` y DTBO E3-G control SHA-256 `2758b258a3d342ec730f610f514eec66d94956fc86f2ff8087aa44e9c2b0af6a`. Evidencia reproducible: `first-boot/mission-a17-3/preflight-physical/control-dtbo-a17-3/COMPATIBILITY_PREFLIGHT.txt`. No se flasheó ni reinició. El teléfono se desconectó durante una consulta anterior; en la consulta de cierre ADB vuelve a detectar `R58T43LK9LJ` (`SM-A235M`), a reconfirmar al iniciar pruebas. No se ejecutaron pruebas A17-3; veredicto actual `DUT-INCOMPLETE`. El `8/8 EXACT MATCH` vigente sigue siendo la evidencia histórica del 2026-12-12.
+Par propuesto en esa etapa histórica: BOOT GCC A17-3 SHA-256 `26f078f41e859839fccfaa4fdd7a1edd50962a660e77692ae691c21f236c1d41` y DTBO E3-G control SHA-256 `2758b258a3d342ec730f610f514eec66d94956fc86f2ff8087aa44e9c2b0af6a`. Ese BOOT se probó y su delta de DTB CPUFreq quedó aislado en FIX1; no volver a flashear ese BOOT. El 8/8 del 2026-12-12 quedó reemplazado por la verificación completa del 2026-12-15 documentada en `mission-a17-3-fix1/logs/recovery/stock-final-8of8-comparison.txt`.
 
 ## Incidente de arranque A17-3 — situación antes de restaurar (2026-12-15)
 
@@ -78,4 +84,4 @@ La recuperación Stock sigue limitada a BOOT/DTBO y al control 8/8. El initramfs
 
 ## A17-3-FIX1 — resultado físico (2026-12-15)
 
-La etapa 1 (kernel GCC A17-3 + DTB E8 conocido + initramfs A17-2) pasó enumeración y comprobaciones básicas. La etapa 2 cambió solo el DTB al CPUFreq A17-3 y no expuso ADB/ACM tras 28 s; se detuvo la secuencia y no se flasheó etapa 3. Esto aísla la falla al DTB CPUFreq habilitado o su interacción con el kernel. Se restauraron BOOT/DTBO y ADB verificó LineageOS 23.2 GSI arrancado sobre kernel 4.19.157-perf, SELinux Enforcing y hashes exactos de ambos bloques. No se repitió 8/8 ni suites completas. Informe: docs/A17_3_FIX1_REPORT.md.
+La etapa 1 (kernel GCC A17-3 + DTB E8 conocido + initramfs A17-2) pasó enumeración y comprobaciones básicas. La etapa 2 cambió solo el DTB al CPUFreq A17-3 y no expuso ADB/ACM tras 28 s; se detuvo la secuencia y no se flasheó etapa 3. Esto aísla el disparador al DTB CPUFreq habilitado o su interacción con el kernel, sin identificar el mecanismo. Se restauraron BOOT/DTBO y ADB verificó LineageOS 23.2 GSI sobre kernel 4.19.157-perf; después se completó una verificación nueva **8/8 EXACT MATCH**. Informe: docs/A17_3_FIX1_REPORT.md.

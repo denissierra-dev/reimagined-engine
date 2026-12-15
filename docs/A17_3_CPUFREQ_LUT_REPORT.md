@@ -65,3 +65,34 @@ El paquete usa `Image.gz` GCC del artifact verificado `49467366397` y el DTB exp
 ## Resultado físico de A17-3
 
 El candidato no expuso consola diagnóstica tras el reinicio, por lo que CPUFreq no llegó a probarse en el DUT. Stock fue restaurado y pasó 8/8 EXACT MATCH. La causa no está demostrada; consultar `A17_3_FAILURE_ISOLATION.md` para el delta aislado.
+
+## FIX1: prueba de activación y contraste 4.19/6.6
+
+En FIX1, la etapa 1 arrancó usando kernel A17-3 con DTB E8; la etapa 2 conservó el mismo kernel e initramfs A17-2 y solo cambió al DTB que habilita `qcom,cpufreq-hw`. La etapa 2 no enumeró ADB/ACM en 28 s. Esto localiza el disparador observado en habilitar el nodo/driver, pero sin dmesg temprano ni pstore del intento fallido no demuestra si fue initcall/probe, lectura LUT, integración de clocks/OPP o la propia plataforma. No hay evidencia que permita atribuirlo a voltajes o decir que el LUT esté mal.
+
+El código 4.19 Samsung/Qualcomm inspeccionado (`android-msm-redbull-4.19-t-beta-3`) y el driver ACK 6.6 usan para `qcom,cpufreq-hw` la interfaz standard de registros: enable `0x0`, frecuencia LUT `0x110`, voltaje LUT `0x114`, perf state `0x920`, stride de fila 32; la frecuencia se decodifica de XO×L o alternate/2 y el voltaje desde el campo de 12 bits. El DT Stock Qualcomm Khaje declara los mismos dos recursos, relojes `xo`/`alternate`, CPUs 0–3/4–7 y `qcom,no-accumulative-counter`. Es consistencia de interfaz fuente/DT; no constituye lectura ni igualdad comprobada de filas LUT del teléfono.
+
+Hay diferencias de integración que merecen aislarse:
+
+- El driver Samsung 4.19 registra el platform driver con `subsys_initcall`; el ACK 6.6 lo hace con `postcore_initcall`. En 6.6, el probe obtiene ambos relojes, comprueba CPU0, consulta ICC/OPP, mapea todos los dominios, registra clocks de dominio y luego registra CPUFreq. El registro de CPUFreq inicializa cada policy y lee sus LUT. Un orden de inicialización distinto puede cambiar qué proveedores existen cuando ocurre el probe; no se obtuvo log del intento fallido para confirmar defer/error/panic.
+- En 4.19, `qcom_resources_init()` itera los CPU nodes, arma el mapa de dominio/CPUs y lee las LUT desde el probe; la inicialización por policy usa ese mapa. El código mantiene lógica de `max_cores`/boost y límites DCVS de esa rama. El 6.6 obtiene los recursos de dominio durante probe y en `cpu_init()` vuelve a leer enable/DCVS y la tabla, crea OPPs dinámicos cuando no hay OPP table DT y trata boost según su propia regla. Esas rutas no son idénticas aunque las bases/offsets standard coincidan.
+- La prueba FIX1 cambió el DTB para poner el nodo en servicio. La falla por sí sola no prueba incompatibilidad entre LUT, una frecuencia específica, pines de reloj o el hardware; tampoco sabemos si el probe llegó a ejecutarse.
+
+La captura Stock de referencia sí fija siete valores sysfs por policy (tabla arriba). Son la comparación funcional que se debe hacer si la policy 6.6 llega a registrarse. Aun si coinciden esos catorce valores, no se certifican los índices, la fuente de cada fila, multiplicadores ni voltajes binarios sin un lector LUT documentado/seguro.
+
+### Activación diferida para capturar dmesg
+
+Es técnicamente viable, pero **requiere un kernel de diagnóstico separado**: en el árbol 6.6 `CONFIG_ARM_QCOM_CPUFREQ_HW` es `tristate` y el candidato actual lo tiene `=y`, por lo que el driver se registra desde initcall antes de que PID 1 del initramfs pueda abrir ACM o enviar un snapshot. Cambiarlo a `=m` elimina ese probe automático. El initramfs puede iniciar ACM, entregar `dmesg` previo y solo después cargar `qcom-cpufreq-hw.ko` con una orden explícita; a continuación se guardaría otro `dmesg` desde el host. La ruta de carga debe incluir el módulo correcto para el mismo `vermagic`, sus dependencias y una acción manual protegida para impedir el probe antes del primer snapshot.
+
+La configuración/artifact actual y los tres BOOT FIX1 no se alteran. Todavía no se generó el kernel modular ni el `ko`; por ello esta activación diferida está diseñada, no compilada ni lista para flashear. Si se prepara, debe ser un build independiente y permanecer con DTB CPUFreq A17-3 separado. Nunca se debe usar `initcall_blacklist` como sustituto: impediría el registro del driver integrado sin ofrecer una vía de registro posterior.
+
+## Referencias primarias adicionales
+
+- [Samsung/Qualcomm Linux 4.19 `qcom-cpufreq-hw.c`](https://android.googlesource.com/kernel/msm/+/refs/heads/android-msm-redbull-4.19-t-beta-3/drivers/cpufreq/qcom-cpufreq-hw.c)
+- [Qualcomm Khaje DT, rama 4.19](https://android.googlesource.com/kernel/msm-extra/devicetree/+/refs/heads/android-msm-redbull-4.19-android13-qpr2-beta/qcom/khaje.dtsi)
+- [ACK Linux 6.6 `qcom-cpufreq-hw.c`](https://android.googlesource.com/kernel/common/+/refs/heads/android15-6.6-2025-09/drivers/cpufreq/qcom-cpufreq-hw.c)
+- [Linux 6.6 OPP/interconnect probe helper](https://android.googlesource.com/kernel/common/+/refs/heads/android15-6.6-2025-09/drivers/opp/of.c)
+
+## Estado Stock después de FIX1
+
+Stock fue recuperado y se completó la comparación fresca **8/8 EXACT MATCH** el 2026-12-15 (BOOT, DTBO y prefijos GPT de `sda`–`sdf`). Evidencia: `first-boot/mission-a17-3-fix1/logs/recovery/stock-final-8of8-comparison.txt`. El DUT queda en LineageOS 23.2 GSI sobre kernel Stock 4.19.157-perf; no se tocó ABL, SUPER ni userdata.

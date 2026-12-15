@@ -42,4 +42,12 @@ La recuperación Stock sigue limitada a BOOT/DTBO y al control 8/8. El initramfs
 
 ## A17-3-FIX1 — resultado físico (2026-12-15)
 
-La etapa 1 (kernel GCC A17-3 + DTB E8 conocido + initramfs A17-2) pasó enumeración y comprobaciones básicas. La etapa 2 cambió solo el DTB al CPUFreq A17-3 y no expuso ADB/ACM tras 28 s; se detuvo la secuencia y no se flasheó etapa 3. Esto aísla la falla al DTB CPUFreq habilitado o su interacción con el kernel. Se restauraron BOOT/DTBO y ADB verificó LineageOS 23.2 GSI arrancado sobre kernel 4.19.157-perf, SELinux Enforcing y hashes exactos de ambos bloques. No se repitió 8/8 ni suites completas. Informe: docs/A17_3_FIX1_REPORT.md.
+La etapa 1 (kernel GCC A17-3 + DTB E8 conocido + initramfs A17-2) pasó enumeración y comprobaciones básicas. La etapa 2 cambió solo el DTB al CPUFreq A17-3 y no expuso ADB/ACM tras 28 s; se detuvo la secuencia y no se flasheó etapa 3. Esto aísla la falla al DTB CPUFreq habilitado o su interacción con el kernel. Se restauraron BOOT/DTBO y ADB verificó LineageOS 23.2 GSI sobre kernel 4.19.157-perf; la comparación 8/8 completa se repitió después, con PASS. Informe: docs/A17_3_FIX1_REPORT.md.
+
+## Estado actualizado después de la secuencia (2026-12-15)
+
+La verificación Stock 8/8 pendiente se completó después de FIX1: BOOT, DTBO y prefijos GPT sda–sdf dieron EXACT MATCH; `boot_completed=1`, SELinux Enforcing, pstore vacío. Evidencia vigente: `first-boot/mission-a17-3-fix1/logs/recovery/stock-final-8of8-comparison.txt`. Esto reemplaza las frases anteriores que decían “no se repitió 8/8”.
+
+La etapa 1 queda preservada como base de arranque validada. Se preparó, sin flashear, BOOT con kernel A17-3 + el mismo DTB E8 + initramfs A17-3 para separar GPU accounting de la activación CPUFreq: SHA256 `ad822a5d11888f2882f66739f6b45f20a84b247b3bd641cae0d6a669f477e9ae`. No hay nueva evidencia DUT para accounting.
+
+La comparación del driver Samsung/Qualcomm 4.19 y ACK 6.6 está en `A17_3_CPUFREQ_LUT_REPORT.md`. El delta de initcall/probe es real, pero la ausencia de dmesg impide identificar la causa del fallo; el resultado observado se mantiene limitado al DTB que activa `qcom-cpufreq-hw` o su interacción. Una captura previa al probe requiere una variante kernel separada con `CONFIG_ARM_QCOM_CPUFREQ_HW=m` y carga manual después de que ACM esté activo; el candidato actual usa `=y`. No se reconstruyó ni flasheó esa variante modular.

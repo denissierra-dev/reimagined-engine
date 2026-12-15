@@ -13,9 +13,15 @@ En esta secuencia, de etapa 1 a etapa 2 solo cambió el DTB: E8 estable fue sust
 
 ## Restauración
 
-Tras la falla, solo se restauraron BOOT y DTBO de respaldo. Heimdall confirmó ambas subidas. ADB confirma SM-A235M, boot_completed=1, kernel 4.19.157-perf y SELinux Enforcing. El sistema Android visible es LineageOS 23.2 GSI; eso no cambia que los bloques BOOT y DTBO recuperados coincidan byte a byte con los respaldos Stock:
+Tras la falla, solo se restauraron BOOT y DTBO de respaldo. Heimdall confirmó ambas subidas. ADB confirma SM-A235M, boot_completed=1, kernel 4.19.157-perf y SELinux Enforcing. El sistema Android visible es LineageOS 23.2 GSI; eso no cambia que los bloques BOOT y DTBO recuperados coincidan byte a byte con los respaldos Stock. Posteriormente se completó la verificación total 8/8, incluidos los prefijos GPT sda–sdf:
 
 - BOOT SHA-256: fdf5835166de0260fe6d7b4ee54fdb82544dda6202a6de43b9444ba52f88274f
 - DTBO SHA-256: 9d490f7e2d69d87ed84a59f6d53437a8bc685bfde4f6a822d057af6bfcf98a8b
 
-No se escribieron ABL/bootloader, SUPER ni userdata. Esta ronda verificó solo boot, BOOT y DTBO; no repitió la comparación completa 8/8 ni pruebas exhaustivas. Evidencias operativas: first-boot/mission-a17-3-fix1/logs/stage1/, logs/stage2/ y logs/recovery/.
+No se escribieron ABL/bootloader, SUPER ni userdata. Resultado Stock actual: **8/8 EXACT MATCH**; `boot_completed=1`, SELinux Enforcing y pstore vacío. Evidencias: `first-boot/mission-a17-3-fix1/logs/recovery/stock-final-8of8.txt` y `stock-final-8of8-comparison.txt`. Evidencias operativas de aislamiento: `logs/stage1/`, `logs/stage2/` y `logs/recovery/`.
+
+## Siguiente variante aislada: GPU accounting
+
+Se preserva la etapa 1 como base validada (BOOT SHA256 `b327c508650cf7c65fe9cbba793bc99809d13322cbff2e594d2c23b6b6fc217f`). Se preparó otra BOOT con kernel A17-3 GCC idéntico, DTB E8 idéntico y solo el initramfs A17-3. Artefacto: `first-boot/mission-a17-3-fix1/gpu-accounting-e8dtb-a17-3ramdisk/boot.img`, SHA256 `ad822a5d11888f2882f66739f6b45f20a84b247b3bd641cae0d6a669f477e9ae`, tamaño 26,038,272 bytes. Round-trip `unpack_bootimg` y `cmp` exacto kernel/ramdisk/DTB pasaron 3/3. No se flasheó. El DTBO E3-G de FIX1 no está embebido en BOOT ni fue modificado.
+
+La siguiente prueba de arranque de esta variante aún requiere autorización explícita. Antes de ese flash ya se completó el control Stock 8/8 mencionado arriba.
