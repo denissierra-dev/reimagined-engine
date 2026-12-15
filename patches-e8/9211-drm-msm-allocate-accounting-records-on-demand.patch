@@ -1,0 +1,93 @@
+From ad57ee02bfebb06b05c4f504a9270bda3c9e3469 Mon Sep 17 00:00:00 2001
+From: Khaje Core E8 CI <khaje-core-ci@localhost>
+Date: Mon, 14 Dec 2026 20:46:21 -0600
+Subject: [PATCH] drm/msm: allocate accounting records only when needed
+
+---
+ drivers/gpu/drm/msm/msm_gem.c | 41 +++++++++++++++--------------------
+ 1 file changed, 18 insertions(+), 23 deletions(-)
+
+diff --git a/drivers/gpu/drm/msm/msm_gem.c b/drivers/gpu/drm/msm/msm_gem.c
+index bdf933fcd..c88f8f6c9 100644
+--- a/drivers/gpu/drm/msm/msm_gem.c
++++ b/drivers/gpu/drm/msm/msm_gem.c
+@@ -65,30 +65,18 @@ static int update_process_mem(struct drm_gem_object *obj,
+ {
+ 	struct msm_gem_object *msm_obj = to_msm_bo(obj);
+ 	struct msm_drm_private *priv = obj->dev->dev_private;
+-	struct msm_gem_pid_ref *owner, *new_owner = NULL;
+-	struct msm_gpu_mem_process *proc, *new_proc = NULL;
++	struct msm_gem_pid_ref *owner;
++	struct msm_gpu_mem_process *proc;
+ 	struct pid *pid;
+ 	int pid_nr_value;
+ 	u64 total;
++	int ret = 0;
+ 
+-	/* Allocate outside the mutex; unused candidates are freed after unlock. */
+-	if (add) {
+-		new_owner = kzalloc(sizeof(*new_owner), GFP_KERNEL);
+-		new_proc = kzalloc(sizeof(*new_proc), GFP_KERNEL);
+-		if (!new_owner || !new_proc) {
+-			kfree(new_owner);
+-			kfree(new_proc);
+-			return -ENOMEM;
+-		}
+-	}
+ 	rcu_read_lock();
+ 	pid = get_pid(rcu_dereference(file->pid));
+ 	rcu_read_unlock();
+-	if (!pid) {
+-		kfree(new_owner);
+-		kfree(new_proc);
++	if (!pid)
+ 		return -ESRCH;
+-	}
+ 	pid_nr_value = pid_nr(pid);
+ 
+ 	mutex_lock(&priv->gpu_mem_lock);
+@@ -103,15 +91,23 @@ static int update_process_mem(struct drm_gem_object *obj,
+ 		if (owner) {
+ 			owner->handles++;
+ 		} else {
++			owner = kzalloc(sizeof(*owner), GFP_KERNEL);
++			if (!owner) {
++				ret = -ENOMEM;
++				goto out_unlock;
++			}
++
+ 			proc = find_gpu_mem_process(priv, pid);
+ 			if (!proc) {
+-				proc = new_proc;
+-				new_proc = NULL;
++				proc = kzalloc(sizeof(*proc), GFP_KERNEL);
++				if (!proc) {
++					kfree(owner);
++					ret = -ENOMEM;
++					goto out_unlock;
++				}
+ 				proc->pid = get_pid(pid);
+ 				list_add(&proc->node, &priv->gpu_mem_processes);
+ 			}
+-			owner = new_owner;
+-			new_owner = NULL;
+ 			owner->pid = get_pid(pid);
+ 			owner->handles = 1;
+ 			list_add(&owner->node, &msm_obj->accounting_pids);
+@@ -136,11 +132,10 @@ static int update_process_mem(struct drm_gem_object *obj,
+ 	}
+ 	total = proc ? proc->bytes : 0;
+ 	trace_gpu_mem_total(0, pid_nr_value, total);
++	out_unlock:
+ 	mutex_unlock(&priv->gpu_mem_lock);
+ 	put_pid(pid);
+-	kfree(new_owner);
+-	kfree(new_proc);
+-	return 0;
++	return ret;
+ }
+ 
+ static int msm_gem_open(struct drm_gem_object *obj, struct drm_file *file)
+-- 
+2.56.1
+
