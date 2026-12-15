@@ -129,7 +129,7 @@ jobs:
           ! grep -q ' qcom_cpufreq_hw_driver_probe$' "$out/vmlinux.nm"
           mod="$out/drivers/cpufreq/qcom-cpufreq-hw.ko"
           test -s "$mod"
-          test "$(modinfo -F name "$mod")" = qcom-cpufreq-hw
+          test "$(modinfo -F name "$mod")" = qcom_cpufreq_hw
           kernel_release="$(make -s -C /tmp/linux-6.6 O="$out" ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- kernelrelease)"
           vermagic="$(modinfo -F vermagic "$mod")"
           test "${vermagic%% *}" = "$kernel_release"
