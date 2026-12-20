@@ -1,0 +1,255 @@
+From fa0e06f05d1bc6722a7d9311bbc6fcfcf805d542 Mon Sep 17 00:00:00 2001
+From: Khaje Core E8 CI <khaje-core-ci@localhost>
+Date: Sun, 20 Dec 2026 00:27:58 -0600
+Subject: [PATCH] misc: qseecom: enforce CMA buffer origin and kref lifetime
+ (OpenKeyMint P6)
+
+Complete OpenKeyMint-A23 KM6 offline kernel transport foundation:
+- Add qseecom_validate_buffer_origin() and qseecom_validate_heap_origin()
+  in include/linux/qseecom_validate.h to strictly allowlist only dedicated
+  qseecom-region / qseecom-ta-region CMA pools and reject generic system
+  or default CMA heaps (-EPERM)
+- Record dedicated pool_base/pool_size from of_reserved_mem_lookup() in
+  qseecom_core_probe() and enforce origin checks in qseecom_dmabuf_map()
+- Switch qseecom_core_dev lifetime from devm_kzalloc() to explicit kzalloc()
+  with struct kref so device state outlives every open client handle
+  during concurrent unbind/remove.
+
+QSEECom DT node remains disabled; CONFIG_QTEE_SHMBRIDGE and
+CONFIG_QCOM_QSEECOM_KM6 default to n.  No ION, no SCM/TEE/RPMB calls.
+---
+ drivers/misc/qseecom_core.c      | 55 ++++++++++++++++++++++++++++----
+ include/linux/qseecom_validate.h | 52 ++++++++++++++++++++++++++++++
+ 2 files changed, 101 insertions(+), 6 deletions(-)
+
+diff --git a/drivers/misc/qseecom_core.c b/drivers/misc/qseecom_core.c
+index a74caf008..9a37828c9 100644
+--- a/drivers/misc/qseecom_core.c
++++ b/drivers/misc/qseecom_core.c
+@@ -24,6 +24,7 @@
+ #include <linux/errno.h>
+ #include <linux/fs.h>
+ #include <linux/iosys-map.h>
++#include <linux/kref.h>
+ #include <linux/list.h>
+ #include <linux/mm.h>
+ #include <linux/module.h>
+@@ -53,6 +54,7 @@ struct qseecom_dmabuf_ctx {
+ };
+ 
+ struct qseecom_core_dev {
++	struct kref refcount;
+ 	struct device *dev;
+ 	dev_t devno;
+ 	struct cdev cdev;
+@@ -62,10 +64,21 @@ struct qseecom_core_dev {
+ 	struct mutex clients_lock;
+ 	struct list_head clients;
+ 	u32 client_count;
++	phys_addr_t pool_base;
++	size_t pool_size;
+ 	bool removing;
+ 	bool rmem_initialized;
+ };
+ 
++static void qseecom_core_dev_release(struct kref *kref)
++{
++	struct qseecom_core_dev *qdev =
++		container_of(kref, struct qseecom_core_dev, refcount);
++
++	mutex_destroy(&qdev->clients_lock);
++	kfree(qdev);
++}
++
+ struct qseecom_client_handle {
+ 	struct list_head list;
+ 	struct qseecom_core_dev *qdev;
+@@ -133,6 +146,10 @@ int qseecom_dmabuf_map(struct qseecom_core_dev *qdev, int fd, size_t size,
+ 		goto err_put;
+ 	}
+ 
++	ret = qseecom_validate_heap_origin(dmabuf->exp_name);
++	if (ret)
++		goto err_put;
++
+ 	attach = dma_buf_attach(dmabuf, qdev->dev);
+ 	if (IS_ERR(attach)) {
+ 		ret = PTR_ERR(attach);
+@@ -167,6 +184,14 @@ int qseecom_dmabuf_map(struct qseecom_core_dev *qdev, int fd, size_t size,
+ 	if (ret)
+ 		goto err_unmap;
+ 
++	if (qdev->pool_size) {
++		ret = qseecom_validate_buffer_origin((u64)phys_addr, (u64)size,
++						     (u64)qdev->pool_base,
++						     (u64)qdev->pool_size);
++		if (ret)
++			goto err_unmap;
++	}
++
+ 	ctx->dmabuf = dmabuf;
+ 	ctx->attach = attach;
+ 	ctx->sgt = sgt;
+@@ -208,6 +233,7 @@ static int qseecom_core_open(struct inode *inode, struct file *file)
+ 	}
+ 
+ 	client->qdev = qdev;
++	kref_get(&qdev->refcount);
+ 	mutex_init(&client->lock);
+ 	list_add_tail(&client->list, &qdev->clients);
+ 	qdev->client_count++;
+@@ -242,6 +268,7 @@ static int qseecom_core_release(struct inode *inode, struct file *file)
+ 	mutex_destroy(&client->lock);
+ 	kfree(client);
+ 	file->private_data = NULL;
++	kref_put(&qdev->refcount, qseecom_core_dev_release);
+ 	return 0;
+ }
+ 
+@@ -463,12 +490,15 @@ static const struct file_operations qseecom_core_fops = {
+ static int qseecom_core_probe(struct platform_device *pdev)
+ {
+ 	struct qseecom_core_dev *qdev;
++	struct device_node *rmem_np;
++	struct reserved_mem *rmem;
+ 	int ret;
+ 
+-	qdev = devm_kzalloc(&pdev->dev, sizeof(*qdev), GFP_KERNEL);
++	qdev = kzalloc(sizeof(*qdev), GFP_KERNEL);
+ 	if (!qdev)
+ 		return -ENOMEM;
+ 
++	kref_init(&qdev->refcount);
+ 	qdev->dev = &pdev->dev;
+ 	init_rwsem(&qdev->dev_lock);
+ 	mutex_init(&qdev->clients_lock);
+@@ -477,16 +507,26 @@ static int qseecom_core_probe(struct platform_device *pdev)
+ 	ret = dma_set_mask_and_coherent(qdev->dev, DMA_BIT_MASK(32));
+ 	if (ret) {
+ 		dev_err(qdev->dev, "failed to set 32-bit DMA mask: %d\n", ret);
+-		return ret;
++		goto err_put_dev;
+ 	}
+ 
+ 	ret = of_reserved_mem_device_init(qdev->dev);
+ 	if (ret) {
+ 		dev_err(qdev->dev, "reserved-memory init failed: %d\n", ret);
+-		return ret;
++		goto err_put_dev;
+ 	}
+ 	qdev->rmem_initialized = true;
+ 
++	rmem_np = of_parse_phandle(qdev->dev->of_node, "memory-region", 0);
++	if (rmem_np) {
++		rmem = of_reserved_mem_lookup(rmem_np);
++		if (rmem) {
++			qdev->pool_base = rmem->base;
++			qdev->pool_size = rmem->size;
++		}
++		of_node_put(rmem_np);
++	}
++
+ 	ret = alloc_chrdev_region(&qdev->devno, 0, 1, QSEECOM_DEV_NAME);
+ 	if (ret)
+ 		goto err_rmem;
+@@ -513,7 +553,7 @@ static int qseecom_core_probe(struct platform_device *pdev)
+ 	}
+ 
+ 	platform_set_drvdata(pdev, qdev);
+-	dev_info(qdev->dev, "core foundation probed (P5 fail-closed mode)\n");
++	dev_info(qdev->dev, "core foundation probed (P6 fail-closed mode)\n");
+ 	return 0;
+ 
+ err_class:
+@@ -525,6 +565,8 @@ static int qseecom_core_probe(struct platform_device *pdev)
+ err_rmem:
+ 	of_reserved_mem_device_release(qdev->dev);
+ 	qdev->rmem_initialized = false;
++err_put_dev:
++	kref_put(&qdev->refcount, qseecom_core_dev_release);
+ 	return ret;
+ }
+ 
+@@ -549,7 +591,7 @@ static int qseecom_core_remove(struct platform_device *pdev)
+ 		mutex_unlock(&client->lock);
+ 	}
+ 	if (!list_empty(&qdev->clients))
+-		dev_warn(qdev->dev, "removed with %u active clients\n",
++		dev_warn(qdev->dev, "removed with %u active clients (deferred free)\n",
+ 			 qdev->client_count);
+ 	mutex_unlock(&qdev->clients_lock);
+ 	up_write(&qdev->dev_lock);
+@@ -565,7 +607,8 @@ static int qseecom_core_remove(struct platform_device *pdev)
+ 		qdev->rmem_initialized = false;
+ 	}
+ 
+-	mutex_destroy(&qdev->clients_lock);
++	/* Final lifetime drop happens only after last open client releases. */
++	kref_put(&qdev->refcount, qseecom_core_dev_release);
+ 	return 0;
+ }
+ 
+diff --git a/include/linux/qseecom_validate.h b/include/linux/qseecom_validate.h
+index a73c2d1a6..ed78a6b05 100644
+--- a/include/linux/qseecom_validate.h
++++ b/include/linux/qseecom_validate.h
+@@ -126,4 +126,56 @@ static inline int qseecom_validate_listener_req(__u32 listener_id, __s32 fd,
+ 	return 0;
+ }
+ 
++static inline int qseecom_validate_buffer_origin(__u64 phys_addr, __u64 size,
++						 __u64 pool_base,
++						 __u64 pool_size)
++{
++	__u64 end, pool_end;
++	int ret;
++
++	if (!pool_size)
++		return -ENODEV;
++
++	ret = qseecom_check_addr32_range(phys_addr, size);
++	if (ret)
++		return ret;
++
++	if (__builtin_add_overflow(pool_base, pool_size, &pool_end))
++		return -EOVERFLOW;
++
++	end = phys_addr + size;
++	if (phys_addr < pool_base || end > pool_end)
++		return -EPERM;
++
++	return 0;
++}
++
++static inline bool qseecom_str_eq(const char *a, const char *b)
++{
++	while (*a && *b) {
++		if (*a != *b)
++			return false;
++		a++;
++		b++;
++	}
++	return *a == *b;
++}
++
++/*
++ * Only accept buffers originating from dedicated SM6225 QSEECom CMA heaps.
++ * Generic DMA-BUF heaps ("system", "linux,cma", etc.) must never silently
++ * substitute for qseecom_region / qseecom_ta_region.
++ */
++static inline int qseecom_validate_heap_origin(const char *exp_name)
++{
++	if (!exp_name || exp_name[0] == '\0')
++		return -EPERM;
++
++	if (qseecom_str_eq(exp_name, "qseecom-region") ||
++	    qseecom_str_eq(exp_name, "qseecom-ta-region"))
++		return 0;
++
++	return -EPERM;
++}
++
+ #endif /* _LINUX_QSEECOM_VALIDATE_H_ */
+-- 
+2.56.1
+

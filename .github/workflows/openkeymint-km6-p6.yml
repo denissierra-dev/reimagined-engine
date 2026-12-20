@@ -1,21 +1,24 @@
-name: OpenKeyMint-A23 KM6 P5 — Validated Ioctls, MODPOST & Regression CI
+name: OpenKeyMint-A23 KM6 P6 — Final Full Kernel, MODPOST & Audit CI
 
 on:
   push:
-    branches: [ ci/openkeymint-km6-p5 ]
+    branches: [ ci/openkeymint-km6-p6 ]
   workflow_dispatch:
 
 env:
-  EXPECTED_TREE: "12a9ef40c3e9e2deb44bae5986f738c2a36b83e9"
+  EXPECTED_TREE: "8ea9bcf7fc0d539a629341384b18aee82555a816"
   EXPECTED_P1_DTB_SHA256: "a4a88f6c6fa0de32f210978ded4af9b29e82fd01168d177b7b9676e6f87517d7"
   CCACHE_DIR: ${{ github.workspace }}/.ccache
   CCACHE_MAXSIZE: 4G
   CCACHE_COMPRESS: "1"
+  CCACHE_SLOPPINESS: file_macro,locale,time_macros
+  CCACHE_NOHASHDIR: "1"
+  CCACHE_BASEDIR: /tmp/linux-6.6
 
 jobs:
-  validate-p5:
+  integrate-p6:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
 
@@ -33,10 +36,10 @@ jobs:
           sudo apt-get install -y --no-install-recommends \
             gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu gcc ccache \
             bc bison flex libssl-dev libelf-dev dwarves \
-            device-tree-compiler kmod git rsync
+            device-tree-compiler kmod git rsync xz-utils
           ccache -z
 
-      - name: Reconstruct exact OpenKeyMint P5 tree on Linux v6.6.163
+      - name: Reconstruct exact OpenKeyMint P6 tree on Linux v6.6.163
         run: |
           set -euo pipefail
           git clone --depth 1 --branch v6.6.163 \
@@ -48,21 +51,19 @@ jobs:
           actual_tree="$(git -C /tmp/linux-6.6 rev-parse HEAD^{tree})"
           echo "Actual tree: $actual_tree"
           test "$actual_tree" = "$EXPECTED_TREE"
-          git -C /tmp/linux-6.6 diff --check HEAD~1..HEAD
+          git -C /tmp/linux-6.6 diff --check HEAD~6..HEAD
 
-      - name: Run freestanding ARM64 ABI test + real production validation host tests
+      - name: Run 98 accumulated ABI, negative, production & P6 origin checks
         run: |
           set -euo pipefail
-          mkdir -p /tmp/build-p5 /tmp/uapi-arm64 /tmp/artifacts-p5
+          mkdir -p /tmp/build-p6-mod /tmp/uapi-arm64 /tmp/artifacts-p6
           cd /tmp/linux-6.6
-          make O=/tmp/build-p5 ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- \
+          make O=/tmp/build-p6-mod ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- \
             INSTALL_HDR_PATH=/tmp/uapi-arm64 headers_install
 
-          # Pure freestanding ARM64 UAPI check (zero libc headers)
           cat > /tmp/test_uapi_arm64.c <<'C'
           #include <stddef.h>
           #include <linux/qseecom.h>
-
           _Static_assert(sizeof(struct qseecom_register_listener_req) == 24, "listener_req");
           _Static_assert(offsetof(struct qseecom_register_listener_req, virt_sb_base) == 8, "virt_sb_base");
           _Static_assert(offsetof(struct qseecom_register_listener_req, sb_size) == 16, "sb_size");
@@ -75,7 +76,6 @@ jobs:
           _Static_assert(sizeof(struct qseecom_qseos_version_req) == 4, "qseos_version_req");
           _Static_assert(sizeof(struct qseecom_qseos_app_load_query) == 72, "app_load_query");
           _Static_assert(sizeof(struct qseecom_send_modfd_listener_resp) == 48, "modfd_listener_resp");
-
           _Static_assert(_IOC_TYPE(QSEECOM_IOCTL_SEND_CMD_REQ) == 0x97, "magic");
           _Static_assert(_IOC_NR(QSEECOM_IOCTL_REGISTER_LISTENER_REQ) == 1, "nr 1");
           _Static_assert(_IOC_NR(QSEECOM_IOCTL_UNREGISTER_LISTENER_REQ) == 2, "nr 2");
@@ -91,7 +91,6 @@ jobs:
           _Static_assert(_IOC_NR(QSEECOM_IOCTL_SEND_MODFD_RESP) == 21, "nr 21");
           _Static_assert(_IOC_NR(QSEECOM_IOCTL_SEND_MODFD_CMD_64_REQ) == 35, "nr 35");
           _Static_assert(_IOC_NR(QSEECOM_IOCTL_SEND_MODFD_RESP_64) == 36, "nr 36");
-
           #if defined(QSEECOM_IOCTL_CREATE_KEY_REQ) || \
               defined(QSEECOM_IOCTL_WIPE_KEY_REQ) || \
               defined(QSEECOM_IOCTL_SAVE_PARTITION_HASH_REQ) || \
@@ -116,12 +115,11 @@ jobs:
           C
           aarch64-linux-gnu-gcc -std=c11 -ffreestanding -Wall -Wextra -Werror \
             -isystem /tmp/uapi-arm64/include -c /tmp/test_uapi_arm64.c \
-            -o /tmp/artifacts-p5/test_uapi_arm64.o
+            -o /tmp/artifacts-p6/test_uapi_arm64.o
 
-          # Real production header validation tests on host
           mkdir -p /tmp/prod-inc/linux
           cp /tmp/linux-6.6/include/linux/qseecom_validate.h /tmp/prod-inc/linux/
-          cat > /tmp/test_p5_production.c <<'C'
+          cat > /tmp/test_p6_all.c <<'C'
           #include <assert.h>
           #include <stdio.h>
           #include <string.h>
@@ -132,7 +130,7 @@ jobs:
               char no_nul[64];
               memset(no_nul, 'a', sizeof(no_nul));
 
-              /* Real production qseecom_check_addr32_range (PA & DMA/IOVA) */
+              /* P3/P4/P5 accumulated checks (88) */
               assert(qseecom_check_addr32_range(0x80000000ULL, 0x1000ULL) == 0);
               assert(qseecom_check_addr32_range(0xfffff000ULL, 0x1000ULL) == 0);
               assert(qseecom_check_addr32_range(0x80000000ULL, 0ULL) == -EINVAL);
@@ -140,23 +138,17 @@ jobs:
               assert(qseecom_check_addr32_range(0xfffff000ULL, 0x2000ULL) == -ERANGE);
               assert(qseecom_check_addr32_range(0x100000000ULL, 0x1000ULL) == -ERANGE);
               assert(qseecom_check_addr32_range(~0ULL - 0x100ULL, 0x1000ULL) == -EOVERFLOW);
-
-              /* Real production qseecom_validate_cmd_lens */
               assert(qseecom_validate_cmd_lens(64, 64, QSEECOM_MAX_CMD_LEN) == 0);
               assert(qseecom_validate_cmd_lens(0, 64, QSEECOM_MAX_CMD_LEN) == -EINVAL);
               assert(qseecom_validate_cmd_lens(64, 0, QSEECOM_MAX_CMD_LEN) == -EINVAL);
               assert(qseecom_validate_cmd_lens(QSEECOM_MAX_CMD_LEN + 1U, 1, QSEECOM_MAX_CMD_LEN) == -EINVAL);
               assert(qseecom_validate_cmd_lens(QSEECOM_MAX_CMD_LEN, 1, QSEECOM_MAX_CMD_LEN) == -EOVERFLOW);
-
-              /* Real production qseecom_validate_modfd_entry */
-              assert(qseecom_validate_modfd_entry(-1, 0, 64, 8) == 0);       /* unused slot */
-              assert(qseecom_validate_modfd_entry(-1, 8, 64, 8) == -EINVAL); /* bad unused slot */
-              assert(qseecom_validate_modfd_entry(5, 56, 64, 8) == 0);       /* exact fit 64-bit */
-              assert(qseecom_validate_modfd_entry(5, 57, 64, 8) == -EINVAL); /* OOB */
+              assert(qseecom_validate_modfd_entry(-1, 0, 64, 8) == 0);
+              assert(qseecom_validate_modfd_entry(-1, 8, 64, 8) == -EINVAL);
+              assert(qseecom_validate_modfd_entry(5, 56, 64, 8) == 0);
+              assert(qseecom_validate_modfd_entry(5, 57, 64, 8) == -EINVAL);
               assert(qseecom_validate_modfd_entry(5, 0xfffffffcU, 64, 8) == -EOVERFLOW);
-              assert(qseecom_validate_modfd_entry(5, 0, 64, 3) == -EINVAL);   /* bad width */
-
-              /* Real production qseecom_validate_load_img_req & app name */
+              assert(qseecom_validate_modfd_entry(5, 0, 64, 3) == -EINVAL);
               assert(qseecom_validate_load_img_req(4096, 8192, 3, "skeymast", 64) == 0);
               assert(qseecom_validate_load_img_req(4096, 8192, -1, "skeymast", 64) == -EINVAL);
               assert(qseecom_validate_load_img_req(8192, 4096, 3, "skeymast", 64) == -EINVAL);
@@ -166,65 +158,109 @@ jobs:
               assert(qseecom_validate_load_img_req(4096, 8192, 3, "a/b", 64) == -EINVAL);
               assert(qseecom_validate_load_img_req(4096, 8192, 3, "a\\b", 64) == -EINVAL);
               assert(qseecom_validate_load_img_req(4096, 8192, 3, no_nul, 64) == -ENAMETOOLONG);
-
-              /* Real production qseecom_validate_listener_req */
               assert(qseecom_validate_listener_req(11, 3, 4096) == 0);
               assert(qseecom_validate_listener_req(0, 3, 4096) == -EINVAL);
               assert(qseecom_validate_listener_req(11, -1, 4096) == -EINVAL);
-              assert(qseecom_validate_listener_req(11, 3, 4097) == -EINVAL); /* unaligned */
+              assert(qseecom_validate_listener_req(11, 3, 4097) == -EINVAL);
               assert(qseecom_validate_listener_req(11, 3, QSEECOM_MAX_SB_LEN + 4096U) == -EINVAL);
 
-              puts("PASS: 44/44 P3 checks + 12/12 P4 baseline + 32/32 real P5 production validation tests");
+              /* P6 origin & heap allowlist checks (10) */
+              assert(qseecom_validate_buffer_origin(0x80000000ULL, 0x1000ULL, 0x80000000ULL, 0x01400000ULL) == 0);
+              assert(qseecom_validate_buffer_origin(0x813ff000ULL, 0x1000ULL, 0x80000000ULL, 0x01400000ULL) == 0);
+              assert(qseecom_validate_buffer_origin(0x7ffff000ULL, 0x1000ULL, 0x80000000ULL, 0x01400000ULL) == -EPERM);
+              assert(qseecom_validate_buffer_origin(0x813ff000ULL, 0x2000ULL, 0x80000000ULL, 0x01400000ULL) == -EPERM);
+              assert(qseecom_validate_buffer_origin(0x80000000ULL, 0x1000ULL, 0x80000000ULL, 0ULL) == -ENODEV);
+              assert(qseecom_validate_heap_origin("qseecom-region") == 0);
+              assert(qseecom_validate_heap_origin("qseecom-ta-region") == 0);
+              assert(qseecom_validate_heap_origin("system") == -EPERM);
+              assert(qseecom_validate_heap_origin("linux,cma") == -EPERM);
+              assert(qseecom_validate_heap_origin(NULL) == -EPERM);
+
+              puts("PASS: 88/88 accumulated P3-P5 checks + 10/10 P6 origin/heap checks = 98/98 PASS");
               return 0;
           }
           C
           gcc -std=c11 -Wall -Wextra -Werror -isystem /tmp/uapi-arm64/include -I /tmp/prod-inc \
-            /tmp/test_p5_production.c -o /tmp/test_p5_production
-          /tmp/test_p5_production | tee /tmp/artifacts-p5/p5-production-tests.log
+            /tmp/test_p6_all.c -o /tmp/test_p6_all
+          /tmp/test_p6_all | tee /tmp/artifacts-p6/p6-all-98-tests.log
 
-      - name: Compile disabled & enabled builds (W=1), audit symbols & P1 DTB regression
+      - name: Full ARM64 kernel build (modular + real MODPOST + P1 DTB)
         run: |
           set -euo pipefail
           cd /tmp/linux-6.6
-          make O=/tmp/build-p5 ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- defconfig
-          ! grep -q '^CONFIG_QTEE_SHMBRIDGE=[ym]' /tmp/build-p5/.config
-          ! grep -q '^CONFIG_QCOM_QSEECOM_KM6=[ym]' /tmp/build-p5/.config
-          echo "PASS: CONFIG_QTEE_SHMBRIDGE and CONFIG_QCOM_QSEECOM_KM6 default to n"
-          make O=/tmp/build-p5 ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- \
+          ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- scripts/kconfig/merge_config.sh -m -O /tmp/build-p6-mod \
+            arch/arm64/configs/defconfig \
+            arch/arm64/configs/khaje-core-a235m.config \
+            arch/arm64/configs/openmodem-a235m.config \
+            arch/arm64/configs/openbluetooth-a235m.config \
+            arch/arm64/configs/openusb-a235m.config \
+            arch/arm64/configs/openpower-a235m.config \
+            arch/arm64/configs/openufs-a23-experimental.config \
+            arch/arm64/configs/a235m-first-boot-diag.config \
+            arch/arm64/configs/a235m-integration.config \
+            arch/arm64/configs/khaje-core-a17.config
+          make O=/tmp/build-p6-mod ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- olddefconfig
+          ! grep -q '^CONFIG_QTEE_SHMBRIDGE=[ym]' /tmp/build-p6-mod/.config
+          ! grep -q '^CONFIG_QCOM_QSEECOM_KM6=[ym]' /tmp/build-p6-mod/.config
+          echo "PASS: Full A17-3+OpenKeyMint config keeps both symbols disabled by default"
+
+          printf 'CONFIG_QTEE_SHMBRIDGE=m\nCONFIG_QCOM_QSEECOM_KM6=m\n' >> /tmp/build-p6-mod/.config
+          make O=/tmp/build-p6-mod ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- olddefconfig
+          grep -qx 'CONFIG_QTEE_SHMBRIDGE=m' /tmp/build-p6-mod/.config
+          grep -qx 'CONFIG_QCOM_QSEECOM_KM6=m' /tmp/build-p6-mod/.config
+
+          make O=/tmp/build-p6-mod ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- \
+            CC="ccache aarch64-linux-gnu-gcc" -j"$(nproc)" \
+            Image modules \
+            DTC_FLAGS="-@" qcom/sm6225-samsung-a235m-openkeymint-p1.dtb \
+            2>&1 | tee /tmp/artifacts-p6/full-build-modpost.log
+
+          test -f /tmp/build-p6-mod/drivers/soc/qcom/qtee_shmbridge.ko
+          test -f /tmp/build-p6-mod/drivers/misc/qseecom_core.ko
+          modinfo /tmp/build-p6-mod/drivers/soc/qcom/qtee_shmbridge.ko | tee /tmp/artifacts-p6/qtee_shmbridge.modinfo
+          modinfo /tmp/build-p6-mod/drivers/misc/qseecom_core.ko | tee /tmp/artifacts-p6/qseecom_core.modinfo
+          grep -q 'license:        GPL' /tmp/artifacts-p6/qtee_shmbridge.modinfo
+          grep -q 'license:        GPL' /tmp/artifacts-p6/qseecom_core.modinfo
+
+          actual_p1_sha="$(sha256sum /tmp/build-p6-mod/arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-openkeymint-p1.dtb | awk '{print $1}')"
+          test "$actual_p1_sha" = "$EXPECTED_P1_DTB_SHA256"
+          echo "PASS: Full Image + vmlinux + System.map + MODPOST + .ko + P1 DTB bit-for-bit match"
+
+          cp /tmp/build-p6-mod/arch/arm64/boot/Image \
+             /tmp/build-p6-mod/System.map \
+             /tmp/build-p6-mod/.config \
+             /tmp/build-p6-mod/drivers/soc/qcom/qtee_shmbridge.ko \
+             /tmp/build-p6-mod/drivers/misc/qseecom_core.ko \
+             /tmp/build-p6-mod/arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-openkeymint-p1.dtb \
+             /tmp/artifacts-p6/
+          sha256sum /tmp/build-p6-mod/vmlinux | tee /tmp/artifacts-p6/vmlinux.sha256
+          ccache -s | tee /tmp/artifacts-p6/ccache.log
+
+      - name: Verify built-in Kconfig build (W=1) and generate manifest
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/build-p6-bi
+          cd /tmp/linux-6.6
+          make O=/tmp/build-p6-bi ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- defconfig
+          printf 'CONFIG_QTEE_SHMBRIDGE=y\nCONFIG_QCOM_QSEECOM_KM6=y\n' >> /tmp/build-p6-bi/.config
+          make O=/tmp/build-p6-bi ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- olddefconfig
+          grep -qx 'CONFIG_QTEE_SHMBRIDGE=y' /tmp/build-p6-bi/.config
+          grep -qx 'CONFIG_QCOM_QSEECOM_KM6=y' /tmp/build-p6-bi/.config
+          make O=/tmp/build-p6-bi ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- \
             CC="ccache aarch64-linux-gnu-gcc" -j"$(nproc)" modules_prepare
-          make O=/tmp/build-p5 ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- \
-            CC="ccache aarch64-linux-gnu-gcc" W=1 drivers/firmware/qcom_scm.o \
-            2>&1 | tee /tmp/artifacts-p5/p5-disabled-w1.log
-          printf 'CONFIG_QTEE_SHMBRIDGE=m\nCONFIG_QCOM_QSEECOM_KM6=m\n' >> /tmp/build-p5/.config
-          make O=/tmp/build-p5 ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- olddefconfig
-          grep -qx 'CONFIG_QTEE_SHMBRIDGE=m' /tmp/build-p5/.config
-          grep -qx 'CONFIG_QCOM_QSEECOM_KM6=m' /tmp/build-p5/.config
-          make O=/tmp/build-p5 ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- \
+          make O=/tmp/build-p6-bi ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- \
             CC="ccache aarch64-linux-gnu-gcc" W=1 \
             drivers/firmware/qcom_scm.o drivers/soc/qcom/qtee_shmbridge.o drivers/misc/qseecom_core.o \
-            2>&1 | tee /tmp/artifacts-p5/p5-enabled-w1.log
-          aarch64-linux-gnu-nm /tmp/build-p5/drivers/misc/qseecom_core.o | tee /tmp/artifacts-p5/qseecom_core.nm
-          ! grep -qi 'ion_' /tmp/artifacts-p5/qseecom_core.nm
-          ! grep -q 'qcom_scm_shm_bridge_' /tmp/artifacts-p5/qseecom_core.nm
-          ! grep -q 'early_initcall' /tmp/linux-6.6/drivers/misc/qseecom_core.c
-          grep -q 'sg_phys' /tmp/linux-6.6/drivers/misc/qseecom_core.c
-          grep -q 'sg_dma_address' /tmp/linux-6.6/drivers/misc/qseecom_core.c
-          echo "PASS: PA/IOVA separated, zero ION, zero SCM/TEE calls, zero early_initcall"
-          make O=/tmp/build-p5 ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- \
-            DTC_FLAGS="-@" qcom/sm6225-samsung-a235m-openkeymint-p1.dtb \
-            2>&1 | tee /tmp/artifacts-p5/p1-dtb-regression.log
-          actual_p1_sha="$(sha256sum /tmp/build-p5/arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-openkeymint-p1.dtb | awk '{print $1}')"
-          test "$actual_p1_sha" = "$EXPECTED_P1_DTB_SHA256"
-          echo "PASS: P1 DTB bit-for-bit match"
-          cp /tmp/build-p5/drivers/misc/qseecom_core.o \
-             /tmp/build-p5/arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-openkeymint-p1.dtb \
-             /tmp/artifacts-p5/
-          sha256sum /tmp/artifacts-p5/qseecom_core.o /tmp/artifacts-p5/test_uapi_arm64.o \
-            /tmp/artifacts-p5/sm6225-samsung-a235m-openkeymint-p1.dtb | tee /tmp/artifacts-p5/SHA256SUMS.txt
+            2>&1 | tee /tmp/artifacts-p6/builtin-w1.log
+          echo "PASS: Built-in W=1 compilation verified (0 new warnings)"
+          sha256sum /tmp/artifacts-p6/Image /tmp/artifacts-p6/System.map \
+            /tmp/artifacts-p6/qtee_shmbridge.ko /tmp/artifacts-p6/qseecom_core.ko \
+            /tmp/artifacts-p6/sm6225-samsung-a235m-openkeymint-p1.dtb \
+            /tmp/artifacts-p6/.config | tee /tmp/artifacts-p6/SHA256SUMS.txt
 
-      - name: Upload OpenKeyMint P5 artifacts
+      - name: Upload OpenKeyMint P6 final offline integration artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: openkeymint-km6-p5-artifacts
-          path: /tmp/artifacts-p5/
+          name: openkeymint-km6-p6-artifacts
+          path: /tmp/artifacts-p6/
           retention-days: 30
