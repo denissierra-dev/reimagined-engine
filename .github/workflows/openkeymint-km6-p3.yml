@@ -59,7 +59,9 @@ jobs:
             INSTALL_HDR_PATH=/tmp/uapi-arm64 headers_install 2>&1 | tee /tmp/artifacts-p3/headers-install.log
           cat > /tmp/test_qseecom_uapi.c <<'C'
           #include <stddef.h>
+          #ifndef TEST_ARM64_NO_LIBC
           #include <stdio.h>
+          #endif
           #include <linux/qseecom.h>
 
           /* LP64 ABI struct sizes matching SM-A235M Stock 4.19.157 */
@@ -99,12 +101,14 @@ jobs:
           #endif
 
           int main(void) {
+          #ifndef TEST_ARM64_NO_LIBC
               puts("PASS: 10 struct ABIs, 14 ioctl numbers, 20 negative legacy exclusions verified");
+          #endif
               return 0;
           }
           C
-          aarch64-linux-gnu-gcc -std=c11 -Wall -Wextra -Werror -isystem /tmp/uapi-arm64/include             -c /tmp/test_qseecom_uapi.c -o /tmp/artifacts-p3/test_qseecom_uapi_arm64.o             2>&1 | tee /tmp/artifacts-p3/abi-arm64.log
-          gcc -std=c11 -Wall -Wextra -Werror -isystem /tmp/uapi-arm64/include             /tmp/test_qseecom_uapi.c -o /tmp/test_qseecom_uapi_host
+          aarch64-linux-gnu-gcc -std=c11 -Wall -Wextra -Werror -DTEST_ARM64_NO_LIBC -isystem /tmp/uapi-arm64/include -c /tmp/test_qseecom_uapi.c -o /tmp/artifacts-p3/test_qseecom_uapi_arm64.o 2>&1 | tee /tmp/artifacts-p3/abi-arm64.log
+          gcc -std=c11 -Wall -Wextra -Werror -isystem /tmp/uapi-arm64/include /tmp/test_qseecom_uapi.c -o /tmp/test_qseecom_uapi_host
           /tmp/test_qseecom_uapi_host | tee /tmp/artifacts-p3/abi-host.log
 
       - name: Verify disabled & enabled Kconfig builds (W=1) and P1 DTB regression
