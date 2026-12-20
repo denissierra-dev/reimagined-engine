@@ -1,0 +1,200 @@
+From c3deb57fa7e04818433fe183df283e99991b9909 Mon Sep 17 00:00:00 2001
+From: Khaje Core E8 CI <khaje-core-ci@localhost>
+Date: Sun, 20 Dec 2026 00:00:20 -0600
+Subject: [PATCH] uapi: linux: add minimal core QSEECom header (OpenKeyMint P3)
+
+Add include/uapi/linux/qseecom.h (GPL-2.0-only WITH Linux-syscall-note)
+preserving exact LP64 ABI (struct layouts, padding, and ioctl command
+numbers) from SM-A235M Stock 4.19.157 for the 14 core lifecycle, command,
+and listener ioctls only.
+
+Explicitly excludes all legacy FDE/FBE/ICE/MDTP/CE, external ELF,
+service, perf, bus-scaling, and QTEEC ioctls.  Uses kernel __u32/__s32
+types for strict Linux 6.6 UAPI headers_check compliance.
+
+No driver code or ION subsystem is introduced; QSEECom stays disabled
+in Device Tree and CONFIG_QTEE_SHMBRIDGE defaults to n.
+---
+ include/uapi/linux/qseecom.h | 170 +++++++++++++++++++++++++++++++++++
+ 1 file changed, 170 insertions(+)
+ create mode 100644 include/uapi/linux/qseecom.h
+
+diff --git a/include/uapi/linux/qseecom.h b/include/uapi/linux/qseecom.h
+new file mode 100644
+index 000000000..388d2ac65
+--- /dev/null
++++ b/include/uapi/linux/qseecom.h
+@@ -0,0 +1,170 @@
++/* SPDX-License-Identifier: GPL-2.0-only WITH Linux-syscall-note */
++/*
++ * Copyright (c) 2017, 2019, The Linux Foundation. All rights reserved.
++ *
++ * OpenKeyMint-A23 KM6 / Patch P3: minimal core QSEECom UAPI subset.
++ * Preserves exact LP64 ABI (struct layouts and ioctl numbers) from Samsung
++ * SM-A235M Stock 4.19.157 while excluding all legacy FDE/FBE/ICE/MDTP/CE,
++ * external ELF, service, perf, bus-scaling, and QTEEC ioctls.
++ *
++ * Note: struct/macro names retaining "ion" are kept strictly for UAPI ABI
++ * compatibility; Linux 6.6 transports DMA-BUF file descriptors, never ION.
++ */
++
++#ifndef _UAPI_QSEECOM_H_
++#define _UAPI_QSEECOM_H_
++
++#include <linux/types.h>
++#include <linux/ioctl.h>
++
++#define MAX_ION_FD		4
++#define MAX_APP_NAME_SIZE	64
++
++/*
++ * struct qseecom_register_listener_req - register a QTEE listener service
++ * @listener_id: service id shared between userspace and QSEE
++ * @ifd_data_fd: DMA-BUF file descriptor for listener shared buffer
++ * @virt_sb_base: shared buffer base address in userspace
++ * @sb_size: shared buffer size in bytes
++ */
++struct qseecom_register_listener_req {
++	__u32 listener_id;
++	__s32 ifd_data_fd;
++	void *virt_sb_base;
++	__u32 sb_size;
++};
++
++/*
++ * struct qseecom_send_cmd_req - send a command buffer to a loaded TA
++ * @cmd_req_buf: command request buffer pointer
++ * @cmd_req_len: command request length in bytes
++ * @resp_buf: response buffer pointer
++ * @resp_len: response buffer length in bytes
++ */
++struct qseecom_send_cmd_req {
++	void *cmd_req_buf;
++	unsigned int cmd_req_len;
++	void *resp_buf;
++	unsigned int resp_len;
++};
++
++/*
++ * struct qseecom_ion_fd_info - DMA-BUF fd patch entry (legacy ABI name)
++ * @fd: DMA-BUF file descriptor
++ * @cmd_buf_offset: offset in command/response buffer to patch with PA
++ */
++struct qseecom_ion_fd_info {
++	__s32 fd;
++	__u32 cmd_buf_offset;
++};
++
++/*
++ * struct qseecom_send_modfd_cmd_req - send command with DMA-BUF fd fixups
++ */
++struct qseecom_send_modfd_cmd_req {
++	void *cmd_req_buf;
++	unsigned int cmd_req_len;
++	void *resp_buf;
++	unsigned int resp_len;
++	struct qseecom_ion_fd_info ifd_data[MAX_ION_FD];
++};
++
++/*
++ * struct qseecom_send_resp_req - listener response payload
++ */
++struct qseecom_send_resp_req {
++	void *resp_buf;
++	unsigned int resp_len;
++};
++
++/*
++ * struct qseecom_load_img_req - load a split ELF TA image (.mdt + .bXX)
++ */
++struct qseecom_load_img_req {
++	__u32 mdt_len;
++	__u32 img_len;
++	__s32 ifd_data_fd;
++	char img_name[MAX_APP_NAME_SIZE];
++	__u32 app_arch;
++	__u32 app_id;
++};
++
++/*
++ * struct qseecom_set_sb_mem_param_req - bind client shared buffer DMA-BUF
++ */
++struct qseecom_set_sb_mem_param_req {
++	__s32 ifd_data_fd;
++	void *virt_sb_base;
++	__u32 sb_len;
++};
++
++/*
++ * struct qseecom_qseos_version_req - query QSEOS version
++ */
++struct qseecom_qseos_version_req {
++	unsigned int qseos_version;
++};
++
++/*
++ * struct qseecom_qseos_app_load_query - check if a TA is loaded in QSEE
++ */
++struct qseecom_qseos_app_load_query {
++	char app_name[MAX_APP_NAME_SIZE];
++	__u32 app_id;
++	__u32 app_arch;
++};
++
++/*
++ * struct qseecom_send_modfd_listener_resp - listener response with fd fixups
++ */
++struct qseecom_send_modfd_listener_resp {
++	void *resp_buf_ptr;
++	unsigned int resp_len;
++	struct qseecom_ion_fd_info ifd_data[MAX_ION_FD];
++};
++
++#define QSEECOM_IOC_MAGIC	0x97
++
++#define QSEECOM_IOCTL_REGISTER_LISTENER_REQ \
++	_IOWR(QSEECOM_IOC_MAGIC, 1, struct qseecom_register_listener_req)
++
++#define QSEECOM_IOCTL_UNREGISTER_LISTENER_REQ \
++	_IO(QSEECOM_IOC_MAGIC, 2)
++
++#define QSEECOM_IOCTL_SEND_CMD_REQ \
++	_IOWR(QSEECOM_IOC_MAGIC, 3, struct qseecom_send_cmd_req)
++
++#define QSEECOM_IOCTL_SEND_MODFD_CMD_REQ \
++	_IOWR(QSEECOM_IOC_MAGIC, 4, struct qseecom_send_modfd_cmd_req)
++
++#define QSEECOM_IOCTL_RECEIVE_REQ \
++	_IO(QSEECOM_IOC_MAGIC, 5)
++
++#define QSEECOM_IOCTL_SEND_RESP_REQ \
++	_IO(QSEECOM_IOC_MAGIC, 6)
++
++#define QSEECOM_IOCTL_LOAD_APP_REQ \
++	_IOWR(QSEECOM_IOC_MAGIC, 7, struct qseecom_load_img_req)
++
++#define QSEECOM_IOCTL_SET_MEM_PARAM_REQ \
++	_IOWR(QSEECOM_IOC_MAGIC, 8, struct qseecom_set_sb_mem_param_req)
++
++#define QSEECOM_IOCTL_UNLOAD_APP_REQ \
++	_IO(QSEECOM_IOC_MAGIC, 9)
++
++#define QSEECOM_IOCTL_GET_QSEOS_VERSION_REQ \
++	_IOWR(QSEECOM_IOC_MAGIC, 10, struct qseecom_qseos_version_req)
++
++#define QSEECOM_IOCTL_APP_LOADED_QUERY_REQ \
++	_IOWR(QSEECOM_IOC_MAGIC, 15, struct qseecom_qseos_app_load_query)
++
++#define QSEECOM_IOCTL_SEND_MODFD_RESP \
++	_IOWR(QSEECOM_IOC_MAGIC, 21, struct qseecom_send_modfd_listener_resp)
++
++#define QSEECOM_IOCTL_SEND_MODFD_CMD_64_REQ \
++	_IOWR(QSEECOM_IOC_MAGIC, 35, struct qseecom_send_modfd_cmd_req)
++
++#define QSEECOM_IOCTL_SEND_MODFD_RESP_64 \
++	_IOWR(QSEECOM_IOC_MAGIC, 36, struct qseecom_send_modfd_listener_resp)
++
++#endif /* _UAPI_QSEECOM_H_ */
+-- 
+2.56.1
+
