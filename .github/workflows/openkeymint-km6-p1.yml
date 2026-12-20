@@ -1,6 +1,8 @@
 name: OpenKeyMint-A23 KM6 P1 — Offline DTB & Static Validation
 
 on:
+  push:
+    branches: [ ci/openkeymint-km6-p1 ]
   workflow_dispatch:
 
 env:
