@@ -1,0 +1,93 @@
+name: OpenKeyMint-A23 KM6 P1 — Offline DTB & Static Validation
+
+on:
+  workflow_dispatch:
+
+env:
+  EXPECTED_TREE: "55ff1108fc14366fca5b8fe42f83a45fd1fb5db8"
+
+jobs:
+  validate-p1:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Restore dt-schema venv cache
+        uses: actions/cache@v4
+        with:
+          path: /tmp/dtschema-venv
+          key: dtschema-venv-2023.11-ubuntu2404
+
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu \
+            bc bison flex libssl-dev libelf-dev device-tree-compiler \
+            python3-venv git
+
+      - name: Reconstruct exact OpenKeyMint P1 tree on Linux v6.6.163
+        run: |
+          set -euo pipefail
+          git clone --depth 1 --branch v6.6.163 \
+            https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git /tmp/linux-6.6
+          test "$(git -C /tmp/linux-6.6 rev-parse HEAD)" = e2bb30811e063ce0db964484357973b855b06572
+          git -C /tmp/linux-6.6 config user.name 'OpenKeyMint KM6 CI'
+          git -C /tmp/linux-6.6 config user.email 'openkeymint-ci@localhost'
+          git -C /tmp/linux-6.6 am "$GITHUB_WORKSPACE"/patches-e8/*.patch
+          actual_tree="$(git -C /tmp/linux-6.6 rev-parse HEAD^{tree})"
+          echo "Actual tree: $actual_tree"
+          test "$actual_tree" = "$EXPECTED_TREE"
+          git -C /tmp/linux-6.6 diff --check HEAD~1..HEAD
+
+      - name: Build OpenKeyMint P1 DTB (DTC_FLAGS=-@, W=1)
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/build-p1 /tmp/artifacts-p1
+          cd /tmp/linux-6.6
+          make O=/tmp/build-p1 ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- defconfig
+          make O=/tmp/build-p1 ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- \
+            DTC_FLAGS="-@" W=1 qcom/sm6225-samsung-a235m-openkeymint-p1.dtb \
+            2>&1 | tee /tmp/artifacts-p1/dtb-build.log
+
+      - name: Audit P1 DTB invariants (__symbols__, overlaps, disabled status)
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import subprocess, re
+          dtb = '/tmp/build-p1/arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-openkeymint-p1.dtb'
+          dts = subprocess.check_output(['dtc', '-I', 'dtb', '-O', 'dts', dtb], text=True, stderr=subprocess.DEVNULL)
+          sym = re.search(r'\n\t__symbols__ \{(.*?)\n\t\};', dts, re.S)
+          assert sym, "__symbols__ missing!"
+          for s in ('qseecom_mem', 'qseecom_ta_mem', 'sec_apps_mem'):
+              assert f'{s} =' in sym.group(1), f"Missing symbol {s}"
+          rm = re.search(r'\n\t(?:[a-z0-9_]+: )?reserved-memory \{(.*?)\n\t\};', dts, re.S)
+          assert rm, "reserved-memory missing!"
+          regions = []
+          sec_apps_count = 0
+          for nm in re.finditer(r'\n\t\t([^\n{]+)\{(.*?)\n\t\t\};', rm.group(1), re.S):
+              rg = re.search(r'reg = <0x([0-9a-f]+)\s+0x([0-9a-f]+)\s+0x([0-9a-f]+)\s+0x([0-9a-f]+)>;', nm.group(2))
+              if rg:
+                  b = (int(rg.group(1), 16) << 32) | int(rg.group(2), 16)
+                  s = (int(rg.group(3), 16) << 32) | int(rg.group(4), 16)
+                  regions.append((b, b + s, nm.group(1).strip()))
+                  if b == 0x45fff000:
+                      sec_apps_count += 1
+          regions.sort()
+          for i in range(1, len(regions)):
+              assert regions[i][0] >= regions[i-1][1], f"Overlap: {regions[i-1]} vs {regions[i]}"
+          assert sec_apps_count == 1
+          qm = re.search(r'\n\t\tqseecom@61800000 \{(.*?)\n\t\t\};', dts, re.S)
+          assert qm and 'status = "disabled";' in qm.group(1)
+          print(f"CI P1 DTB AUDIT PASSED: {len(regions)} static regions, 0 overlaps, sec_apps_mem=1, qseecom=disabled")
+          PY
+          cp /tmp/build-p1/arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-openkeymint-p1.dtb /tmp/artifacts-p1/
+          sha256sum /tmp/artifacts-p1/sm6225-samsung-a235m-openkeymint-p1.dtb | tee /tmp/artifacts-p1/SHA256SUMS.txt
+
+      - name: Upload OpenKeyMint P1 artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: openkeymint-km6-p1-dtb
+          path: /tmp/artifacts-p1/
+          retention-days: 30

@@ -1,0 +1,103 @@
+From d88def0b50cc80919c4030201002510bf24ce763 Mon Sep 17 00:00:00 2001
+From: Khaje Core E8 CI <khaje-core-ci@localhost>
+Date: Sat, 19 Dec 2026 23:49:47 -0600
+Subject: [PATCH] arm64: dts: qcom: sm6225-a235m: add disabled OpenKeyMint P1
+ DT foundation
+
+Add sm6225-samsung-a235m-openkeymint-p1.dts layered on top of the frozen
+A17-3 CPUFreq DTS without modifying any existing baseline DTS:
+
+- Add qseecom_mem (20 MiB, 4 MiB align, 32-bit DMA, reusable CMA pool)
+- Add qseecom_ta_mem (16 MiB, 4 MiB align, 32-bit DMA, reusable CMA pool)
+- Reuse existing &sec_apps_mem (0x45fff000, 4 KiB, no-map) from sm6115.dtsi
+- Add qseecom@61800000 (reg-names = "secapp-region", inside removed_mem)
+  with status = "disabled" so no driver probes or calls TEE/RPMB.
+
+Verified offline with dtc -@ (278 __symbols__, 25 static reserved-memory
+regions, 0 overlaps, +607 B over a17-3-backports-dut-go DTB).
+---
+ arch/arm64/boot/dts/qcom/Makefile             |  1 +
+ .../sm6225-samsung-a235m-openkeymint-p1.dts   | 59 +++++++++++++++++++
+ 2 files changed, 60 insertions(+)
+ create mode 100644 arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-openkeymint-p1.dts
+
+diff --git a/arch/arm64/boot/dts/qcom/Makefile b/arch/arm64/boot/dts/qcom/Makefile
+index c639fd0fb..ae9ac346d 100644
+--- a/arch/arm64/boot/dts/qcom/Makefile
++++ b/arch/arm64/boot/dts/qcom/Makefile
+@@ -199,6 +199,7 @@ dtb-$(CONFIG_ARCH_QCOM)	+= sm6125-sony-xperia-seine-pdx201.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= sm6125-xiaomi-laurel-sprout.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= sm6225-samsung-a235m.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= sm6225-samsung-a235m-a17-cpufreq.dtb
++dtb-$(CONFIG_ARCH_QCOM)	+= sm6225-samsung-a235m-openkeymint-p1.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= sm6225-samsung-a235m-e5-minimal.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= sm6225-samsung-a235m-e7t-thermal.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= sm6225-samsung-a235m-e7i-interconnect.dtb
+diff --git a/arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-openkeymint-p1.dts b/arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-openkeymint-p1.dts
+new file mode 100644
+index 000000000..e59e01fd8
+--- /dev/null
++++ b/arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-openkeymint-p1.dts
+@@ -0,0 +1,59 @@
++// SPDX-License-Identifier: GPL-2.0
++/*
++ * Samsung Galaxy A23 4G (SM-A235M, Khaje / SM6225)
++ * OpenKeyMint-A23 KM6 / Patch P1 — Disabled QSEECom DT foundation.
++ *
++ * Layered on top of the frozen A17-3 CPUFreq DTS without modifying any
++ * baseline DTS.  Adds only the two dynamic CMA reserved-memory pools
++ * verified against Stock 4.19.157 (/proc/device-tree/reserved-memory/):
++ *   - qseecom_region:    20 MiB (0x01400000), 4 MiB align, 32-bit DMA, reusable
++ *   - qseecom_ta_region: 16 MiB (0x01000000), 4 MiB align, 32-bit DMA, reusable
++ *
++ * Existing &sec_apps_mem (0x45fff000, 4 KiB, no-map) from sm6115.dtsi is
++ * preserved verbatim to avoid duplicate/overlapping reserved-memory nodes.
++ *
++ * The qseecom@61800000 platform node is kept strictly disabled until
++ * P2-P6 are implemented and explicitly authorized.  No FDE/ICE/MDTP/RPMB
++ * properties are enabled here.
++ */
++
++/dts-v1/;
++
++#include "sm6225-samsung-a235m-a17-cpufreq.dts"
++
++/ {
++	model = "Samsung Galaxy A23 4G (SM-A235M, OpenKeyMint P1)";
++};
++
++&reserved_memory {
++	qseecom_mem: qseecom-region {
++		compatible = "shared-dma-pool";
++		reusable;
++		alloc-ranges = <0x0 0x0 0x0 0xffffffff>;
++		alignment = <0x0 0x00400000>;
++		size = <0x0 0x01400000>;
++	};
++
++	qseecom_ta_mem: qseecom-ta-region {
++		compatible = "shared-dma-pool";
++		reusable;
++		alloc-ranges = <0x0 0x0 0x0 0xffffffff>;
++		alignment = <0x0 0x00400000>;
++		size = <0x0 0x01000000>;
++	};
++};
++
++&soc {
++	/*
++	 * Stock SM-A235M exposes 61800000.qseecom (reg-names = "secapp-region",
++	 * size 0x02100000, contained inside removed_mem @ 0x60000000 + 0x6300000).
++	 * Kept disabled in P1: no driver probe, no SCM/TEE calls.
++	 */
++	qseecom@61800000 {
++		compatible = "qcom,qseecom";
++		reg = <0x0 0x61800000 0x0 0x02100000>;
++		reg-names = "secapp-region";
++		memory-region = <&qseecom_mem>;
++		status = "disabled";
++	};
++};
+-- 
+2.56.1
+
