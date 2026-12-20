@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 env:
-  EXPECTED_TREE: "8ea9bcf7fc0d539a629341384b18aee82555a816"
+  EXPECTED_TREE: "651b3a1ccc92690c4f4bea16686d964c8559d433"
   EXPECTED_P1_DTB_SHA256: "a4a88f6c6fa0de32f210978ded4af9b29e82fd01168d177b7b9676e6f87517d7"
   CCACHE_DIR: ${{ github.workspace }}/.ccache
   CCACHE_MAXSIZE: 4G

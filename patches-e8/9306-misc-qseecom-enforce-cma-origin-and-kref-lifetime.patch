@@ -1,4 +1,4 @@
-From fa0e06f05d1bc6722a7d9311bbc6fcfcf805d542 Mon Sep 17 00:00:00 2001
+From 54b17d9e3008c2575006d64b42c199b0e0c85c29 Mon Sep 17 00:00:00 2001
 From: Khaje Core E8 CI <khaje-core-ci@localhost>
 Date: Sun, 20 Dec 2026 00:27:58 -0600
 Subject: [PATCH] misc: qseecom: enforce CMA buffer origin and kref lifetime
@@ -18,12 +18,12 @@ Complete OpenKeyMint-A23 KM6 offline kernel transport foundation:
 QSEECom DT node remains disabled; CONFIG_QTEE_SHMBRIDGE and
 CONFIG_QCOM_QSEECOM_KM6 default to n.  No ION, no SCM/TEE/RPMB calls.
 ---
- drivers/misc/qseecom_core.c      | 55 ++++++++++++++++++++++++++++----
- include/linux/qseecom_validate.h | 52 ++++++++++++++++++++++++++++++
- 2 files changed, 101 insertions(+), 6 deletions(-)
+ drivers/misc/qseecom_core.c      | 58 ++++++++++++++++++++++++++++----
+ include/linux/qseecom_validate.h | 52 ++++++++++++++++++++++++++++
+ 2 files changed, 103 insertions(+), 7 deletions(-)
 
 diff --git a/drivers/misc/qseecom_core.c b/drivers/misc/qseecom_core.c
-index a74caf008..9a37828c9 100644
+index a74caf008..3ce27f7d0 100644
 --- a/drivers/misc/qseecom_core.c
 +++ b/drivers/misc/qseecom_core.c
 @@ -24,6 +24,7 @@
@@ -189,6 +189,14 @@ index a74caf008..9a37828c9 100644
  	return 0;
  }
  
+@@ -585,5 +628,6 @@ static struct platform_driver qseecom_core_driver = {
+ };
+ module_platform_driver(qseecom_core_driver);
+ 
+-MODULE_DESCRIPTION("Qualcomm QSEECom core char device (OpenKeyMint P5)");
++MODULE_IMPORT_NS(DMA_BUF);
++MODULE_DESCRIPTION("Qualcomm QSEECom core char device (OpenKeyMint P6)");
+ MODULE_LICENSE("GPL");
 diff --git a/include/linux/qseecom_validate.h b/include/linux/qseecom_validate.h
 index a73c2d1a6..ed78a6b05 100644
 --- a/include/linux/qseecom_validate.h
