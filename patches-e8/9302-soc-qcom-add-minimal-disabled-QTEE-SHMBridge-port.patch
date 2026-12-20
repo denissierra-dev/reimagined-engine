@@ -1,0 +1,529 @@
+From 2c7c3c20d12cfb14ae82e6cf9692544dfb89e11b Mon Sep 17 00:00:00 2001
+From: Khaje Core E8 CI <khaje-core-ci@localhost>
+Date: Sat, 19 Dec 2026 23:55:40 -0600
+Subject: [PATCH] soc: qcom: add minimal disabled QTEE SHMBridge port
+ (OpenKeyMint P2)
+
+Add native Linux 6.6 qcom_scm SHMBridge wrappers (SMC MP cmds 0x1c-0x1e)
+and a minimal, hardened drivers/soc/qcom/qtee_shmbridge.c module gated by
+CONFIG_QTEE_SHMBRIDGE (default n).
+
+Hardening over Stock 4.19.157:
+- No early_initcall and no eager 4 MiB allocation at boot
+- No SCM/TEE calls during module init (qtee_shmbridge_enabled stays false)
+- Fail-closed (-EOPNOTSUPP) when disabled; never silently returns 0
+- Strict PAGE_ALIGNED, size > 0, check_add_overflow, perm/VMID mask checks
+- Pre-allocates list entry before TZ create (no handle leak on OOM)
+- Checks handle ownership in bridge_list before TZ delete
+- Uses upstream QCOM_SCM API and GPL-2.0-only licensing (no downstream ion/scm_call2).
+---
+ drivers/firmware/qcom_scm.c            |  98 +++++++++
+ drivers/firmware/qcom_scm.h            |   3 +
+ drivers/soc/qcom/Kconfig               |  14 ++
+ drivers/soc/qcom/Makefile              |   1 +
+ drivers/soc/qcom/qtee_shmbridge.c      | 277 +++++++++++++++++++++++++
+ include/linux/firmware/qcom/qcom_scm.h |   7 +
+ include/soc/qcom/qtee_shmbridge.h      |  34 +++
+ 7 files changed, 434 insertions(+)
+ create mode 100644 drivers/soc/qcom/qtee_shmbridge.c
+ create mode 100644 include/soc/qcom/qtee_shmbridge.h
+
+diff --git a/drivers/firmware/qcom_scm.c b/drivers/firmware/qcom_scm.c
+index b5ada925f..93b70fde2 100644
+--- a/drivers/firmware/qcom_scm.c
++++ b/drivers/firmware/qcom_scm.c
+@@ -790,6 +790,104 @@ int qcom_scm_restore_sec_cfg(u32 device_id, u32 spare)
+ }
+ EXPORT_SYMBOL_GPL(qcom_scm_restore_sec_cfg);
+ 
++bool qcom_scm_shm_bridge_available(void)
++{
++	if (!__scm)
++		return false;
++
++	return __qcom_scm_is_call_available(__scm->dev, QCOM_SCM_SVC_MP,
++					    QCOM_SCM_MP_SHM_BRIDGE_ENABLE) &&
++	       __qcom_scm_is_call_available(__scm->dev, QCOM_SCM_SVC_MP,
++					    QCOM_SCM_MP_SHM_BRIDGE_CREATE) &&
++	       __qcom_scm_is_call_available(__scm->dev, QCOM_SCM_SVC_MP,
++					    QCOM_SCM_MP_SHM_BRIDGE_DELETE);
++}
++EXPORT_SYMBOL_GPL(qcom_scm_shm_bridge_available);
++
++int qcom_scm_shm_bridge_enable(void)
++{
++	struct qcom_scm_desc desc = {
++		.svc = QCOM_SCM_SVC_MP,
++		.cmd = QCOM_SCM_MP_SHM_BRIDGE_ENABLE,
++		.arginfo = QCOM_SCM_ARGS(0),
++		.owner = ARM_SMCCC_OWNER_SIP,
++	};
++	struct qcom_scm_res res = { };
++	int ret;
++
++	if (!__scm)
++		return -ENODEV;
++
++	ret = qcom_scm_call(__scm->dev, &desc, &res);
++	if (ret)
++		return ret;
++	if (res.result[0])
++		return -EOPNOTSUPP;
++
++	return 0;
++}
++EXPORT_SYMBOL_GPL(qcom_scm_shm_bridge_enable);
++
++int qcom_scm_shm_bridge_create(u64 pfn_and_ns_perm, u64 ipfn_and_s_perm,
++			       u64 size_and_flags, u64 ns_vmids, u64 *handle)
++{
++	struct qcom_scm_desc desc = {
++		.svc = QCOM_SCM_SVC_MP,
++		.cmd = QCOM_SCM_MP_SHM_BRIDGE_CREATE,
++		.arginfo = QCOM_SCM_ARGS(4, QCOM_SCM_VAL, QCOM_SCM_VAL,
++					 QCOM_SCM_VAL, QCOM_SCM_VAL),
++		.args[0] = pfn_and_ns_perm,
++		.args[1] = ipfn_and_s_perm,
++		.args[2] = size_and_flags,
++		.args[3] = ns_vmids,
++		.owner = ARM_SMCCC_OWNER_SIP,
++	};
++	struct qcom_scm_res res = { };
++	int ret;
++
++	if (!handle)
++		return -EINVAL;
++	*handle = 0;
++
++	if (!__scm)
++		return -ENODEV;
++
++	ret = qcom_scm_call(__scm->dev, &desc, &res);
++	if (ret)
++		return ret;
++	if (res.result[0])
++		return -EINVAL;
++
++	*handle = res.result[1];
++	return 0;
++}
++EXPORT_SYMBOL_GPL(qcom_scm_shm_bridge_create);
++
++int qcom_scm_shm_bridge_delete(u64 handle)
++{
++	struct qcom_scm_desc desc = {
++		.svc = QCOM_SCM_SVC_MP,
++		.cmd = QCOM_SCM_MP_SHM_BRIDGE_DELETE,
++		.arginfo = QCOM_SCM_ARGS(1, QCOM_SCM_VAL),
++		.args[0] = handle,
++		.owner = ARM_SMCCC_OWNER_SIP,
++	};
++	struct qcom_scm_res res = { };
++	int ret;
++
++	if (!__scm)
++		return -ENODEV;
++
++	ret = qcom_scm_call(__scm->dev, &desc, &res);
++	if (ret)
++		return ret;
++	if (res.result[0])
++		return -EINVAL;
++
++	return 0;
++}
++EXPORT_SYMBOL_GPL(qcom_scm_shm_bridge_delete);
++
+ int qcom_scm_iommu_secure_ptbl_size(u32 spare, size_t *size)
+ {
+ 	struct qcom_scm_desc desc = {
+diff --git a/drivers/firmware/qcom_scm.h b/drivers/firmware/qcom_scm.h
+index 2bbf65442..4831b7201 100644
+--- a/drivers/firmware/qcom_scm.h
++++ b/drivers/firmware/qcom_scm.h
+@@ -111,6 +111,9 @@ extern int scm_legacy_call(struct device *dev, const struct qcom_scm_desc *desc,
+ #define QCOM_SCM_MP_IOMMU_SET_CP_POOL_SIZE	0x05
+ #define QCOM_SCM_MP_VIDEO_VAR			0x08
+ #define QCOM_SCM_MP_ASSIGN			0x16
++#define QCOM_SCM_MP_SHM_BRIDGE_ENABLE		0x1c
++#define QCOM_SCM_MP_SHM_BRIDGE_DELETE		0x1d
++#define QCOM_SCM_MP_SHM_BRIDGE_CREATE		0x1e
+ 
+ #define QCOM_SCM_SVC_OCMEM		0x0f
+ #define QCOM_SCM_OCMEM_LOCK_CMD		0x01
+diff --git a/drivers/soc/qcom/Kconfig b/drivers/soc/qcom/Kconfig
+index 715348869..3b1666b3e 100644
+--- a/drivers/soc/qcom/Kconfig
++++ b/drivers/soc/qcom/Kconfig
+@@ -291,4 +291,18 @@ config QCOM_INLINE_CRYPTO_ENGINE
+ 	tristate
+ 	select QCOM_SCM
+ 
++config QTEE_SHMBRIDGE
++	tristate "Qualcomm QTEE Shared Memory Bridge (experimental, disabled)"
++	depends on QCOM_SCM
++	default n
++	help
++	  Minimal port of the QTI TEE shared memory bridge helper layered on
++	  the upstream Linux 6.6 QCOM_SCM interface.
++
++	  This module performs no SCM/TEE calls and reserves no default
++	  shared buffer at init time.  It stays disabled until explicitly
++	  activated by future audited patches.
++
++	  If unsure, say N.
++
+ endmenu
+diff --git a/drivers/soc/qcom/Makefile b/drivers/soc/qcom/Makefile
+index bbca2e1e5..6ee0706f9 100644
+--- a/drivers/soc/qcom/Makefile
++++ b/drivers/soc/qcom/Makefile
+@@ -32,3 +32,4 @@ obj-$(CONFIG_QCOM_KRYO_L2_ACCESSORS) +=	kryo-l2-accessors.o
+ obj-$(CONFIG_QCOM_ICC_BWMON)	+= icc-bwmon.o
+ qcom_ice-objs			+= ice.o
+ obj-$(CONFIG_QCOM_INLINE_CRYPTO_ENGINE)	+= qcom_ice.o
++obj-$(CONFIG_QTEE_SHMBRIDGE)		+= qtee_shmbridge.o
+diff --git a/drivers/soc/qcom/qtee_shmbridge.c b/drivers/soc/qcom/qtee_shmbridge.c
+new file mode 100644
+index 000000000..a777520c0
+--- /dev/null
++++ b/drivers/soc/qcom/qtee_shmbridge.c
+@@ -0,0 +1,277 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/*
++ * QTI TEE shared memory bridge driver (minimal Linux 6.6 port)
++ *
++ * Copyright (c) 2019,2021, The Linux Foundation. All rights reserved.
++ *
++ * Ported to the upstream Linux 6.6 qcom_scm interface with stricter input
++ * validation, overflow checks, handle ownership checks, rollback on list
++ * insertion failure, and no automatic SCM/TEE calls or eager 4 MiB
++ * allocation at init time.
++ */
++
++#define pr_fmt(fmt) "qtee_shmbridge: " fmt
++
++#include <linux/errno.h>
++#include <linux/list.h>
++#include <linux/mm.h>
++#include <linux/module.h>
++#include <linux/mutex.h>
++#include <linux/overflow.h>
++#include <linux/slab.h>
++
++#include <linux/firmware/qcom/qcom_scm.h>
++#include <soc/qcom/qtee_shmbridge.h>
++
++#define MAXSHMVMS		4
++#define PERM_BITS		3
++#define VM_BITS			16
++#define SHM_NUM_VM_SHIFT	9
++#define SHM_VM_MASK		0xFFFFULL
++#define SHM_PERM_MASK		0x7U
++
++#define UPDATE_NS_VMIDS(ns_vmids, id) \
++	(((u64)(ns_vmids) << VM_BITS) | ((u64)(id) & SHM_VM_MASK))
++
++#define UPDATE_NS_PERMS(ns_perms, perm) \
++	(((u64)(ns_perms) << PERM_BITS) | ((u64)(perm) & SHM_PERM_MASK))
++
++#define UPDATE_PFN_AND_NS_PERM_FLAGS(paddr, ns_perms) \
++	((u64)(paddr) | (ns_perms))
++
++#define UPDATE_IPFN_AND_S_PERM_FLAGS(ipaddr, tz_perm) \
++	((u64)(ipaddr) | (u64)(tz_perm))
++
++#define UPDATE_SIZE_AND_FLAGS(size, destnum) \
++	((u64)(size) | ((u64)(destnum) << SHM_NUM_VM_SHIFT))
++
++struct qtee_shmbridge_entry {
++	struct list_head list;
++	phys_addr_t paddr;
++	size_t size;
++	u64 handle;
++};
++
++static LIST_HEAD(bridge_list);
++static DEFINE_MUTEX(bridge_list_lock);
++static bool qtee_shmbridge_enabled;
++
++/*
++ * OpenKeyMint KM6/P2 keeps SHMBridge strictly inactive until a later audited
++ * patch explicitly authorizes SCM probing.  No SCM call is made at init.
++ */
++bool qtee_shmbridge_is_enabled(void)
++{
++	return READ_ONCE(qtee_shmbridge_enabled);
++}
++EXPORT_SYMBOL_GPL(qtee_shmbridge_is_enabled);
++
++static int qtee_shmbridge_query_nolock(phys_addr_t paddr)
++{
++	struct qtee_shmbridge_entry *entry;
++
++	list_for_each_entry(entry, &bridge_list, list) {
++		if (entry->paddr == paddr)
++			return -EEXIST;
++	}
++	return 0;
++}
++
++static int qtee_shmbridge_check_overlap_nolock(phys_addr_t paddr, size_t size)
++{
++	struct qtee_shmbridge_entry *entry;
++	phys_addr_t end;
++
++	if (check_add_overflow(paddr, size, &end))
++		return -EOVERFLOW;
++
++	list_for_each_entry(entry, &bridge_list, list) {
++		phys_addr_t entry_end = entry->paddr + entry->size;
++
++		if (paddr < entry_end && end > entry->paddr)
++			return -EEXIST;
++	}
++	return 0;
++}
++
++static struct qtee_shmbridge_entry *
++qtee_shmbridge_find_handle_nolock(u64 handle)
++{
++	struct qtee_shmbridge_entry *entry;
++
++	list_for_each_entry(entry, &bridge_list, list) {
++		if (entry->handle == handle)
++			return entry;
++	}
++	return NULL;
++}
++
++int qtee_shmbridge_query(phys_addr_t paddr)
++{
++	int ret;
++
++	mutex_lock(&bridge_list_lock);
++	ret = qtee_shmbridge_query_nolock(paddr);
++	mutex_unlock(&bridge_list_lock);
++
++	return ret;
++}
++EXPORT_SYMBOL_GPL(qtee_shmbridge_query);
++
++int qtee_shmbridge_register(phys_addr_t paddr, size_t size,
++			    const u32 *ns_vmid_list,
++			    const u32 *ns_vm_perm_list,
++			    u32 ns_vmid_num, u32 tz_perm, u64 *handle)
++{
++	struct qtee_shmbridge_entry *entry;
++	phys_addr_t end;
++	u64 ns_perms = 0;
++	u64 ns_vmids = 0;
++	u32 i;
++	int ret;
++
++	if (!handle)
++		return -EINVAL;
++	*handle = 0;
++
++	if (!size || !ns_vmid_list || !ns_vm_perm_list ||
++	    !ns_vmid_num || ns_vmid_num > MAXSHMVMS)
++		return -EINVAL;
++
++	if (!PAGE_ALIGNED(paddr) || !PAGE_ALIGNED(size))
++		return -EINVAL;
++
++	if (check_add_overflow(paddr, size, &end))
++		return -EOVERFLOW;
++
++	if (tz_perm & ~SHM_PERM_MASK)
++		return -EINVAL;
++
++	for (i = 0; i < ns_vmid_num; i++) {
++		if (ns_vm_perm_list[i] & ~SHM_PERM_MASK)
++			return -EINVAL;
++		if (ns_vmid_list[i] > SHM_VM_MASK)
++			return -EINVAL;
++		ns_perms = UPDATE_NS_PERMS(ns_perms, ns_vm_perm_list[i]);
++		ns_vmids = UPDATE_NS_VMIDS(ns_vmids, ns_vmid_list[i]);
++	}
++
++	/* Fail closed when SHMBridge is disabled. */
++	if (!qtee_shmbridge_is_enabled())
++		return -EOPNOTSUPP;
++
++	mutex_lock(&bridge_list_lock);
++	ret = qtee_shmbridge_check_overlap_nolock(paddr, size);
++	if (ret)
++		goto out_unlock;
++
++	entry = kzalloc(sizeof(*entry), GFP_KERNEL);
++	if (!entry) {
++		ret = -ENOMEM;
++		goto out_unlock;
++	}
++
++	ret = qcom_scm_shm_bridge_create(
++		UPDATE_PFN_AND_NS_PERM_FLAGS(paddr, ns_perms),
++		UPDATE_IPFN_AND_S_PERM_FLAGS(paddr, tz_perm),
++		UPDATE_SIZE_AND_FLAGS(size, ns_vmid_num),
++		ns_vmids, handle);
++	if (ret) {
++		kfree(entry);
++		goto out_unlock;
++	}
++
++	entry->paddr = paddr;
++	entry->size = size;
++	entry->handle = *handle;
++	list_add_tail(&entry->list, &bridge_list);
++
++out_unlock:
++	mutex_unlock(&bridge_list_lock);
++	return ret;
++}
++EXPORT_SYMBOL_GPL(qtee_shmbridge_register);
++
++int qtee_shmbridge_deregister(u64 handle)
++{
++	struct qtee_shmbridge_entry *entry;
++	int ret;
++
++	if (!handle)
++		return -EINVAL;
++
++	if (!qtee_shmbridge_is_enabled())
++		return -EOPNOTSUPP;
++
++	mutex_lock(&bridge_list_lock);
++	entry = qtee_shmbridge_find_handle_nolock(handle);
++	if (!entry) {
++		ret = -ENOENT;
++		goto out_unlock;
++	}
++
++	ret = qcom_scm_shm_bridge_delete(handle);
++	if (ret)
++		goto out_unlock;
++
++	list_del(&entry->list);
++	kfree(entry);
++
++out_unlock:
++	mutex_unlock(&bridge_list_lock);
++	return ret;
++}
++EXPORT_SYMBOL_GPL(qtee_shmbridge_deregister);
++
++/*
++ * Default 4 MiB bridge allocation is intentionally deferred in P2 so no RAM
++ * is consumed and no SCM calls occur while QSEECom remains disabled.
++ */
++int qtee_shmbridge_allocate_shm(size_t size, struct qtee_shm *shm)
++{
++	if (!size || !shm)
++		return -EINVAL;
++
++	shm->paddr = 0;
++	shm->vaddr = NULL;
++	shm->size = 0;
++	return -EOPNOTSUPP;
++}
++EXPORT_SYMBOL_GPL(qtee_shmbridge_allocate_shm);
++
++void qtee_shmbridge_free_shm(struct qtee_shm *shm)
++{
++	if (!shm)
++		return;
++
++	shm->paddr = 0;
++	shm->vaddr = NULL;
++	shm->size = 0;
++}
++EXPORT_SYMBOL_GPL(qtee_shmbridge_free_shm);
++
++static int __init qtee_shmbridge_init(void)
++{
++	WRITE_ONCE(qtee_shmbridge_enabled, false);
++	pr_info("loaded in disabled mode (no SCM/TEE calls performed)\n");
++	return 0;
++}
++
++static void __exit qtee_shmbridge_exit(void)
++{
++	struct qtee_shmbridge_entry *entry, *tmp;
++
++	mutex_lock(&bridge_list_lock);
++	list_for_each_entry_safe(entry, tmp, &bridge_list, list) {
++		list_del(&entry->list);
++		kfree(entry);
++	}
++	WRITE_ONCE(qtee_shmbridge_enabled, false);
++	mutex_unlock(&bridge_list_lock);
++}
++
++module_init(qtee_shmbridge_init);
++module_exit(qtee_shmbridge_exit);
++
++MODULE_DESCRIPTION("Qualcomm QTEE Shared Memory Bridge (minimal disabled port)");
++MODULE_LICENSE("GPL");
+diff --git a/include/linux/firmware/qcom/qcom_scm.h b/include/linux/firmware/qcom/qcom_scm.h
+index 0c091a3f6..276aa6155 100644
+--- a/include/linux/firmware/qcom/qcom_scm.h
++++ b/include/linux/firmware/qcom/qcom_scm.h
+@@ -98,6 +98,13 @@ extern int qcom_scm_assign_mem(phys_addr_t mem_addr, size_t mem_sz,
+ 			       const struct qcom_scm_vmperm *newvm,
+ 			       unsigned int dest_cnt);
+ 
++extern bool qcom_scm_shm_bridge_available(void);
++extern int qcom_scm_shm_bridge_enable(void);
++extern int qcom_scm_shm_bridge_create(u64 pfn_and_ns_perm, u64 ipfn_and_s_perm,
++				      u64 size_and_flags, u64 ns_vmids,
++				      u64 *handle);
++extern int qcom_scm_shm_bridge_delete(u64 handle);
++
+ extern bool qcom_scm_ocmem_lock_available(void);
+ extern int qcom_scm_ocmem_lock(enum qcom_scm_ocmem_client id, u32 offset,
+ 			       u32 size, u32 mode);
+diff --git a/include/soc/qcom/qtee_shmbridge.h b/include/soc/qcom/qtee_shmbridge.h
+new file mode 100644
+index 000000000..56e785e29
+--- /dev/null
++++ b/include/soc/qcom/qtee_shmbridge.h
+@@ -0,0 +1,34 @@
++/* SPDX-License-Identifier: GPL-2.0-only */
++/*
++ * Copyright (c) 2019, The Linux Foundation. All rights reserved.
++ */
++
++#ifndef __QTEE_SHMBRIDGE_H__
++#define __QTEE_SHMBRIDGE_H__
++
++#include <linux/types.h>
++#include <linux/firmware/qcom/qcom_scm.h>
++
++/**
++ * struct qtee_shm - info of shared memory allocated from the default bridge
++ * @paddr: physical address of the shm allocated from the default bridge
++ * @vaddr: virtual address of the shm
++ * @size: size of the shm
++ */
++struct qtee_shm {
++	phys_addr_t paddr;
++	void *vaddr;
++	size_t size;
++};
++
++bool qtee_shmbridge_is_enabled(void);
++int qtee_shmbridge_query(phys_addr_t paddr);
++int qtee_shmbridge_register(phys_addr_t paddr, size_t size,
++			    const u32 *ns_vmid_list,
++			    const u32 *ns_vm_perm_list,
++			    u32 ns_vmid_num, u32 tz_perm, u64 *handle);
++int qtee_shmbridge_deregister(u64 handle);
++int qtee_shmbridge_allocate_shm(size_t size, struct qtee_shm *shm);
++void qtee_shmbridge_free_shm(struct qtee_shm *shm);
++
++#endif /* __QTEE_SHMBRIDGE_H__ */
+-- 
+2.56.1
+
