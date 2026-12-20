@@ -58,11 +58,11 @@ jobs:
           make O=/tmp/build-p4 ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- \
             INSTALL_HDR_PATH=/tmp/uapi-arm64 headers_install
           cat > /tmp/test_p3_p4.c <<'C'
-          #include <errno.h>
           #include <stddef.h>
-          #include <stdint.h>
           #ifndef TEST_ARM64_NO_LIBC
           #include <assert.h>
+          #include <errno.h>
+          #include <stdint.h>
           #include <stdio.h>
           #endif
           #include <linux/qseecom.h>
