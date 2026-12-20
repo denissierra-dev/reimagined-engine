@@ -1,0 +1,630 @@
+From 9ddb348b4eb24f87636f63be9d20e08bfbbef6eb Mon Sep 17 00:00:00 2001
+From: Khaje Core E8 CI <khaje-core-ci@localhost>
+Date: Sun, 20 Dec 2026 00:21:36 -0600
+Subject: [PATCH] misc: qseecom: add validated core ioctl handlers and PA/IOVA
+ checks (OpenKeyMint P5)
+
+Add pure shared validation helpers in include/linux/qseecom_validate.h
+(reused verbatim by offline host unit tests) and wire up strict input
+validation in drivers/misc/qseecom_core.c for LOAD/UNLOAD_APP,
+APP_LOADED_QUERY, SET_MEM_PARAM, GET_QSEOS_VERSION, SEND_CMD,
+SEND_MODFD_CMD{,_64}, and listener ioctls.
+
+Hardening added in P5:
+- Explicitly separates phys_addr_t (sg_phys) from dma_addr_t/IOVA
+  (sg_dma_address) and validates BOTH against the 32-bit address limit
+- Validates sg_page(), sg->length, and sg_dma_len() before mapping
+- Adds rw_semaphore + removing flag so unbind/remove safely rejects new
+  opens/ioctls (-ENODEV) and unbinds active shared buffers
+- All validated ioctls fail closed with -EOPNOTSUPP (no SCM/TEE/RPMB calls)
+- Rejects path traversal, missing NUL termination, overflow, and legacy ioctls.
+---
+ drivers/misc/qseecom_core.c      | 308 ++++++++++++++++++++++++-------
+ include/linux/qseecom_validate.h | 129 +++++++++++++
+ 2 files changed, 375 insertions(+), 62 deletions(-)
+ create mode 100644 include/linux/qseecom_validate.h
+
+diff --git a/drivers/misc/qseecom_core.c b/drivers/misc/qseecom_core.c
+index 007475f6f..a74caf008 100644
+--- a/drivers/misc/qseecom_core.c
++++ b/drivers/misc/qseecom_core.c
+@@ -1,17 +1,18 @@
+ // SPDX-License-Identifier: GPL-2.0-only
+ /*
+  * QTI Secure Execution Environment Communicator (QSEECOM) core driver
+- * (minimal Linux 6.6 P4 foundation for OpenKeyMint-A23)
++ * (minimal Linux 6.6 P4+P5 foundation for OpenKeyMint-A23)
+  *
+  * Copyright (c) 2012-2021, The Linux Foundation. All rights reserved.
+  *
+- * Scope (P4): platform probe/remove, /dev/qseecom char device lifecycle,
+- * client handle tracking, strict upstream DMA-BUF/iosys_map helpers with
+- * full-range 32-bit DMA validation, and fail-closed ioctl allowlist.
++ * Scope (P5): adds validated ioctl handlers for LOAD/UNLOAD_APP,
++ * APP_LOADED_QUERY, SET_MEM_PARAM, GET_QSEOS_VERSION, SEND_CMD,
++ * SEND_MODFD_CMD{,_64}, and listeners using shared pure validation helpers
++ * in include/linux/qseecom_validate.h.  Strictly distinguishes phys_addr_t
++ * (sg_phys) from dma_addr_t/IOVA (sg_dma_address) and validates both.
+  *
+- * No ION dependency, no automatic SCM/TEE calls, no RPMB access.  All 14
+- * core P3 ioctls return -EOPNOTSUPP in P4 (execution deferred to P5); all
+- * other ioctls return -ENOTTY.
++ * No ION dependency, no SCM/TEE calls, no RPMB access.  Every validated
++ * ioctl fails closed with -EOPNOTSUPP until later authorized patches.
+  */
+ 
+ #define pr_fmt(fmt) "qseecom_core: " fmt
+@@ -29,10 +30,12 @@
+ #include <linux/mutex.h>
+ #include <linux/of.h>
+ #include <linux/of_reserved_mem.h>
+-#include <linux/overflow.h>
+ #include <linux/platform_device.h>
++#include <linux/qseecom_validate.h>
++#include <linux/rwsem.h>
+ #include <linux/scatterlist.h>
+ #include <linux/slab.h>
++#include <linux/uaccess.h>
+ #include <uapi/linux/qseecom.h>
+ 
+ #define QSEECOM_DEV_NAME	"qseecom"
+@@ -43,7 +46,8 @@ struct qseecom_dmabuf_ctx {
+ 	struct dma_buf_attachment *attach;
+ 	struct sg_table *sgt;
+ 	struct iosys_map map;
+-	dma_addr_t dma_addr;
++	phys_addr_t phys_addr;	/* Real PA for QSEE/TZ (sg_phys) */
++	dma_addr_t dma_addr;	/* Device DMA/IOVA address (sg_dma_address) */
+ 	size_t size;
+ 	bool vmap_active;
+ };
+@@ -54,9 +58,11 @@ struct qseecom_core_dev {
+ 	struct cdev cdev;
+ 	struct class *class;
+ 	struct device *chrdev;
++	struct rw_semaphore dev_lock;
+ 	struct mutex clients_lock;
+ 	struct list_head clients;
+ 	u32 client_count;
++	bool removing;
+ 	bool rmem_initialized;
+ };
+ 
+@@ -68,24 +74,6 @@ struct qseecom_client_handle {
+ 	bool sb_bound;
+ };
+ 
+-/*
+- * Check that [addr, addr + size) does not overflow and fits entirely within
+- * the 32-bit DMA window required by qseecom_region / qseecom_ta_region.
+- */
+-static int qseecom_check_dma32_range(dma_addr_t addr, size_t size)
+-{
+-	u64 end;
+-
+-	if (!size)
+-		return -EINVAL;
+-	if (check_add_overflow((u64)addr, (u64)size, &end))
+-		return -EOVERFLOW;
+-	if (end > ((u64)DMA_BIT_MASK(32) + 1ULL))
+-		return -ERANGE;
+-
+-	return 0;
+-}
+-
+ static void qseecom_dmabuf_unmap(struct qseecom_dmabuf_ctx *ctx)
+ {
+ 	if (!ctx || !ctx->dmabuf)
+@@ -107,6 +95,7 @@ static void qseecom_dmabuf_unmap(struct qseecom_dmabuf_ctx *ctx)
+ 	}
+ 	dma_buf_put(ctx->dmabuf);
+ 	ctx->dmabuf = NULL;
++	ctx->phys_addr = 0;
+ 	ctx->dma_addr = 0;
+ 	ctx->size = 0;
+ }
+@@ -115,9 +104,9 @@ int qseecom_dmabuf_map(struct qseecom_core_dev *qdev, int fd, size_t size,
+ 		       struct qseecom_dmabuf_ctx *ctx);
+ 
+ /*
+- * Map a contiguous DMA-BUF fd into @qdev enforcing page alignment,
+- * minimum buffer length, single-segment contiguity, and full 32-bit DMA
+- * addressability.  Exported for reuse by P5.
++ * Map a contiguous DMA-BUF fd into @qdev.  Explicitly extracts and validates
++ * BOTH phys_addr (via sg_phys, never assuming it equals IOVA) and dma_addr
++ * (via sg_dma_address) against the 32-bit address limit.
+  */
+ int qseecom_dmabuf_map(struct qseecom_core_dev *qdev, int fd, size_t size,
+ 		       struct qseecom_dmabuf_ctx *ctx)
+@@ -126,6 +115,7 @@ int qseecom_dmabuf_map(struct qseecom_core_dev *qdev, int fd, size_t size,
+ 	struct dma_buf *dmabuf;
+ 	struct dma_buf_attachment *attach;
+ 	struct sg_table *sgt;
++	phys_addr_t phys_addr;
+ 	dma_addr_t dma_addr;
+ 	int ret;
+ 
+@@ -161,19 +151,26 @@ int qseecom_dmabuf_map(struct qseecom_core_dev *qdev, int fd, size_t size,
+ 	}
+ 
+ 	sg = sgt->sgl;
+-	dma_addr = sg_dma_address(sg);
+-	if (sg_dma_len(sg) < size) {
++	if (!sg_page(sg) || sg->length < size || sg_dma_len(sg) < size) {
+ 		ret = -EINVAL;
+ 		goto err_unmap;
+ 	}
+ 
+-	ret = qseecom_check_dma32_range(dma_addr, size);
++	phys_addr = sg_phys(sg);
++	dma_addr = sg_dma_address(sg);
++
++	ret = qseecom_check_addr32_range((u64)phys_addr, (u64)size);
++	if (ret)
++		goto err_unmap;
++
++	ret = qseecom_check_addr32_range((u64)dma_addr, (u64)size);
+ 	if (ret)
+ 		goto err_unmap;
+ 
+ 	ctx->dmabuf = dmabuf;
+ 	ctx->attach = attach;
+ 	ctx->sgt = sgt;
++	ctx->phys_addr = phys_addr;
+ 	ctx->dma_addr = dma_addr;
+ 	ctx->size = size;
+ 	return 0;
+@@ -199,6 +196,11 @@ static int qseecom_core_open(struct inode *inode, struct file *file)
+ 		return -ENOMEM;
+ 
+ 	mutex_lock(&qdev->clients_lock);
++	if (qdev->removing) {
++		mutex_unlock(&qdev->clients_lock);
++		kfree(client);
++		return -ENODEV;
++	}
+ 	if (qdev->client_count >= QSEECOM_MAX_CLIENTS) {
+ 		mutex_unlock(&qdev->clients_lock);
+ 		kfree(client);
+@@ -243,42 +245,211 @@ static int qseecom_core_release(struct inode *inode, struct file *file)
+ 	return 0;
+ }
+ 
++static int qseecom_handle_load_app(void __user *argp)
++{
++	struct qseecom_load_img_req req;
++	int ret;
++
++	if (!argp || copy_from_user(&req, argp, sizeof(req)))
++		return -EFAULT;
++
++	ret = qseecom_validate_load_img_req(req.mdt_len, req.img_len,
++					    req.ifd_data_fd, req.img_name,
++					    sizeof(req.img_name));
++	if (ret)
++		return ret;
++
++	/* Fail closed: no TA loading or SCM calls in P5. */
++	return -EOPNOTSUPP;
++}
++
++static int qseecom_handle_app_query(void __user *argp)
++{
++	struct qseecom_qseos_app_load_query req;
++	int ret;
++
++	if (!argp || copy_from_user(&req, argp, sizeof(req)))
++		return -EFAULT;
++
++	ret = qseecom_validate_app_name(req.app_name, sizeof(req.app_name));
++	if (ret)
++		return ret;
++
++	return -EOPNOTSUPP;
++}
++
++static int qseecom_handle_set_mem_param(void __user *argp)
++{
++	struct qseecom_set_sb_mem_param_req req;
++
++	if (!argp || copy_from_user(&req, argp, sizeof(req)))
++		return -EFAULT;
++
++	if (req.ifd_data_fd < 0 || !req.virt_sb_base || !req.sb_len ||
++	    (req.sb_len & QSEECOM_PAGE_MASK_4K) ||
++	    req.sb_len > QSEECOM_MAX_SB_LEN)
++		return -EINVAL;
++
++	return -EOPNOTSUPP;
++}
++
++static int qseecom_handle_send_cmd(void __user *argp)
++{
++	struct qseecom_send_cmd_req req;
++	int ret;
++
++	if (!argp || copy_from_user(&req, argp, sizeof(req)))
++		return -EFAULT;
++
++	if (!req.cmd_req_buf || !req.resp_buf)
++		return -EFAULT;
++
++	ret = qseecom_validate_cmd_lens(req.cmd_req_len, req.resp_len,
++					QSEECOM_MAX_CMD_LEN);
++	if (ret)
++		return ret;
++
++	return -EOPNOTSUPP;
++}
++
++static int qseecom_handle_send_modfd_cmd(void __user *argp, u32 addr_width)
++{
++	struct qseecom_send_modfd_cmd_req req;
++	u32 i;
++	int ret;
++
++	if (!argp || copy_from_user(&req, argp, sizeof(req)))
++		return -EFAULT;
++
++	if (!req.cmd_req_buf || !req.resp_buf)
++		return -EFAULT;
++
++	ret = qseecom_validate_cmd_lens(req.cmd_req_len, req.resp_len,
++					QSEECOM_MAX_CMD_LEN);
++	if (ret)
++		return ret;
++
++	for (i = 0; i < MAX_ION_FD; i++) {
++		ret = qseecom_validate_modfd_entry(req.ifd_data[i].fd,
++						   req.ifd_data[i].cmd_buf_offset,
++						   req.cmd_req_len, addr_width);
++		if (ret)
++			return ret;
++	}
++
++	return -EOPNOTSUPP;
++}
++
++static int qseecom_handle_register_listener(void __user *argp)
++{
++	struct qseecom_register_listener_req req;
++	int ret;
++
++	if (!argp || copy_from_user(&req, argp, sizeof(req)))
++		return -EFAULT;
++
++	if (!req.virt_sb_base)
++		return -EFAULT;
++
++	ret = qseecom_validate_listener_req(req.listener_id, req.ifd_data_fd,
++					    req.sb_size);
++	if (ret)
++		return ret;
++
++	return -EOPNOTSUPP;
++}
++
++static int qseecom_handle_send_modfd_resp(void __user *argp, u32 addr_width)
++{
++	struct qseecom_send_modfd_listener_resp req;
++	u32 i;
++	int ret;
++
++	if (!argp || copy_from_user(&req, argp, sizeof(req)))
++		return -EFAULT;
++
++	if (!req.resp_buf_ptr)
++		return -EFAULT;
++
++	if (!req.resp_len || req.resp_len > QSEECOM_MAX_CMD_LEN)
++		return -EINVAL;
++
++	for (i = 0; i < MAX_ION_FD; i++) {
++		ret = qseecom_validate_modfd_entry(req.ifd_data[i].fd,
++						   req.ifd_data[i].cmd_buf_offset,
++						   req.resp_len, addr_width);
++		if (ret)
++			return ret;
++	}
++
++	return -EOPNOTSUPP;
++}
++
+ static long qseecom_core_ioctl(struct file *file, unsigned int cmd,
+ 			       unsigned long arg)
+ {
+ 	struct qseecom_client_handle *client = file->private_data;
++	struct qseecom_core_dev *qdev;
++	void __user *argp = (void __user *)arg;
++	long ret;
+ 
+ 	if (!client || !client->qdev)
+ 		return -EINVAL;
+ 
+-	/*
+-	 * Strict allowlist matching P3 core UAPI.  P4 performs no TEE/SCM
+-	 * execution: valid core ioctls fail closed with -EOPNOTSUPP while
+-	 * invalid user pointers fail with -EFAULT and all other commands
+-	 * (including excluded legacy FDE/ICE/MDTP ioctls) return -ENOTTY.
+-	 */
++	qdev = client->qdev;
++	if (!down_read_trylock(&qdev->dev_lock))
++		return -ENODEV;
++
++	if (qdev->removing) {
++		ret = -ENODEV;
++		goto out_unlock;
++	}
++
+ 	switch (cmd) {
+-	case QSEECOM_IOCTL_UNREGISTER_LISTENER_REQ:
+-	case QSEECOM_IOCTL_RECEIVE_REQ:
+-	case QSEECOM_IOCTL_SEND_RESP_REQ:
+-	case QSEECOM_IOCTL_UNLOAD_APP_REQ:
+-		return -EOPNOTSUPP;
+-	case QSEECOM_IOCTL_REGISTER_LISTENER_REQ:
+-	case QSEECOM_IOCTL_SEND_CMD_REQ:
+-	case QSEECOM_IOCTL_SEND_MODFD_CMD_REQ:
+ 	case QSEECOM_IOCTL_LOAD_APP_REQ:
++		ret = qseecom_handle_load_app(argp);
++		break;
++	case QSEECOM_IOCTL_APP_LOADED_QUERY_REQ:
++		ret = qseecom_handle_app_query(argp);
++		break;
+ 	case QSEECOM_IOCTL_SET_MEM_PARAM_REQ:
++		ret = qseecom_handle_set_mem_param(argp);
++		break;
+ 	case QSEECOM_IOCTL_GET_QSEOS_VERSION_REQ:
+-	case QSEECOM_IOCTL_APP_LOADED_QUERY_REQ:
+-	case QSEECOM_IOCTL_SEND_MODFD_RESP:
++		ret = argp ? -EOPNOTSUPP : -EFAULT;
++		break;
++	case QSEECOM_IOCTL_SEND_CMD_REQ:
++		ret = qseecom_handle_send_cmd(argp);
++		break;
++	case QSEECOM_IOCTL_SEND_MODFD_CMD_REQ:
++		ret = qseecom_handle_send_modfd_cmd(argp, 4U);
++		break;
+ 	case QSEECOM_IOCTL_SEND_MODFD_CMD_64_REQ:
++		ret = qseecom_handle_send_modfd_cmd(argp, 8U);
++		break;
++	case QSEECOM_IOCTL_REGISTER_LISTENER_REQ:
++		ret = qseecom_handle_register_listener(argp);
++		break;
++	case QSEECOM_IOCTL_SEND_MODFD_RESP:
++		ret = qseecom_handle_send_modfd_resp(argp, 4U);
++		break;
+ 	case QSEECOM_IOCTL_SEND_MODFD_RESP_64:
+-		if (!arg)
+-			return -EFAULT;
+-		return -EOPNOTSUPP;
++		ret = qseecom_handle_send_modfd_resp(argp, 8U);
++		break;
++	case QSEECOM_IOCTL_UNREGISTER_LISTENER_REQ:
++	case QSEECOM_IOCTL_RECEIVE_REQ:
++	case QSEECOM_IOCTL_SEND_RESP_REQ:
++	case QSEECOM_IOCTL_UNLOAD_APP_REQ:
++		ret = -EOPNOTSUPP;
++		break;
+ 	default:
+-		return -ENOTTY;
++		ret = -ENOTTY;
++		break;
+ 	}
++
++out_unlock:
++	up_read(&qdev->dev_lock);
++	return ret;
+ }
+ 
+ static const struct file_operations qseecom_core_fops = {
+@@ -299,10 +470,10 @@ static int qseecom_core_probe(struct platform_device *pdev)
+ 		return -ENOMEM;
+ 
+ 	qdev->dev = &pdev->dev;
++	init_rwsem(&qdev->dev_lock);
+ 	mutex_init(&qdev->clients_lock);
+ 	INIT_LIST_HEAD(&qdev->clients);
+ 
+-	/* Require dedicated 32-bit DMA mask matching P1 CMA pools. */
+ 	ret = dma_set_mask_and_coherent(qdev->dev, DMA_BIT_MASK(32));
+ 	if (ret) {
+ 		dev_err(qdev->dev, "failed to set 32-bit DMA mask: %d\n", ret);
+@@ -342,7 +513,7 @@ static int qseecom_core_probe(struct platform_device *pdev)
+ 	}
+ 
+ 	platform_set_drvdata(pdev, qdev);
+-	dev_info(qdev->dev, "core foundation probed (P4 fail-closed mode)\n");
++	dev_info(qdev->dev, "core foundation probed (P5 fail-closed mode)\n");
+ 	return 0;
+ 
+ err_class:
+@@ -360,10 +531,29 @@ static int qseecom_core_probe(struct platform_device *pdev)
+ static int qseecom_core_remove(struct platform_device *pdev)
+ {
+ 	struct qseecom_core_dev *qdev = platform_get_drvdata(pdev);
++	struct qseecom_client_handle *client;
+ 
+ 	if (!qdev)
+ 		return 0;
+ 
++	/* Block new opens/ioctls before tearing down device resources. */
++	down_write(&qdev->dev_lock);
++	mutex_lock(&qdev->clients_lock);
++	qdev->removing = true;
++	list_for_each_entry(client, &qdev->clients, list) {
++		mutex_lock(&client->lock);
++		if (client->sb_bound) {
++			qseecom_dmabuf_unmap(&client->sb);
++			client->sb_bound = false;
++		}
++		mutex_unlock(&client->lock);
++	}
++	if (!list_empty(&qdev->clients))
++		dev_warn(qdev->dev, "removed with %u active clients\n",
++			 qdev->client_count);
++	mutex_unlock(&qdev->clients_lock);
++	up_write(&qdev->dev_lock);
++
+ 	if (qdev->chrdev)
+ 		device_destroy(qdev->class, qdev->devno);
+ 	if (qdev->class)
+@@ -375,13 +565,7 @@ static int qseecom_core_remove(struct platform_device *pdev)
+ 		qdev->rmem_initialized = false;
+ 	}
+ 
+-	mutex_lock(&qdev->clients_lock);
+-	if (!list_empty(&qdev->clients))
+-		dev_warn(qdev->dev, "removed with %u active clients\n",
+-			 qdev->client_count);
+-	mutex_unlock(&qdev->clients_lock);
+ 	mutex_destroy(&qdev->clients_lock);
+-
+ 	return 0;
+ }
+ 
+@@ -401,5 +585,5 @@ static struct platform_driver qseecom_core_driver = {
+ };
+ module_platform_driver(qseecom_core_driver);
+ 
+-MODULE_DESCRIPTION("Qualcomm QSEECom core char device (OpenKeyMint P4)");
++MODULE_DESCRIPTION("Qualcomm QSEECom core char device (OpenKeyMint P5)");
+ MODULE_LICENSE("GPL");
+diff --git a/include/linux/qseecom_validate.h b/include/linux/qseecom_validate.h
+new file mode 100644
+index 000000000..a73c2d1a6
+--- /dev/null
++++ b/include/linux/qseecom_validate.h
+@@ -0,0 +1,129 @@
++/* SPDX-License-Identifier: GPL-2.0-only */
++/*
++ * Pure validation helpers for OpenKeyMint-A23 KM6 QSEECom (P5).
++ *
++ * Shared verbatim between drivers/misc/qseecom_core.c and offline host/CI
++ * unit tests.  Contains zero kernel-only or libc dependencies so production
++ * validation logic is exercised directly without reimplementation.
++ */
++
++#ifndef _LINUX_QSEECOM_VALIDATE_H_
++#define _LINUX_QSEECOM_VALIDATE_H_
++
++#include <linux/types.h>
++
++#define QSEECOM_ADDR32_LIMIT	0x100000000ULL
++#define QSEECOM_MAX_CMD_LEN	(16U * 1024U * 1024U)
++#define QSEECOM_MAX_IMG_LEN	(16U * 1024U * 1024U) /* matches qseecom_ta_region */
++#define QSEECOM_MAX_SB_LEN	(20U * 1024U * 1024U) /* matches qseecom_region */
++#define QSEECOM_PAGE_MASK_4K	0xfffU
++
++#ifdef __KERNEL__
++#include <linux/errno.h>
++#else
++#include <errno.h>
++#include <stdbool.h>
++#endif
++
++static inline int qseecom_check_addr32_range(__u64 addr, __u64 size)
++{
++	__u64 end;
++
++	if (!size)
++		return -EINVAL;
++	if (__builtin_add_overflow(addr, size, &end))
++		return -EOVERFLOW;
++	if (end > QSEECOM_ADDR32_LIMIT)
++		return -ERANGE;
++
++	return 0;
++}
++
++static inline int qseecom_validate_cmd_lens(__u32 cmd_len, __u32 resp_len,
++					    __u32 max_len)
++{
++	if (!cmd_len || !resp_len)
++		return -EINVAL;
++	if (cmd_len > max_len || resp_len > max_len)
++		return -EINVAL;
++	if (cmd_len > max_len - resp_len)
++		return -EOVERFLOW;
++
++	return 0;
++}
++
++static inline int qseecom_validate_modfd_entry(__s32 fd, __u32 offset,
++					       __u32 buf_len, __u32 addr_width)
++{
++	__u32 end;
++
++	/* Unused slot convention: negative fd with zero offset. */
++	if (fd < 0)
++		return offset ? -EINVAL : 0;
++
++	if (addr_width != 4U && addr_width != 8U)
++		return -EINVAL;
++	if (!buf_len)
++		return -EINVAL;
++	if (__builtin_add_overflow(offset, addr_width, &end))
++		return -EOVERFLOW;
++	if (end > buf_len)
++		return -EINVAL;
++
++	return 0;
++}
++
++static inline int qseecom_validate_app_name(const char *name, __u32 max_len)
++{
++	__u32 i;
++	bool nul_found = false;
++
++	if (!name || !max_len)
++		return -EINVAL;
++	if (name[0] == '\0')
++		return -EINVAL;
++
++	for (i = 0; i < max_len; i++) {
++		char c = name[i];
++
++		if (c == '\0') {
++			nul_found = true;
++			break;
++		}
++		if (c == '/' || c == '\\')
++			return -EINVAL;
++		if (c == '.' && i + 1 < max_len && name[i + 1] == '.')
++			return -EINVAL;
++	}
++
++	return nul_found ? 0 : -ENAMETOOLONG;
++}
++
++static inline int qseecom_validate_load_img_req(__u32 mdt_len, __u32 img_len,
++						__s32 fd, const char *name,
++						__u32 name_max)
++{
++	if (fd < 0)
++		return -EINVAL;
++	if (!mdt_len || !img_len || mdt_len > img_len)
++		return -EINVAL;
++	if (img_len > QSEECOM_MAX_IMG_LEN)
++		return -EINVAL;
++
++	return qseecom_validate_app_name(name, name_max);
++}
++
++static inline int qseecom_validate_listener_req(__u32 listener_id, __s32 fd,
++						__u32 sb_size)
++{
++	if (!listener_id || fd < 0 || !sb_size)
++		return -EINVAL;
++	if (sb_size & QSEECOM_PAGE_MASK_4K)
++		return -EINVAL;
++	if (sb_size > QSEECOM_MAX_SB_LEN)
++		return -EINVAL;
++
++	return 0;
++}
++
++#endif /* _LINUX_QSEECOM_VALIDATE_H_ */
+-- 
+2.56.1
+
