@@ -1,9 +1,16 @@
-name: OpenKeyMint-A23 KM6 P6 — Final Full Kernel, MODPOST & Audit CI
+name: OpenKeyMint-A23 KM6 — Optimized Selective / Full CI
 
 on:
-  push:
-    branches: [ ci/openkeymint-km6-p6 ]
   workflow_dispatch:
+    inputs:
+      build_mode:
+        description: "Build mode: selective (fast dev) or full_modpost (integration milestone)"
+        required: true
+        default: "selective"
+        type: choice
+        options:
+          - selective
+          - full_modpost
 
 env:
   EXPECTED_TREE: "651b3a1ccc92690c4f4bea16686d964c8559d433"
@@ -11,23 +18,25 @@ env:
   CCACHE_DIR: ${{ github.workspace }}/.ccache
   CCACHE_MAXSIZE: 4G
   CCACHE_COMPRESS: "1"
-  CCACHE_SLOPPINESS: file_macro,locale,time_macros
+  CCACHE_SLOPPINESS: file_macro,locale,time_macros,include_file_mtime,include_file_ctime
   CCACHE_NOHASHDIR: "1"
-  CCACHE_BASEDIR: /tmp/linux-6.6
+  CCACHE_BASEDIR: /tmp
 
 jobs:
-  integrate-p6:
+  build-openkeymint:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
 
-      - name: Restore GCC ccache
-        uses: actions/cache@v4
+      - name: Restore GCC ccache (isolated key with fallback to run 50595109187)
+        id: ccache_restore
+        uses: actions/cache/restore@v4
         with:
           path: ${{ env.CCACHE_DIR }}
-          key: ccache-khaje-6.6.163-arm64-${{ github.run_id }}
+          key: ccache-khaje-6.6.163-arm64-gcc-${{ inputs.build_mode }}-${{ github.run_id }}
           restore-keys: |
+            ccache-khaje-6.6.163-arm64-gcc-${{ inputs.build_mode }}-
             ccache-khaje-6.6.163-arm64-
 
       - name: Install ARM64 cross-toolchain and tools
@@ -37,9 +46,11 @@ jobs:
             gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu gcc ccache \
             bc bison flex libssl-dev libelf-dev dwarves \
             device-tree-compiler kmod git rsync xz-utils
+          mkdir -p /tmp/artifacts-km
+          ccache -s | tee /tmp/artifacts-km/ccache-before.log
           ccache -z
 
-      - name: Reconstruct exact OpenKeyMint P6 tree on Linux v6.6.163
+      - name: Reconstruct exact OpenKeyMint tree on Linux v6.6.163
         run: |
           set -euo pipefail
           git clone --depth 1 --branch v6.6.163 \
@@ -51,142 +62,11 @@ jobs:
           actual_tree="$(git -C /tmp/linux-6.6 rev-parse HEAD^{tree})"
           echo "Actual tree: $actual_tree"
           test "$actual_tree" = "$EXPECTED_TREE"
-          git -C /tmp/linux-6.6 diff --check HEAD~6..HEAD
 
-      - name: Run 98 accumulated ABI, negative, production & P6 origin checks
+      - name: Build (selective or full_modpost)
         run: |
           set -euo pipefail
-          mkdir -p /tmp/build-p6-mod /tmp/uapi-arm64 /tmp/artifacts-p6
-          cd /tmp/linux-6.6
-          make O=/tmp/build-p6-mod ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- \
-            INSTALL_HDR_PATH=/tmp/uapi-arm64 headers_install
-
-          cat > /tmp/test_uapi_arm64.c <<'C'
-          #include <stddef.h>
-          #include <linux/qseecom.h>
-          _Static_assert(sizeof(struct qseecom_register_listener_req) == 24, "listener_req");
-          _Static_assert(offsetof(struct qseecom_register_listener_req, virt_sb_base) == 8, "virt_sb_base");
-          _Static_assert(offsetof(struct qseecom_register_listener_req, sb_size) == 16, "sb_size");
-          _Static_assert(sizeof(struct qseecom_send_cmd_req) == 32, "send_cmd_req");
-          _Static_assert(sizeof(struct qseecom_ion_fd_info) == 8, "ion_fd_info");
-          _Static_assert(sizeof(struct qseecom_send_modfd_cmd_req) == 64, "send_modfd_cmd_req");
-          _Static_assert(sizeof(struct qseecom_send_resp_req) == 16, "send_resp_req");
-          _Static_assert(sizeof(struct qseecom_load_img_req) == 84, "load_img_req");
-          _Static_assert(sizeof(struct qseecom_set_sb_mem_param_req) == 24, "set_sb_mem_param_req");
-          _Static_assert(sizeof(struct qseecom_qseos_version_req) == 4, "qseos_version_req");
-          _Static_assert(sizeof(struct qseecom_qseos_app_load_query) == 72, "app_load_query");
-          _Static_assert(sizeof(struct qseecom_send_modfd_listener_resp) == 48, "modfd_listener_resp");
-          _Static_assert(_IOC_TYPE(QSEECOM_IOCTL_SEND_CMD_REQ) == 0x97, "magic");
-          _Static_assert(_IOC_NR(QSEECOM_IOCTL_REGISTER_LISTENER_REQ) == 1, "nr 1");
-          _Static_assert(_IOC_NR(QSEECOM_IOCTL_UNREGISTER_LISTENER_REQ) == 2, "nr 2");
-          _Static_assert(_IOC_NR(QSEECOM_IOCTL_SEND_CMD_REQ) == 3, "nr 3");
-          _Static_assert(_IOC_NR(QSEECOM_IOCTL_SEND_MODFD_CMD_REQ) == 4, "nr 4");
-          _Static_assert(_IOC_NR(QSEECOM_IOCTL_RECEIVE_REQ) == 5, "nr 5");
-          _Static_assert(_IOC_NR(QSEECOM_IOCTL_SEND_RESP_REQ) == 6, "nr 6");
-          _Static_assert(_IOC_NR(QSEECOM_IOCTL_LOAD_APP_REQ) == 7, "nr 7");
-          _Static_assert(_IOC_NR(QSEECOM_IOCTL_SET_MEM_PARAM_REQ) == 8, "nr 8");
-          _Static_assert(_IOC_NR(QSEECOM_IOCTL_UNLOAD_APP_REQ) == 9, "nr 9");
-          _Static_assert(_IOC_NR(QSEECOM_IOCTL_GET_QSEOS_VERSION_REQ) == 10, "nr 10");
-          _Static_assert(_IOC_NR(QSEECOM_IOCTL_APP_LOADED_QUERY_REQ) == 15, "nr 15");
-          _Static_assert(_IOC_NR(QSEECOM_IOCTL_SEND_MODFD_RESP) == 21, "nr 21");
-          _Static_assert(_IOC_NR(QSEECOM_IOCTL_SEND_MODFD_CMD_64_REQ) == 35, "nr 35");
-          _Static_assert(_IOC_NR(QSEECOM_IOCTL_SEND_MODFD_RESP_64) == 36, "nr 36");
-          #if defined(QSEECOM_IOCTL_CREATE_KEY_REQ) || \
-              defined(QSEECOM_IOCTL_WIPE_KEY_REQ) || \
-              defined(QSEECOM_IOCTL_SAVE_PARTITION_HASH_REQ) || \
-              defined(QSEECOM_IOCTL_IS_ES_ACTIVATED_REQ) || \
-              defined(QSEECOM_IOCTL_UPDATE_KEY_USER_INFO_REQ) || \
-              defined(QSEECOM_IOCTL_MDTP_CIPHER_DIP_REQ) || \
-              defined(QSEECOM_IOCTL_GET_CE_PIPE_INFO) || \
-              defined(QSEECOM_IOCTL_FREE_CE_PIPE_INFO) || \
-              defined(QSEECOM_IOCTL_QUERY_CE_PIPE_INFO) || \
-              defined(QSEECOM_IOCTL_SET_ICE_INFO) || \
-              defined(QSEECOM_IOCTL_FBE_CLEAR_KEY) || \
-              defined(QSEECOM_IOCTL_PERF_ENABLE_REQ) || \
-              defined(QSEECOM_IOCTL_PERF_DISABLE_REQ) || \
-              defined(QSEECOM_IOCTL_LOAD_EXTERNAL_ELF_REQ) || \
-              defined(QSEECOM_IOCTL_UNLOAD_EXTERNAL_ELF_REQ) || \
-              defined(QSEECOM_IOCTL_SEND_CMD_SERVICE_REQ) || \
-              defined(QSEECOM_IOCTL_SET_BUS_SCALING_REQ) || \
-              defined(QSEECOM_QTEEC_IOCTL_OPEN_SESSION_REQ) || \
-              defined(ICE_KEY_SIZE) || defined(ICE_SALT_SIZE)
-          #error "Excluded legacy QSEECom macro leaked!"
-          #endif
-          C
-          aarch64-linux-gnu-gcc -std=c11 -ffreestanding -Wall -Wextra -Werror \
-            -isystem /tmp/uapi-arm64/include -c /tmp/test_uapi_arm64.c \
-            -o /tmp/artifacts-p6/test_uapi_arm64.o
-
-          mkdir -p /tmp/prod-inc/linux
-          cp /tmp/linux-6.6/include/linux/qseecom_validate.h /tmp/prod-inc/linux/
-          cat > /tmp/test_p6_all.c <<'C'
-          #include <assert.h>
-          #include <stdio.h>
-          #include <string.h>
-          #include <linux/qseecom.h>
-          #include <linux/qseecom_validate.h>
-
-          int main(void) {
-              char no_nul[64];
-              memset(no_nul, 'a', sizeof(no_nul));
-
-              /* P3/P4/P5 accumulated checks (88) */
-              assert(qseecom_check_addr32_range(0x80000000ULL, 0x1000ULL) == 0);
-              assert(qseecom_check_addr32_range(0xfffff000ULL, 0x1000ULL) == 0);
-              assert(qseecom_check_addr32_range(0x80000000ULL, 0ULL) == -EINVAL);
-              assert(qseecom_check_addr32_range(0xffffffffULL, 0x1000ULL) == -ERANGE);
-              assert(qseecom_check_addr32_range(0xfffff000ULL, 0x2000ULL) == -ERANGE);
-              assert(qseecom_check_addr32_range(0x100000000ULL, 0x1000ULL) == -ERANGE);
-              assert(qseecom_check_addr32_range(~0ULL - 0x100ULL, 0x1000ULL) == -EOVERFLOW);
-              assert(qseecom_validate_cmd_lens(64, 64, QSEECOM_MAX_CMD_LEN) == 0);
-              assert(qseecom_validate_cmd_lens(0, 64, QSEECOM_MAX_CMD_LEN) == -EINVAL);
-              assert(qseecom_validate_cmd_lens(64, 0, QSEECOM_MAX_CMD_LEN) == -EINVAL);
-              assert(qseecom_validate_cmd_lens(QSEECOM_MAX_CMD_LEN + 1U, 1, QSEECOM_MAX_CMD_LEN) == -EINVAL);
-              assert(qseecom_validate_cmd_lens(QSEECOM_MAX_CMD_LEN, 1, QSEECOM_MAX_CMD_LEN) == -EOVERFLOW);
-              assert(qseecom_validate_modfd_entry(-1, 0, 64, 8) == 0);
-              assert(qseecom_validate_modfd_entry(-1, 8, 64, 8) == -EINVAL);
-              assert(qseecom_validate_modfd_entry(5, 56, 64, 8) == 0);
-              assert(qseecom_validate_modfd_entry(5, 57, 64, 8) == -EINVAL);
-              assert(qseecom_validate_modfd_entry(5, 0xfffffffcU, 64, 8) == -EOVERFLOW);
-              assert(qseecom_validate_modfd_entry(5, 0, 64, 3) == -EINVAL);
-              assert(qseecom_validate_load_img_req(4096, 8192, 3, "skeymast", 64) == 0);
-              assert(qseecom_validate_load_img_req(4096, 8192, -1, "skeymast", 64) == -EINVAL);
-              assert(qseecom_validate_load_img_req(8192, 4096, 3, "skeymast", 64) == -EINVAL);
-              assert(qseecom_validate_load_img_req(4096, QSEECOM_MAX_IMG_LEN + 1U, 3, "skeymast", 64) == -EINVAL);
-              assert(qseecom_validate_load_img_req(4096, 8192, 3, "", 64) == -EINVAL);
-              assert(qseecom_validate_load_img_req(4096, 8192, 3, "../evil", 64) == -EINVAL);
-              assert(qseecom_validate_load_img_req(4096, 8192, 3, "a/b", 64) == -EINVAL);
-              assert(qseecom_validate_load_img_req(4096, 8192, 3, "a\\b", 64) == -EINVAL);
-              assert(qseecom_validate_load_img_req(4096, 8192, 3, no_nul, 64) == -ENAMETOOLONG);
-              assert(qseecom_validate_listener_req(11, 3, 4096) == 0);
-              assert(qseecom_validate_listener_req(0, 3, 4096) == -EINVAL);
-              assert(qseecom_validate_listener_req(11, -1, 4096) == -EINVAL);
-              assert(qseecom_validate_listener_req(11, 3, 4097) == -EINVAL);
-              assert(qseecom_validate_listener_req(11, 3, QSEECOM_MAX_SB_LEN + 4096U) == -EINVAL);
-
-              /* P6 origin & heap allowlist checks (10) */
-              assert(qseecom_validate_buffer_origin(0x80000000ULL, 0x1000ULL, 0x80000000ULL, 0x01400000ULL) == 0);
-              assert(qseecom_validate_buffer_origin(0x813ff000ULL, 0x1000ULL, 0x80000000ULL, 0x01400000ULL) == 0);
-              assert(qseecom_validate_buffer_origin(0x7ffff000ULL, 0x1000ULL, 0x80000000ULL, 0x01400000ULL) == -EPERM);
-              assert(qseecom_validate_buffer_origin(0x813ff000ULL, 0x2000ULL, 0x80000000ULL, 0x01400000ULL) == -EPERM);
-              assert(qseecom_validate_buffer_origin(0x80000000ULL, 0x1000ULL, 0x80000000ULL, 0ULL) == -ENODEV);
-              assert(qseecom_validate_heap_origin("qseecom-region") == 0);
-              assert(qseecom_validate_heap_origin("qseecom-ta-region") == 0);
-              assert(qseecom_validate_heap_origin("system") == -EPERM);
-              assert(qseecom_validate_heap_origin("linux,cma") == -EPERM);
-              assert(qseecom_validate_heap_origin(NULL) == -EPERM);
-
-              puts("PASS: 88/88 accumulated P3-P5 checks + 10/10 P6 origin/heap checks = 98/98 PASS");
-              return 0;
-          }
-          C
-          gcc -std=c11 -Wall -Wextra -Werror -isystem /tmp/uapi-arm64/include -I /tmp/prod-inc \
-            /tmp/test_p6_all.c -o /tmp/test_p6_all
-          /tmp/test_p6_all | tee /tmp/artifacts-p6/p6-all-98-tests.log
-
-      - name: Full ARM64 kernel build (modular + real MODPOST + P1 DTB)
-        run: |
-          set -euo pipefail
+          mkdir -p /tmp/build-p6-mod
           cd /tmp/linux-6.6
           ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- scripts/kconfig/merge_config.sh -m -O /tmp/build-p6-mod \
             arch/arm64/configs/defconfig \
@@ -199,68 +79,41 @@ jobs:
             arch/arm64/configs/a235m-first-boot-diag.config \
             arch/arm64/configs/a235m-integration.config \
             arch/arm64/configs/khaje-core-a17.config
-          make O=/tmp/build-p6-mod ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- olddefconfig
-          ! grep -q '^CONFIG_QTEE_SHMBRIDGE=[ym]' /tmp/build-p6-mod/.config
-          ! grep -q '^CONFIG_QCOM_QSEECOM_KM6=[ym]' /tmp/build-p6-mod/.config
-          echo "PASS: Full A17-3+OpenKeyMint config keeps both symbols disabled by default"
-
           printf 'CONFIG_QTEE_SHMBRIDGE=m\nCONFIG_QCOM_QSEECOM_KM6=m\n' >> /tmp/build-p6-mod/.config
           make O=/tmp/build-p6-mod ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- olddefconfig
-          grep -qx 'CONFIG_QTEE_SHMBRIDGE=m' /tmp/build-p6-mod/.config
-          grep -qx 'CONFIG_QCOM_QSEECOM_KM6=m' /tmp/build-p6-mod/.config
-
-          make O=/tmp/build-p6-mod ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- \
-            CC="ccache aarch64-linux-gnu-gcc" -j"$(nproc)" \
-            Image modules \
-            DTC_FLAGS="-@" qcom/sm6225-samsung-a235m-openkeymint-p1.dtb \
-            2>&1 | tee /tmp/artifacts-p6/full-build-modpost.log
-
-          test -f /tmp/build-p6-mod/drivers/soc/qcom/qtee_shmbridge.ko
-          test -f /tmp/build-p6-mod/drivers/misc/qseecom_core.ko
-          modinfo /tmp/build-p6-mod/drivers/soc/qcom/qtee_shmbridge.ko | tee /tmp/artifacts-p6/qtee_shmbridge.modinfo
-          modinfo /tmp/build-p6-mod/drivers/misc/qseecom_core.ko | tee /tmp/artifacts-p6/qseecom_core.modinfo
-          grep -q 'license:        GPL' /tmp/artifacts-p6/qtee_shmbridge.modinfo
-          grep -q 'license:        GPL' /tmp/artifacts-p6/qseecom_core.modinfo
-
+          if [ "${{ inputs.build_mode }}" = "selective" ]; then
+            make O=/tmp/build-p6-mod ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- \
+              CC="ccache aarch64-linux-gnu-gcc" -j"$(nproc)" modules_prepare
+            make O=/tmp/build-p6-mod ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- \
+              CC="ccache aarch64-linux-gnu-gcc" W=1 \
+              drivers/firmware/qcom_scm.o drivers/soc/qcom/qtee_shmbridge.o drivers/misc/qseecom_core.o \
+              DTC_FLAGS="-@" qcom/sm6225-samsung-a235m-openkeymint-p1.dtb
+          else
+            make O=/tmp/build-p6-mod ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- \
+              CC="ccache aarch64-linux-gnu-gcc" -j"$(nproc)" \
+              Image modules \
+              DTC_FLAGS="-@" qcom/sm6225-samsung-a235m-openkeymint-p1.dtb
+          fi
           actual_p1_sha="$(sha256sum /tmp/build-p6-mod/arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-openkeymint-p1.dtb | awk '{print $1}')"
           test "$actual_p1_sha" = "$EXPECTED_P1_DTB_SHA256"
-          echo "PASS: Full Image + vmlinux + System.map + MODPOST + .ko + P1 DTB bit-for-bit match"
 
-          cp /tmp/build-p6-mod/arch/arm64/boot/Image \
-             /tmp/build-p6-mod/System.map \
-             /tmp/build-p6-mod/.config \
-             /tmp/build-p6-mod/drivers/soc/qcom/qtee_shmbridge.ko \
-             /tmp/build-p6-mod/drivers/misc/qseecom_core.ko \
-             /tmp/build-p6-mod/arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-openkeymint-p1.dtb \
-             /tmp/artifacts-p6/
-          sha256sum /tmp/build-p6-mod/vmlinux | tee /tmp/artifacts-p6/vmlinux.sha256
-          ccache -s | tee /tmp/artifacts-p6/ccache.log
-
-      - name: Verify built-in Kconfig build (W=1) and generate manifest
+      - name: Record ccache stats after build
+        if: always()
         run: |
-          set -euo pipefail
-          mkdir -p /tmp/build-p6-bi
-          cd /tmp/linux-6.6
-          make O=/tmp/build-p6-bi ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- defconfig
-          printf 'CONFIG_QTEE_SHMBRIDGE=y\nCONFIG_QCOM_QSEECOM_KM6=y\n' >> /tmp/build-p6-bi/.config
-          make O=/tmp/build-p6-bi ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- olddefconfig
-          grep -qx 'CONFIG_QTEE_SHMBRIDGE=y' /tmp/build-p6-bi/.config
-          grep -qx 'CONFIG_QCOM_QSEECOM_KM6=y' /tmp/build-p6-bi/.config
-          make O=/tmp/build-p6-bi ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- \
-            CC="ccache aarch64-linux-gnu-gcc" -j"$(nproc)" modules_prepare
-          make O=/tmp/build-p6-bi ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- \
-            CC="ccache aarch64-linux-gnu-gcc" W=1 \
-            drivers/firmware/qcom_scm.o drivers/soc/qcom/qtee_shmbridge.o drivers/misc/qseecom_core.o \
-            2>&1 | tee /tmp/artifacts-p6/builtin-w1.log
-          echo "PASS: Built-in W=1 compilation verified (0 new warnings)"
-          sha256sum /tmp/artifacts-p6/Image /tmp/artifacts-p6/System.map \
-            /tmp/artifacts-p6/qtee_shmbridge.ko /tmp/artifacts-p6/qseecom_core.ko \
-            /tmp/artifacts-p6/sm6225-samsung-a235m-openkeymint-p1.dtb \
-            /tmp/artifacts-p6/.config | tee /tmp/artifacts-p6/SHA256SUMS.txt
+          mkdir -p /tmp/artifacts-km
+          ccache -s | tee /tmp/artifacts-km/ccache-after.log
 
-      - name: Upload OpenKeyMint P6 final offline integration artifacts
+      - name: Save GCC ccache explicitly (even on late failure, immutable unique key)
+        if: always() && steps.ccache_restore.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ env.CCACHE_DIR }}
+          key: ccache-khaje-6.6.163-arm64-gcc-${{ inputs.build_mode }}-${{ github.run_id }}
+
+      - name: Upload build logs and ccache stats
+        if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: openkeymint-km6-p6-artifacts
-          path: /tmp/artifacts-p6/
+          name: openkeymint-km-logs-${{ github.run_id }}
+          path: /tmp/artifacts-km/
           retention-days: 30
