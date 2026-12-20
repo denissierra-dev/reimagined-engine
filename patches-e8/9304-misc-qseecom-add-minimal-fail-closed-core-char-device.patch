@@ -1,0 +1,471 @@
+From b0bb77bd95976e9b18aef44a85a000d1006cec99 Mon Sep 17 00:00:00 2001
+From: Khaje Core E8 CI <khaje-core-ci@localhost>
+Date: Sun, 20 Dec 2026 00:09:00 -0600
+Subject: [PATCH] misc: qseecom: add minimal fail-closed core char device
+ (OpenKeyMint P4)
+
+Add drivers/misc/qseecom_core.c gated by CONFIG_QCOM_QSEECOM_KM6
+(default n, depends on QCOM_SCM && QTEE_SHMBRIDGE && DMA_SHARED_BUFFER).
+
+Scope (P4 foundation only):
+- Platform probe/remove with 32-bit DMA mask and of_reserved_mem binding
+- /dev/qseecom char device with bounded client tracking (max 64 clients)
+- Upstream DMA-BUF/iosys_map helpers with single-segment contiguity,
+  page-alignment, overflow, and full-range 32-bit DMA checks (no ION)
+- Strict allowlist over P3 core ioctls returning -EOPNOTSUPP (or -EFAULT
+  on NULL arg) and -ENOTTY for all unknown/excluded legacy ioctls.
+
+No SCM/TEE calls are performed; DT node stays disabled and
+CONFIG_QTEE_SHMBRIDGE defaults to n.
+---
+ drivers/misc/Kconfig        |  13 ++
+ drivers/misc/Makefile       |   1 +
+ drivers/misc/qseecom_core.c | 405 ++++++++++++++++++++++++++++++++++++
+ 3 files changed, 419 insertions(+)
+ create mode 100644 drivers/misc/qseecom_core.c
+
+diff --git a/drivers/misc/Kconfig b/drivers/misc/Kconfig
+index 642a982a0..d2bb95c7b 100644
+--- a/drivers/misc/Kconfig
++++ b/drivers/misc/Kconfig
+@@ -587,4 +587,17 @@ source "drivers/misc/cardreader/Kconfig"
+ source "drivers/misc/uacce/Kconfig"
+ source "drivers/misc/pvpanic/Kconfig"
+ source "drivers/misc/mchp_pci1xxxx/Kconfig"
++
++config QCOM_QSEECOM_KM6
++	tristate "Qualcomm QSEECom core char device (OpenKeyMint P4, disabled)"
++	depends on QCOM_SCM && QTEE_SHMBRIDGE && DMA_SHARED_BUFFER && OF
++	default n
++	help
++	  Minimal Linux 6.6 port of the QSEECom core char device foundation
++	  for OpenKeyMint-A23 (patch P4).  Uses upstream DMA-BUF/iosys_map
++	  APIs with strict 32-bit DMA validation and no ION dependency.
++
++	  All TA/SCM/listener ioctls fail closed (-EOPNOTSUPP) in P4 and the
++	  corresponding DT node remains disabled.  If unsure, say N.
++
+ endmenu
+diff --git a/drivers/misc/Makefile b/drivers/misc/Makefile
+index 2404690c1..331e63148 100644
+--- a/drivers/misc/Makefile
++++ b/drivers/misc/Makefile
+@@ -68,3 +68,4 @@ obj-$(CONFIG_TMR_MANAGER)      += xilinx_tmr_manager.o
+ obj-$(CONFIG_TMR_INJECT)	+= xilinx_tmr_inject.o
+ obj-$(CONFIG_TPS6594_ESM)	+= tps6594-esm.o
+ obj-$(CONFIG_TPS6594_PFSM)	+= tps6594-pfsm.o
++obj-$(CONFIG_QCOM_QSEECOM_KM6)	+= qseecom_core.o
+diff --git a/drivers/misc/qseecom_core.c b/drivers/misc/qseecom_core.c
+new file mode 100644
+index 000000000..007475f6f
+--- /dev/null
++++ b/drivers/misc/qseecom_core.c
+@@ -0,0 +1,405 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/*
++ * QTI Secure Execution Environment Communicator (QSEECOM) core driver
++ * (minimal Linux 6.6 P4 foundation for OpenKeyMint-A23)
++ *
++ * Copyright (c) 2012-2021, The Linux Foundation. All rights reserved.
++ *
++ * Scope (P4): platform probe/remove, /dev/qseecom char device lifecycle,
++ * client handle tracking, strict upstream DMA-BUF/iosys_map helpers with
++ * full-range 32-bit DMA validation, and fail-closed ioctl allowlist.
++ *
++ * No ION dependency, no automatic SCM/TEE calls, no RPMB access.  All 14
++ * core P3 ioctls return -EOPNOTSUPP in P4 (execution deferred to P5); all
++ * other ioctls return -ENOTTY.
++ */
++
++#define pr_fmt(fmt) "qseecom_core: " fmt
++
++#include <linux/cdev.h>
++#include <linux/device.h>
++#include <linux/dma-buf.h>
++#include <linux/dma-mapping.h>
++#include <linux/errno.h>
++#include <linux/fs.h>
++#include <linux/iosys-map.h>
++#include <linux/list.h>
++#include <linux/mm.h>
++#include <linux/module.h>
++#include <linux/mutex.h>
++#include <linux/of.h>
++#include <linux/of_reserved_mem.h>
++#include <linux/overflow.h>
++#include <linux/platform_device.h>
++#include <linux/scatterlist.h>
++#include <linux/slab.h>
++#include <uapi/linux/qseecom.h>
++
++#define QSEECOM_DEV_NAME	"qseecom"
++#define QSEECOM_MAX_CLIENTS	64U
++
++struct qseecom_dmabuf_ctx {
++	struct dma_buf *dmabuf;
++	struct dma_buf_attachment *attach;
++	struct sg_table *sgt;
++	struct iosys_map map;
++	dma_addr_t dma_addr;
++	size_t size;
++	bool vmap_active;
++};
++
++struct qseecom_core_dev {
++	struct device *dev;
++	dev_t devno;
++	struct cdev cdev;
++	struct class *class;
++	struct device *chrdev;
++	struct mutex clients_lock;
++	struct list_head clients;
++	u32 client_count;
++	bool rmem_initialized;
++};
++
++struct qseecom_client_handle {
++	struct list_head list;
++	struct qseecom_core_dev *qdev;
++	struct mutex lock;
++	struct qseecom_dmabuf_ctx sb;
++	bool sb_bound;
++};
++
++/*
++ * Check that [addr, addr + size) does not overflow and fits entirely within
++ * the 32-bit DMA window required by qseecom_region / qseecom_ta_region.
++ */
++static int qseecom_check_dma32_range(dma_addr_t addr, size_t size)
++{
++	u64 end;
++
++	if (!size)
++		return -EINVAL;
++	if (check_add_overflow((u64)addr, (u64)size, &end))
++		return -EOVERFLOW;
++	if (end > ((u64)DMA_BIT_MASK(32) + 1ULL))
++		return -ERANGE;
++
++	return 0;
++}
++
++static void qseecom_dmabuf_unmap(struct qseecom_dmabuf_ctx *ctx)
++{
++	if (!ctx || !ctx->dmabuf)
++		return;
++
++	if (ctx->vmap_active) {
++		dma_buf_vunmap_unlocked(ctx->dmabuf, &ctx->map);
++		iosys_map_clear(&ctx->map);
++		ctx->vmap_active = false;
++	}
++	if (ctx->sgt && ctx->attach) {
++		dma_buf_unmap_attachment_unlocked(ctx->attach, ctx->sgt,
++						  DMA_BIDIRECTIONAL);
++		ctx->sgt = NULL;
++	}
++	if (ctx->attach) {
++		dma_buf_detach(ctx->dmabuf, ctx->attach);
++		ctx->attach = NULL;
++	}
++	dma_buf_put(ctx->dmabuf);
++	ctx->dmabuf = NULL;
++	ctx->dma_addr = 0;
++	ctx->size = 0;
++}
++
++int qseecom_dmabuf_map(struct qseecom_core_dev *qdev, int fd, size_t size,
++		       struct qseecom_dmabuf_ctx *ctx);
++
++/*
++ * Map a contiguous DMA-BUF fd into @qdev enforcing page alignment,
++ * minimum buffer length, single-segment contiguity, and full 32-bit DMA
++ * addressability.  Exported for reuse by P5.
++ */
++int qseecom_dmabuf_map(struct qseecom_core_dev *qdev, int fd, size_t size,
++		       struct qseecom_dmabuf_ctx *ctx)
++{
++	struct scatterlist *sg;
++	struct dma_buf *dmabuf;
++	struct dma_buf_attachment *attach;
++	struct sg_table *sgt;
++	dma_addr_t dma_addr;
++	int ret;
++
++	if (!qdev || !qdev->dev || !ctx || fd < 0 || !size || !PAGE_ALIGNED(size))
++		return -EINVAL;
++
++	memset(ctx, 0, sizeof(*ctx));
++
++	dmabuf = dma_buf_get(fd);
++	if (IS_ERR(dmabuf))
++		return PTR_ERR(dmabuf);
++
++	if (dmabuf->size < size) {
++		ret = -EINVAL;
++		goto err_put;
++	}
++
++	attach = dma_buf_attach(dmabuf, qdev->dev);
++	if (IS_ERR(attach)) {
++		ret = PTR_ERR(attach);
++		goto err_put;
++	}
++
++	sgt = dma_buf_map_attachment_unlocked(attach, DMA_BIDIRECTIONAL);
++	if (IS_ERR(sgt)) {
++		ret = PTR_ERR(sgt);
++		goto err_detach;
++	}
++
++	if (!sgt->sgl || sgt->nents != 1) {
++		ret = -EINVAL;
++		goto err_unmap;
++	}
++
++	sg = sgt->sgl;
++	dma_addr = sg_dma_address(sg);
++	if (sg_dma_len(sg) < size) {
++		ret = -EINVAL;
++		goto err_unmap;
++	}
++
++	ret = qseecom_check_dma32_range(dma_addr, size);
++	if (ret)
++		goto err_unmap;
++
++	ctx->dmabuf = dmabuf;
++	ctx->attach = attach;
++	ctx->sgt = sgt;
++	ctx->dma_addr = dma_addr;
++	ctx->size = size;
++	return 0;
++
++err_unmap:
++	dma_buf_unmap_attachment_unlocked(attach, sgt, DMA_BIDIRECTIONAL);
++err_detach:
++	dma_buf_detach(dmabuf, attach);
++err_put:
++	dma_buf_put(dmabuf);
++	return ret;
++}
++EXPORT_SYMBOL_GPL(qseecom_dmabuf_map);
++
++static int qseecom_core_open(struct inode *inode, struct file *file)
++{
++	struct qseecom_core_dev *qdev =
++		container_of(inode->i_cdev, struct qseecom_core_dev, cdev);
++	struct qseecom_client_handle *client;
++
++	client = kzalloc(sizeof(*client), GFP_KERNEL);
++	if (!client)
++		return -ENOMEM;
++
++	mutex_lock(&qdev->clients_lock);
++	if (qdev->client_count >= QSEECOM_MAX_CLIENTS) {
++		mutex_unlock(&qdev->clients_lock);
++		kfree(client);
++		return -EMFILE;
++	}
++
++	client->qdev = qdev;
++	mutex_init(&client->lock);
++	list_add_tail(&client->list, &qdev->clients);
++	qdev->client_count++;
++	mutex_unlock(&qdev->clients_lock);
++
++	file->private_data = client;
++	return 0;
++}
++
++static int qseecom_core_release(struct inode *inode, struct file *file)
++{
++	struct qseecom_client_handle *client = file->private_data;
++	struct qseecom_core_dev *qdev;
++
++	if (!client)
++		return 0;
++
++	qdev = client->qdev;
++	mutex_lock(&client->lock);
++	if (client->sb_bound) {
++		qseecom_dmabuf_unmap(&client->sb);
++		client->sb_bound = false;
++	}
++	mutex_unlock(&client->lock);
++
++	mutex_lock(&qdev->clients_lock);
++	list_del(&client->list);
++	if (qdev->client_count)
++		qdev->client_count--;
++	mutex_unlock(&qdev->clients_lock);
++
++	mutex_destroy(&client->lock);
++	kfree(client);
++	file->private_data = NULL;
++	return 0;
++}
++
++static long qseecom_core_ioctl(struct file *file, unsigned int cmd,
++			       unsigned long arg)
++{
++	struct qseecom_client_handle *client = file->private_data;
++
++	if (!client || !client->qdev)
++		return -EINVAL;
++
++	/*
++	 * Strict allowlist matching P3 core UAPI.  P4 performs no TEE/SCM
++	 * execution: valid core ioctls fail closed with -EOPNOTSUPP while
++	 * invalid user pointers fail with -EFAULT and all other commands
++	 * (including excluded legacy FDE/ICE/MDTP ioctls) return -ENOTTY.
++	 */
++	switch (cmd) {
++	case QSEECOM_IOCTL_UNREGISTER_LISTENER_REQ:
++	case QSEECOM_IOCTL_RECEIVE_REQ:
++	case QSEECOM_IOCTL_SEND_RESP_REQ:
++	case QSEECOM_IOCTL_UNLOAD_APP_REQ:
++		return -EOPNOTSUPP;
++	case QSEECOM_IOCTL_REGISTER_LISTENER_REQ:
++	case QSEECOM_IOCTL_SEND_CMD_REQ:
++	case QSEECOM_IOCTL_SEND_MODFD_CMD_REQ:
++	case QSEECOM_IOCTL_LOAD_APP_REQ:
++	case QSEECOM_IOCTL_SET_MEM_PARAM_REQ:
++	case QSEECOM_IOCTL_GET_QSEOS_VERSION_REQ:
++	case QSEECOM_IOCTL_APP_LOADED_QUERY_REQ:
++	case QSEECOM_IOCTL_SEND_MODFD_RESP:
++	case QSEECOM_IOCTL_SEND_MODFD_CMD_64_REQ:
++	case QSEECOM_IOCTL_SEND_MODFD_RESP_64:
++		if (!arg)
++			return -EFAULT;
++		return -EOPNOTSUPP;
++	default:
++		return -ENOTTY;
++	}
++}
++
++static const struct file_operations qseecom_core_fops = {
++	.owner		= THIS_MODULE,
++	.open		= qseecom_core_open,
++	.release	= qseecom_core_release,
++	.unlocked_ioctl	= qseecom_core_ioctl,
++	.llseek		= no_llseek,
++};
++
++static int qseecom_core_probe(struct platform_device *pdev)
++{
++	struct qseecom_core_dev *qdev;
++	int ret;
++
++	qdev = devm_kzalloc(&pdev->dev, sizeof(*qdev), GFP_KERNEL);
++	if (!qdev)
++		return -ENOMEM;
++
++	qdev->dev = &pdev->dev;
++	mutex_init(&qdev->clients_lock);
++	INIT_LIST_HEAD(&qdev->clients);
++
++	/* Require dedicated 32-bit DMA mask matching P1 CMA pools. */
++	ret = dma_set_mask_and_coherent(qdev->dev, DMA_BIT_MASK(32));
++	if (ret) {
++		dev_err(qdev->dev, "failed to set 32-bit DMA mask: %d\n", ret);
++		return ret;
++	}
++
++	ret = of_reserved_mem_device_init(qdev->dev);
++	if (ret) {
++		dev_err(qdev->dev, "reserved-memory init failed: %d\n", ret);
++		return ret;
++	}
++	qdev->rmem_initialized = true;
++
++	ret = alloc_chrdev_region(&qdev->devno, 0, 1, QSEECOM_DEV_NAME);
++	if (ret)
++		goto err_rmem;
++
++	cdev_init(&qdev->cdev, &qseecom_core_fops);
++	qdev->cdev.owner = THIS_MODULE;
++	ret = cdev_add(&qdev->cdev, qdev->devno, 1);
++	if (ret)
++		goto err_chrdev;
++
++	qdev->class = class_create(QSEECOM_DEV_NAME);
++	if (IS_ERR(qdev->class)) {
++		ret = PTR_ERR(qdev->class);
++		qdev->class = NULL;
++		goto err_cdev;
++	}
++
++	qdev->chrdev = device_create(qdev->class, qdev->dev, qdev->devno,
++				     qdev, QSEECOM_DEV_NAME);
++	if (IS_ERR(qdev->chrdev)) {
++		ret = PTR_ERR(qdev->chrdev);
++		qdev->chrdev = NULL;
++		goto err_class;
++	}
++
++	platform_set_drvdata(pdev, qdev);
++	dev_info(qdev->dev, "core foundation probed (P4 fail-closed mode)\n");
++	return 0;
++
++err_class:
++	class_destroy(qdev->class);
++err_cdev:
++	cdev_del(&qdev->cdev);
++err_chrdev:
++	unregister_chrdev_region(qdev->devno, 1);
++err_rmem:
++	of_reserved_mem_device_release(qdev->dev);
++	qdev->rmem_initialized = false;
++	return ret;
++}
++
++static int qseecom_core_remove(struct platform_device *pdev)
++{
++	struct qseecom_core_dev *qdev = platform_get_drvdata(pdev);
++
++	if (!qdev)
++		return 0;
++
++	if (qdev->chrdev)
++		device_destroy(qdev->class, qdev->devno);
++	if (qdev->class)
++		class_destroy(qdev->class);
++	cdev_del(&qdev->cdev);
++	unregister_chrdev_region(qdev->devno, 1);
++	if (qdev->rmem_initialized) {
++		of_reserved_mem_device_release(qdev->dev);
++		qdev->rmem_initialized = false;
++	}
++
++	mutex_lock(&qdev->clients_lock);
++	if (!list_empty(&qdev->clients))
++		dev_warn(qdev->dev, "removed with %u active clients\n",
++			 qdev->client_count);
++	mutex_unlock(&qdev->clients_lock);
++	mutex_destroy(&qdev->clients_lock);
++
++	return 0;
++}
++
++static const struct of_device_id qseecom_core_of_match[] = {
++	{ .compatible = "qcom,qseecom" },
++	{ }
++};
++MODULE_DEVICE_TABLE(of, qseecom_core_of_match);
++
++static struct platform_driver qseecom_core_driver = {
++	.probe		= qseecom_core_probe,
++	.remove		= qseecom_core_remove,
++	.driver		= {
++		.name		= QSEECOM_DEV_NAME,
++		.of_match_table	= qseecom_core_of_match,
++	},
++};
++module_platform_driver(qseecom_core_driver);
++
++MODULE_DESCRIPTION("Qualcomm QSEECom core char device (OpenKeyMint P4)");
++MODULE_LICENSE("GPL");
+-- 
+2.56.1
+
