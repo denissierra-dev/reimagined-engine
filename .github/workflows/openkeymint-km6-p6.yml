@@ -13,7 +13,7 @@ on:
           - full_modpost
 
 env:
-  EXPECTED_TREE: "5d0728e468b3ada10dea2910625673d96f9664e4"
+  EXPECTED_TREE: "be3650f9a1595829111b9e22a655ab782b2d54c5"
   EXPECTED_P1_DTB_SHA256: "a4a88f6c6fa0de32f210978ded4af9b29e82fd01168d177b7b9676e6f87517d7"
   CCACHE_DIR: ${{ github.workspace }}/.ccache
   CCACHE_MAXSIZE: 4G
@@ -79,7 +79,7 @@ jobs:
             arch/arm64/configs/a235m-first-boot-diag.config \
             arch/arm64/configs/a235m-integration.config \
             arch/arm64/configs/khaje-core-a17.config
-          printf 'CONFIG_QTEE_SHMBRIDGE=y\nCONFIG_QCOM_QSEECOM_KM6=m\nCONFIG_DMABUF_HEAPS_QSEECOM_CMA=y\n' >> /tmp/build-p6-mod/.config
+          printf 'CONFIG_QTEE_SHMBRIDGE=y\nCONFIG_QCOM_QSEECOM_KM6=m\nCONFIG_DMABUF_HEAPS_QSEECOM_CMA=y\nCONFIG_FONTS=y\nCONFIG_FONT_8x8=y\nCONFIG_FONT_8x16=y\nCONFIG_FONT_TER16x32=y\n' >> /tmp/build-p6-mod/.config
           make O=/tmp/build-p6-mod ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- olddefconfig
           if [ "${{ inputs.build_mode }}" = "selective" ]; then
             make O=/tmp/build-p6-mod ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- \
@@ -91,8 +91,22 @@ jobs:
           else
             make O=/tmp/build-p6-mod ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- \
               CC="ccache aarch64-linux-gnu-gcc" -j"$(nproc)" \
-              Image modules \
-              DTC_FLAGS="-@" qcom/sm6225-samsung-a235m-openkeymint-p1.dtb
+              Image Image.gz modules \
+              DTC_FLAGS="-@" qcom/sm6225-samsung-a235m-openkeymint-p1.dtb \
+              2>&1 | tee /tmp/artifacts-km/full_modpost_build.log
+            cp /tmp/build-p6-mod/arch/arm64/boot/Image /tmp/artifacts-km/
+            cp /tmp/build-p6-mod/arch/arm64/boot/Image.gz /tmp/artifacts-km/
+            cp /tmp/build-p6-mod/System.map /tmp/artifacts-km/
+            cp /tmp/build-p6-mod/Module.symvers /tmp/artifacts-km/
+            cp /tmp/build-p6-mod/.config /tmp/artifacts-km/kernel.config
+            cp /tmp/build-p6-mod/drivers/misc/qseecom_core.ko /tmp/artifacts-km/
+            cp /tmp/build-p6-mod/arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-openkeymint-p1.dtb /tmp/artifacts-km/
+            sha256sum /tmp/build-p6-mod/vmlinux > /tmp/artifacts-km/vmlinux.sha256
+            ls -lh /tmp/build-p6-mod/vmlinux > /tmp/artifacts-km/vmlinux.size.txt
+            modinfo /tmp/build-p6-mod/drivers/misc/qseecom_core.ko > /tmp/artifacts-km/qseecom_core.modinfo.txt
+            grep -E "qseecom_cma_is_owned_dmabuf|qseecom_cma_shm_register_dmabuf|qseecom_cma_shm_deregister_dmabuf|qtee_shmbridge_register|qtee_shmbridge_deregister|qtee_shmbridge_is_enabled" /tmp/build-p6-mod/Module.symvers > /tmp/artifacts-km/exported_km_symbols.txt
+            grep -E "CONFIG_QTEE_SHMBRIDGE|CONFIG_QCOM_QSEECOM_KM6|CONFIG_DMABUF_HEAPS_QSEECOM_CMA|CONFIG_FONT_TER16x32|CONFIG_FONTS=" /tmp/build-p6-mod/.config > /tmp/artifacts-km/key_config_check.txt
+            sha256sum /tmp/artifacts-km/Image /tmp/artifacts-km/Image.gz /tmp/artifacts-km/System.map /tmp/artifacts-km/Module.symvers /tmp/artifacts-km/qseecom_core.ko /tmp/artifacts-km/sm6225-samsung-a235m-openkeymint-p1.dtb > /tmp/artifacts-km/artifacts.sha256
           fi
           actual_p1_sha="$(sha256sum /tmp/build-p6-mod/arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-openkeymint-p1.dtb | awk '{print $1}')"
           test "$actual_p1_sha" = "$EXPECTED_P1_DTB_SHA256"

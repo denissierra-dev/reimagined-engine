@@ -1,0 +1,86 @@
+From 4f866e28f8209070e39f883242f26fa3b2e57a92 Mon Sep 17 00:00:00 2001
+From: Khaje Core E8 CI <khaje-core-ci@localhost>
+Date: Mon, 21 Dec 2026 02:36:10 -0600
+Subject: [PATCH] qseecom: track retained dma_buf refs on core quarantine list
+ (OpenKeyMint KM9-P7)
+
+---
+ drivers/misc/qseecom_core.c | 53 +++++++++++++++++++++++++++++++++----
+ 1 file changed, 48 insertions(+), 5 deletions(-)
+
+diff --git a/drivers/misc/qseecom_core.c b/drivers/misc/qseecom_core.c
+index 48827f08c..ea5d61942 100644
+--- a/drivers/misc/qseecom_core.c
++++ b/drivers/misc/qseecom_core.c
+@@ -56,6 +56,19 @@ struct qseecom_dmabuf_ctx {
+ 	u64 shm_handle;
+ };
+ 
++struct qseecom_quarantined_ref {
++	struct list_head list;
++	struct dma_buf *dmabuf;
++	phys_addr_t phys_addr;
++	size_t size;
++	u64 shm_handle;
++	int err;
++};
++
++static DEFINE_MUTEX(qseecom_core_quarantine_lock);
++static LIST_HEAD(qseecom_core_quarantine_list);
++static atomic64_t qseecom_core_quarantined_bytes = ATOMIC64_INIT(0);
++
+ struct qseecom_core_dev {
+ 	struct kref refcount;
+ 	struct device *dev;
+@@ -146,13 +159,43 @@ static void qseecom_dmabuf_unmap(struct qseecom_dmabuf_ctx *ctx)
+ 	if (ctx->shm_registered) {
+ 		ret = qseecom_cma_shm_deregister_dmabuf(ctx->dmabuf);
+ 		if (ret) {
++			struct qseecom_quarantined_ref *qref;
++			s64 total_bytes;
++
+ 			/*
+-			 * Retain the dma_buf reference if SHMBridge deregister
+-			 * fails so pages are never returned to reusable CMA
+-			 * while TrustZone may still hold a bridge handle.
++			 * Transfer ownership of the retained dma_buf ref to a
++			 * traceable core quarantine list so pages are never
++			 * returned to reusable CMA and never anonymously lost.
+ 			 */
+-			pr_err("SHMBridge deregister failed (handle=%llu err=%d); retaining dmabuf ref\n",
+-			       ctx->shm_handle, ret);
++			qref = kzalloc(sizeof(*qref), GFP_KERNEL);
++			if (qref) {
++				qref->dmabuf = ctx->dmabuf;
++				qref->phys_addr = ctx->phys_addr;
++				qref->size = ctx->size;
++				qref->shm_handle = ctx->shm_handle;
++				qref->err = ret;
++				mutex_lock(&qseecom_core_quarantine_lock);
++				list_add_tail(&qref->list,
++					      &qseecom_core_quarantine_list);
++				total_bytes = atomic64_add_return(
++					ctx->size,
++					&qseecom_core_quarantined_bytes);
++				mutex_unlock(&qseecom_core_quarantine_lock);
++				pr_err("QUARANTINED core dmabuf ref (pa=%pa size=%zu handle=%llu err=%d total_bytes=%lld)\n",
++				       &qref->phys_addr, qref->size,
++				       qref->shm_handle, ret,
++				       (long long)total_bytes);
++			} else {
++				pr_crit("OOM tracking quarantined dmabuf (pa=%pa size=%zu handle=%llu err=%d); inner CMA quarantine retains pages\n",
++					&ctx->phys_addr, ctx->size,
++					ctx->shm_handle, ret);
++			}
++			ctx->dmabuf = NULL;
++			ctx->phys_addr = 0;
++			ctx->dma_addr = 0;
++			ctx->size = 0;
++			ctx->shm_registered = false;
++			ctx->shm_handle = 0;
+ 			return;
+ 		}
+ 		ctx->shm_registered = false;
+-- 
+2.56.1
+
