@@ -1,0 +1,259 @@
+From fb5d49b72db960e55cde2da483be9d3feab02bcc Mon Sep 17 00:00:00 2001
+From: Khaje Core E8 CI <khaje-core-ci@localhost>
+Date: Mon, 21 Dec 2026 02:22:47 -0600
+Subject: [PATCH] dma-buf: heaps: complete SHMBridge lifecycle, Kconfig guard
+ and quarantine accounting (OpenKeyMint KM9-P5)
+
+---
+ drivers/dma-buf/heaps/Kconfig            |   6 +-
+ drivers/dma-buf/heaps/qseecom_cma_heap.c | 131 ++++++++++++++++++++---
+ 2 files changed, 122 insertions(+), 15 deletions(-)
+
+diff --git a/drivers/dma-buf/heaps/Kconfig b/drivers/dma-buf/heaps/Kconfig
+index f55aad3c1..567a4a4c1 100644
+--- a/drivers/dma-buf/heaps/Kconfig
++++ b/drivers/dma-buf/heaps/Kconfig
+@@ -16,10 +16,12 @@ config DMABUF_HEAPS_CMA
+ config DMABUF_HEAPS_QSEECOM_CMA
+ 	bool "Dedicated QSEECom CMA DMA-BUF Heaps (OpenKeyMint KM9-P1)"
+ 	depends on DMABUF_HEAPS && DMA_CMA && ARM64
++	depends on QTEE_SHMBRIDGE=y || QTEE_SHMBRIDGE=n
+ 	default n
+ 	help
+ 	  Registers dedicated built-in fail-closed DMA-BUF heaps for SM6225
+ 	  qseecom-region (20 MiB) and qseecom-ta-region (16 MiB) with strict
+-	  4 MiB alignment, DMA32 bounds, and non-overlap verification.
+-	  Allocation remains fail-closed (-EOPNOTSUPP) until KM9-P2.
++	  4 MiB alignment, DMA32 bounds, non-overlap verification, and explicit
++	  SHMBridge lifecycle state tracking with quarantine on failure.
++	  Disallows QTEE_SHMBRIDGE=m to prevent unreachable deregister calls.
+ 	  Keep N for production images until explicitly authorized.
+diff --git a/drivers/dma-buf/heaps/qseecom_cma_heap.c b/drivers/dma-buf/heaps/qseecom_cma_heap.c
+index da4d49f65..6fc1f7ae3 100644
+--- a/drivers/dma-buf/heaps/qseecom_cma_heap.c
++++ b/drivers/dma-buf/heaps/qseecom_cma_heap.c
+@@ -52,7 +52,16 @@ struct qseecom_cma_match_ctx {
+ 	bool duplicate;
+ };
+ 
++enum qseecom_cma_buf_state {
++	QSEECOM_CMA_BUF_ALLOCATED = 0,
++	QSEECOM_CMA_BUF_SHM_REGISTERED,
++	QSEECOM_CMA_BUF_RELEASING,
++	QSEECOM_CMA_BUF_QUARANTINED,
++};
++
+ struct qseecom_cma_buffer {
++	struct mutex lock;
++	enum qseecom_cma_buf_state state;
+ 	struct qseecom_cma_slot *slot;
+ 	struct page *cma_pages;
+ 	unsigned long pagecount;
+@@ -70,12 +79,65 @@ struct qseecom_cma_buffer {
+ static atomic_t qseecom_cma_heaps_ready = ATOMIC_INIT(0);
+ 
+ /*
+- * Quarantine list for buffers whose SHMBridge deregistration failed.
+- * Pages must NEVER be returned to reusable CMA while TrustZone may still
+- * retain an active bridge handle.
++ * Quarantine list and accounting for buffers whose SHMBridge deregistration
++ * failed or still had active DMA mappings.  Pages must NEVER be returned to
++ * reusable CMA while TrustZone or DMA may retain access.
+  */
+ static DEFINE_MUTEX(qseecom_cma_quarantine_lock);
+ static LIST_HEAD(qseecom_cma_quarantine_list);
++static atomic64_t qseecom_cma_quarantined_pages = ATOMIC64_INIT(0);
++static atomic64_t qseecom_cma_quarantined_bytes = ATOMIC64_INIT(0);
++
++static __maybe_unused int
++qseecom_cma_shm_register_buf(struct qseecom_cma_buffer *buf,
++			     const u32 *ns_vmid_list,
++			     const u32 *ns_vm_perm_list,
++			     u32 ns_vmid_num, u32 tz_perm)
++{
++	u64 handle = 0;
++	int ret;
++
++	if (!buf || !buf->cma_pages)
++		return -EINVAL;
++
++	mutex_lock(&buf->lock);
++	if (buf->state == QSEECOM_CMA_BUF_SHM_REGISTERED || buf->shm_registered) {
++		mutex_unlock(&buf->lock);
++		return -EEXIST;
++	}
++	if (buf->state != QSEECOM_CMA_BUF_ALLOCATED) {
++		mutex_unlock(&buf->lock);
++		return -EBUSY;
++	}
++
++#if IS_REACHABLE(CONFIG_QTEE_SHMBRIDGE)
++	if (!qtee_shmbridge_is_enabled()) {
++		mutex_unlock(&buf->lock);
++		return -EOPNOTSUPP;
++	}
++	ret = qtee_shmbridge_register(page_to_phys(buf->cma_pages), buf->size,
++				      ns_vmid_list, ns_vm_perm_list,
++				      ns_vmid_num, tz_perm, &handle);
++	if (ret) {
++		mutex_unlock(&buf->lock);
++		return ret;
++	}
++	buf->shm_handle = handle;
++	buf->shm_registered = true;
++	buf->state = QSEECOM_CMA_BUF_SHM_REGISTERED;
++	mutex_unlock(&buf->lock);
++	return 0;
++#else
++	(void)ns_vmid_list;
++	(void)ns_vm_perm_list;
++	(void)ns_vmid_num;
++	(void)tz_perm;
++	(void)handle;
++	(void)ret;
++	mutex_unlock(&buf->lock);
++	return -EOPNOTSUPP;
++#endif
++}
+ 
+ static int qseecom_cma_shm_deregister_buf(struct qseecom_cma_buffer *buf)
+ {
+@@ -91,13 +153,26 @@ static int qseecom_cma_shm_deregister_buf(struct qseecom_cma_buffer *buf)
+ 
+ static void qseecom_cma_quarantine_buf(struct qseecom_cma_buffer *buf, int err)
+ {
++	s64 total_pages, total_bytes;
++
+ 	mutex_lock(&qseecom_cma_quarantine_lock);
+-	buf->quarantined = true;
+-	list_add_tail(&buf->quarantine_node, &qseecom_cma_quarantine_list);
++	if (!buf->quarantined) {
++		buf->quarantined = true;
++		buf->state = QSEECOM_CMA_BUF_QUARANTINED;
++		list_add_tail(&buf->quarantine_node, &qseecom_cma_quarantine_list);
++		total_pages = atomic64_add_return(buf->pagecount,
++						  &qseecom_cma_quarantined_pages);
++		total_bytes = atomic64_add_return(buf->size,
++						  &qseecom_cma_quarantined_bytes);
++	} else {
++		total_pages = atomic64_read(&qseecom_cma_quarantined_pages);
++		total_bytes = atomic64_read(&qseecom_cma_quarantined_bytes);
++	}
+ 	mutex_unlock(&qseecom_cma_quarantine_lock);
+-	pr_err("QUARANTINED %s buffer (size=%lu handle=%llu err=%d); pages retained\n",
++	pr_err("QUARANTINED %s buffer (size=%lu handle=%llu err=%d total_pages=%lld total_bytes=%lld)\n",
+ 	       (buf->slot && buf->slot->name) ? buf->slot->name : "unknown",
+-	       buf->size, buf->shm_handle, err);
++	       buf->size, buf->shm_handle, err,
++	       (long long)total_pages, (long long)total_bytes);
+ }
+ 
+ static int qseecom_cma_mmap(struct dma_buf *dmabuf, struct vm_area_struct *vma)
+@@ -109,16 +184,28 @@ static int qseecom_cma_mmap(struct dma_buf *dmabuf, struct vm_area_struct *vma)
+ 	if (!buf || !buf->cma_pages || !user_size)
+ 		return -EINVAL;
+ 
+-	if (vma->vm_pgoff > (buf->size >> PAGE_SHIFT))
++	mutex_lock(&buf->lock);
++	if (buf->state == QSEECOM_CMA_BUF_RELEASING ||
++	    buf->state == QSEECOM_CMA_BUF_QUARANTINED) {
++		mutex_unlock(&buf->lock);
++		return -EBUSY;
++	}
++	if (vma->vm_pgoff > (buf->size >> PAGE_SHIFT)) {
++		mutex_unlock(&buf->lock);
+ 		return -EINVAL;
++	}
+ 
+ 	offset = vma->vm_pgoff << PAGE_SHIFT;
+-	if (user_size > buf->size - offset)
++	if (user_size > buf->size - offset) {
++		mutex_unlock(&buf->lock);
+ 		return -EINVAL;
++	}
+ 
+-	return remap_pfn_range(vma, vma->vm_start,
+-			       page_to_pfn(buf->cma_pages) + vma->vm_pgoff,
+-			       user_size, vma->vm_page_prot);
++	offset = remap_pfn_range(vma, vma->vm_start,
++				 page_to_pfn(buf->cma_pages) + vma->vm_pgoff,
++				 user_size, vma->vm_page_prot);
++	mutex_unlock(&buf->lock);
++	return (int)offset;
+ }
+ 
+ static struct sg_table *qseecom_cma_map_dma_buf(struct dma_buf_attachment *att,
+@@ -129,10 +216,19 @@ static struct sg_table *qseecom_cma_map_dma_buf(struct dma_buf_attachment *att,
+ 	if (!buf || !buf->sgt_ready)
+ 		return ERR_PTR(-EINVAL);
+ 
+-	if (dma_map_sgtable(att->dev, &buf->sgt, dir, 0))
++	mutex_lock(&buf->lock);
++	if (buf->state == QSEECOM_CMA_BUF_RELEASING ||
++	    buf->state == QSEECOM_CMA_BUF_QUARANTINED) {
++		mutex_unlock(&buf->lock);
++		return ERR_PTR(-EBUSY);
++	}
++	if (dma_map_sgtable(att->dev, &buf->sgt, dir, 0)) {
++		mutex_unlock(&buf->lock);
+ 		return ERR_PTR(-ENOMEM);
++	}
+ 
+ 	atomic_inc(&buf->map_count);
++	mutex_unlock(&buf->lock);
+ 	return &buf->sgt;
+ }
+ 
+@@ -155,19 +251,24 @@ static void qseecom_cma_release(struct dma_buf *dmabuf)
+ 	if (!buf)
+ 		return;
+ 
++	mutex_lock(&buf->lock);
++	buf->state = QSEECOM_CMA_BUF_RELEASING;
+ 	/* Never free pages while a DMA mapping or active bridge remains. */
+ 	if (atomic_read(&buf->map_count) != 0) {
+ 		qseecom_cma_quarantine_buf(buf, -EBUSY);
++		mutex_unlock(&buf->lock);
+ 		return;
+ 	}
+ 
+ 	ret = qseecom_cma_shm_deregister_buf(buf);
+ 	if (ret) {
+ 		qseecom_cma_quarantine_buf(buf, ret);
++		mutex_unlock(&buf->lock);
+ 		return;
+ 	}
+ 	buf->shm_registered = false;
+ 	buf->shm_handle = 0;
++	mutex_unlock(&buf->lock);
+ 
+ 	if (buf->sgt_ready)
+ 		sg_free_table(&buf->sgt);
+@@ -181,6 +282,7 @@ static void qseecom_cma_release(struct dma_buf *dmabuf)
+ 		cma_release(buf->slot->cma, buf->cma_pages, buf->pagecount);
+ 	}
+ 
++	mutex_destroy(&buf->lock);
+ 	kfree(buf);
+ }
+ 
+@@ -222,6 +324,8 @@ static struct dma_buf *qseecom_cma_allocate(struct dma_heap *heap,
+ 	buf = kzalloc(sizeof(*buf), GFP_KERNEL);
+ 	if (!buf)
+ 		return ERR_PTR(-ENOMEM);
++	mutex_init(&buf->lock);
++	buf->state = QSEECOM_CMA_BUF_ALLOCATED;
+ 
+ 	align = get_order(size);
+ 	if (align > CONFIG_CMA_ALIGNMENT)
+@@ -267,6 +371,7 @@ static struct dma_buf *qseecom_cma_allocate(struct dma_heap *heap,
+ err_release_cma:
+ 	cma_release(slot->cma, buf->cma_pages, pagecount);
+ err_free_buf:
++	mutex_destroy(&buf->lock);
+ 	kfree(buf);
+ 	return ERR_PTR(ret);
+ }
+-- 
+2.56.1
+
