@@ -1,0 +1,389 @@
+From 48b3e5e31d553a3e506f1645f2604927695824d7 Mon Sep 17 00:00:00 2001
+From: Khaje Core E8 CI <khaje-core-ci@localhost>
+Date: Mon, 21 Dec 2026 02:28:29 -0600
+Subject: [PATCH] qseecom: wire core driver to CMA ownership, SHMBridge and
+ SET_MEM_PARAM (OpenKeyMint KM9-P6)
+
+---
+ drivers/dma-buf/heaps/qseecom_cma_heap.c |  85 +++++++++++++++++-
+ drivers/misc/qseecom_core.c              | 107 ++++++++++++++++++++++-
+ include/linux/qseecom_cma_heap.h         |  46 ++++++++++
+ 3 files changed, 233 insertions(+), 5 deletions(-)
+
+diff --git a/drivers/dma-buf/heaps/qseecom_cma_heap.c b/drivers/dma-buf/heaps/qseecom_cma_heap.c
+index 6fc1f7ae3..dac602b9d 100644
+--- a/drivers/dma-buf/heaps/qseecom_cma_heap.c
++++ b/drivers/dma-buf/heaps/qseecom_cma_heap.c
+@@ -24,6 +24,7 @@
+ #include <linux/dma-heap.h>
+ #include <linux/dma-map-ops.h>
+ #include <linux/err.h>
++#include <linux/export.h>
+ #include <linux/highmem.h>
+ #include <linux/init.h>
+ #include <linux/list.h>
+@@ -88,11 +89,12 @@ static LIST_HEAD(qseecom_cma_quarantine_list);
+ static atomic64_t qseecom_cma_quarantined_pages = ATOMIC64_INIT(0);
+ static atomic64_t qseecom_cma_quarantined_bytes = ATOMIC64_INIT(0);
+ 
+-static __maybe_unused int
++static int
+ qseecom_cma_shm_register_buf(struct qseecom_cma_buffer *buf,
+ 			     const u32 *ns_vmid_list,
+ 			     const u32 *ns_vm_perm_list,
+-			     u32 ns_vmid_num, u32 tz_perm)
++			     u32 ns_vmid_num, u32 tz_perm,
++			     u64 *handle_out)
+ {
+ 	u64 handle = 0;
+ 	int ret;
+@@ -125,6 +127,8 @@ qseecom_cma_shm_register_buf(struct qseecom_cma_buffer *buf,
+ 	buf->shm_handle = handle;
+ 	buf->shm_registered = true;
+ 	buf->state = QSEECOM_CMA_BUF_SHM_REGISTERED;
++	if (handle_out)
++		*handle_out = handle;
+ 	mutex_unlock(&buf->lock);
+ 	return 0;
+ #else
+@@ -133,6 +137,7 @@ qseecom_cma_shm_register_buf(struct qseecom_cma_buffer *buf,
+ 	(void)ns_vmid_num;
+ 	(void)tz_perm;
+ 	(void)handle;
++	(void)handle_out;
+ 	(void)ret;
+ 	mutex_unlock(&buf->lock);
+ 	return -EOPNOTSUPP;
+@@ -496,3 +501,79 @@ static int __init qseecom_cma_heap_init(void)
+ 	return 0;
+ }
+ module_init(qseecom_cma_heap_init);
++
++static bool qseecom_cma_is_valid_slot(const struct qseecom_cma_slot *slot)
++{
++	return slot == &qseecom_cma_ctx.main || slot == &qseecom_cma_ctx.ta;
++}
++
++bool qseecom_cma_is_owned_dmabuf(struct dma_buf *dmabuf,
++				 phys_addr_t *phys_out, size_t *size_out)
++{
++	struct qseecom_cma_buffer *buf;
++
++	if (!dmabuf || !atomic_read_acquire(&qseecom_cma_heaps_ready))
++		return false;
++
++	if (dmabuf->ops != &qseecom_cma_buf_ops)
++		return false;
++
++	buf = dmabuf->priv;
++	if (!buf || !buf->cma_pages || !qseecom_cma_is_valid_slot(buf->slot))
++		return false;
++
++	if (phys_out)
++		*phys_out = page_to_phys(buf->cma_pages);
++	if (size_out)
++		*size_out = buf->size;
++	return true;
++}
++EXPORT_SYMBOL_GPL(qseecom_cma_is_owned_dmabuf);
++
++int qseecom_cma_shm_register_dmabuf(struct dma_buf *dmabuf,
++				    const u32 *ns_vmid_list,
++				    const u32 *ns_vm_perm_list,
++				    u32 ns_vmid_num, u32 tz_perm,
++				    u64 *handle_out)
++{
++	if (!qseecom_cma_is_owned_dmabuf(dmabuf, NULL, NULL))
++		return -EACCES;
++
++	return qseecom_cma_shm_register_buf(dmabuf->priv, ns_vmid_list,
++					    ns_vm_perm_list, ns_vmid_num,
++					    tz_perm, handle_out);
++}
++EXPORT_SYMBOL_GPL(qseecom_cma_shm_register_dmabuf);
++
++int qseecom_cma_shm_deregister_dmabuf(struct dma_buf *dmabuf)
++{
++	struct qseecom_cma_buffer *buf;
++	int ret;
++
++	if (!qseecom_cma_is_owned_dmabuf(dmabuf, NULL, NULL))
++		return -EACCES;
++
++	buf = dmabuf->priv;
++	mutex_lock(&buf->lock);
++	if (!buf->shm_registered) {
++		mutex_unlock(&buf->lock);
++		return 0;
++	}
++	if (atomic_read(&buf->map_count) != 0) {
++		qseecom_cma_quarantine_buf(buf, -EBUSY);
++		mutex_unlock(&buf->lock);
++		return -EBUSY;
++	}
++	ret = qseecom_cma_shm_deregister_buf(buf);
++	if (ret) {
++		qseecom_cma_quarantine_buf(buf, ret);
++		mutex_unlock(&buf->lock);
++		return ret;
++	}
++	buf->shm_registered = false;
++	buf->shm_handle = 0;
++	buf->state = QSEECOM_CMA_BUF_ALLOCATED;
++	mutex_unlock(&buf->lock);
++	return 0;
++}
++EXPORT_SYMBOL_GPL(qseecom_cma_shm_deregister_dmabuf);
+diff --git a/drivers/misc/qseecom_core.c b/drivers/misc/qseecom_core.c
+index 3ce27f7d0..48827f08c 100644
+--- a/drivers/misc/qseecom_core.c
++++ b/drivers/misc/qseecom_core.c
+@@ -32,6 +32,7 @@
+ #include <linux/of.h>
+ #include <linux/of_reserved_mem.h>
+ #include <linux/platform_device.h>
++#include <linux/qseecom_cma_heap.h>
+ #include <linux/qseecom_validate.h>
+ #include <linux/rwsem.h>
+ #include <linux/scatterlist.h>
+@@ -51,6 +52,8 @@ struct qseecom_dmabuf_ctx {
+ 	dma_addr_t dma_addr;	/* Device DMA/IOVA address (sg_dma_address) */
+ 	size_t size;
+ 	bool vmap_active;
++	bool shm_registered;
++	u64 shm_handle;
+ };
+ 
+ struct qseecom_core_dev {
+@@ -68,6 +71,7 @@ struct qseecom_core_dev {
+ 	size_t pool_size;
+ 	bool removing;
+ 	bool rmem_initialized;
++	bool shm_hw_enabled;	/* Stays false until G4/TEE hardware gate opens */
+ };
+ 
+ static void qseecom_core_dev_release(struct kref *kref)
+@@ -84,11 +88,44 @@ struct qseecom_client_handle {
+ 	struct qseecom_core_dev *qdev;
+ 	struct mutex lock;
+ 	struct qseecom_dmabuf_ctx sb;
++	unsigned long sb_virt_base;
+ 	bool sb_bound;
+ };
+ 
++static int qseecom_dmabuf_shm_attach(struct qseecom_core_dev *qdev,
++				     struct qseecom_dmabuf_ctx *ctx,
++				     const u32 *ns_vmid_list,
++				     const u32 *ns_vm_perm_list,
++				     u32 ns_vmid_num, u32 tz_perm)
++{
++	u64 handle = 0;
++	int ret;
++
++	if (!qdev || !ctx || !ctx->dmabuf)
++		return -EINVAL;
++
++	if (ctx->shm_registered)
++		return -EEXIST;
++
++	/* Hardware execution gate: stays false until TEE/RPMB authorized. */
++	if (!qdev->shm_hw_enabled)
++		return -EOPNOTSUPP;
++
++	ret = qseecom_cma_shm_register_dmabuf(ctx->dmabuf, ns_vmid_list,
++					      ns_vm_perm_list, ns_vmid_num,
++					      tz_perm, &handle);
++	if (ret)
++		return ret;
++
++	ctx->shm_handle = handle;
++	ctx->shm_registered = true;
++	return 0;
++}
++
+ static void qseecom_dmabuf_unmap(struct qseecom_dmabuf_ctx *ctx)
+ {
++	int ret;
++
+ 	if (!ctx || !ctx->dmabuf)
+ 		return;
+ 
+@@ -106,6 +143,21 @@ static void qseecom_dmabuf_unmap(struct qseecom_dmabuf_ctx *ctx)
+ 		dma_buf_detach(ctx->dmabuf, ctx->attach);
+ 		ctx->attach = NULL;
+ 	}
++	if (ctx->shm_registered) {
++		ret = qseecom_cma_shm_deregister_dmabuf(ctx->dmabuf);
++		if (ret) {
++			/*
++			 * Retain the dma_buf reference if SHMBridge deregister
++			 * fails so pages are never returned to reusable CMA
++			 * while TrustZone may still hold a bridge handle.
++			 */
++			pr_err("SHMBridge deregister failed (handle=%llu err=%d); retaining dmabuf ref\n",
++			       ctx->shm_handle, ret);
++			return;
++		}
++		ctx->shm_registered = false;
++		ctx->shm_handle = 0;
++	}
+ 	dma_buf_put(ctx->dmabuf);
+ 	ctx->dmabuf = NULL;
+ 	ctx->phys_addr = 0;
+@@ -129,6 +181,8 @@ int qseecom_dmabuf_map(struct qseecom_core_dev *qdev, int fd, size_t size,
+ 	struct dma_buf_attachment *attach;
+ 	struct sg_table *sgt;
+ 	phys_addr_t phys_addr;
++	phys_addr_t owned_phys = 0;
++	size_t owned_size = 0;
+ 	dma_addr_t dma_addr;
+ 	int ret;
+ 
+@@ -150,6 +204,12 @@ int qseecom_dmabuf_map(struct qseecom_core_dev *qdev, int fd, size_t size,
+ 	if (ret)
+ 		goto err_put;
+ 
++	if (IS_ENABLED(CONFIG_DMABUF_HEAPS_QSEECOM_CMA) &&
++	    !qseecom_cma_is_owned_dmabuf(dmabuf, &owned_phys, &owned_size)) {
++		ret = -EACCES;
++		goto err_put;
++	}
++
+ 	attach = dma_buf_attach(dmabuf, qdev->dev);
+ 	if (IS_ERR(attach)) {
+ 		ret = PTR_ERR(attach);
+@@ -176,6 +236,12 @@ int qseecom_dmabuf_map(struct qseecom_core_dev *qdev, int fd, size_t size,
+ 	phys_addr = sg_phys(sg);
+ 	dma_addr = sg_dma_address(sg);
+ 
++	if (IS_ENABLED(CONFIG_DMABUF_HEAPS_QSEECOM_CMA) &&
++	    (owned_phys != phys_addr || owned_size < size)) {
++		ret = -EINVAL;
++		goto err_unmap;
++	}
++
+ 	ret = qseecom_check_addr32_range((u64)phys_addr, (u64)size);
+ 	if (ret)
+ 		goto err_unmap;
+@@ -305,9 +371,15 @@ static int qseecom_handle_app_query(void __user *argp)
+ 	return -EOPNOTSUPP;
+ }
+ 
+-static int qseecom_handle_set_mem_param(void __user *argp)
++static int qseecom_handle_set_mem_param(struct qseecom_client_handle *client,
++					void __user *argp)
+ {
+ 	struct qseecom_set_sb_mem_param_req req;
++	struct qseecom_dmabuf_ctx tmp;
++	int ret;
++
++	if (!client || !client->qdev)
++		return -EINVAL;
+ 
+ 	if (!argp || copy_from_user(&req, argp, sizeof(req)))
+ 		return -EFAULT;
+@@ -317,7 +389,36 @@ static int qseecom_handle_set_mem_param(void __user *argp)
+ 	    req.sb_len > QSEECOM_MAX_SB_LEN)
+ 		return -EINVAL;
+ 
+-	return -EOPNOTSUPP;
++	mutex_lock(&client->lock);
++	if (client->sb_bound) {
++		mutex_unlock(&client->lock);
++		return -EEXIST;
++	}
++
++	/* Local session binding: acquires DMA-BUF and proves CMA ownership. */
++	ret = qseecom_dmabuf_map(client->qdev, req.ifd_data_fd, req.sb_len, &tmp);
++	if (ret) {
++		mutex_unlock(&client->lock);
++		return ret;
++	}
++
++	/*
++	 * SHMBridge registration remains fail-closed while shm_hw_enabled is
++	 * false.  We retain the validated local binding so release/remove can
++	 * cleanly unmap it without touching TrustZone.
++	 */
++	ret = qseecom_dmabuf_shm_attach(client->qdev, &tmp, NULL, NULL, 0, 0);
++	if (ret && ret != -EOPNOTSUPP) {
++		qseecom_dmabuf_unmap(&tmp);
++		mutex_unlock(&client->lock);
++		return ret;
++	}
++
++	client->sb = tmp;
++	client->sb_virt_base = (unsigned long)req.virt_sb_base;
++	client->sb_bound = true;
++	mutex_unlock(&client->lock);
++	return 0;
+ }
+ 
+ static int qseecom_handle_send_cmd(void __user *argp)
+@@ -440,7 +541,7 @@ static long qseecom_core_ioctl(struct file *file, unsigned int cmd,
+ 		ret = qseecom_handle_app_query(argp);
+ 		break;
+ 	case QSEECOM_IOCTL_SET_MEM_PARAM_REQ:
+-		ret = qseecom_handle_set_mem_param(argp);
++		ret = qseecom_handle_set_mem_param(client, argp);
+ 		break;
+ 	case QSEECOM_IOCTL_GET_QSEOS_VERSION_REQ:
+ 		ret = argp ? -EOPNOTSUPP : -EFAULT;
+diff --git a/include/linux/qseecom_cma_heap.h b/include/linux/qseecom_cma_heap.h
+index e2b22476b..e1f598ed9 100644
+--- a/include/linux/qseecom_cma_heap.h
++++ b/include/linux/qseecom_cma_heap.h
+@@ -75,4 +75,50 @@ static inline int qseecom_cma_validate_pair(__u64 main_base, __u64 main_size,
+ 	return 0;
+ }
+ 
++#ifdef __KERNEL__
++struct dma_buf;
++
++#if IS_ENABLED(CONFIG_DMABUF_HEAPS_QSEECOM_CMA)
++bool qseecom_cma_is_owned_dmabuf(struct dma_buf *dmabuf,
++				 phys_addr_t *phys_out, size_t *size_out);
++int qseecom_cma_shm_register_dmabuf(struct dma_buf *dmabuf,
++				    const u32 *ns_vmid_list,
++				    const u32 *ns_vm_perm_list,
++				    u32 ns_vmid_num, u32 tz_perm,
++				    u64 *handle_out);
++int qseecom_cma_shm_deregister_dmabuf(struct dma_buf *dmabuf);
++#else
++static inline bool qseecom_cma_is_owned_dmabuf(struct dma_buf *dmabuf,
++					       phys_addr_t *phys_out,
++					       size_t *size_out)
++{
++	(void)dmabuf;
++	(void)phys_out;
++	(void)size_out;
++	return false;
++}
++
++static inline int qseecom_cma_shm_register_dmabuf(struct dma_buf *dmabuf,
++						  const u32 *ns_vmid_list,
++						  const u32 *ns_vm_perm_list,
++						  u32 ns_vmid_num, u32 tz_perm,
++						  u64 *handle_out)
++{
++	(void)dmabuf;
++	(void)ns_vmid_list;
++	(void)ns_vm_perm_list;
++	(void)ns_vmid_num;
++	(void)tz_perm;
++	(void)handle_out;
++	return -EOPNOTSUPP;
++}
++
++static inline int qseecom_cma_shm_deregister_dmabuf(struct dma_buf *dmabuf)
++{
++	(void)dmabuf;
++	return -EOPNOTSUPP;
++}
++#endif
++#endif /* __KERNEL__ */
++
+ #endif /* _LINUX_QSEECOM_CMA_HEAP_H_ */
+-- 
+2.56.1
+
