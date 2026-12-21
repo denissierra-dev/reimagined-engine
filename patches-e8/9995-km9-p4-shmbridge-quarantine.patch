@@ -1,0 +1,125 @@
+From 3e28c90889456fd7390c32e5eea1f407c0b7e78a Mon Sep 17 00:00:00 2001
+From: Khaje Core E8 CI <khaje-core-ci@localhost>
+Date: Mon, 21 Dec 2026 02:17:43 -0600
+Subject: [PATCH] dma-buf: heaps: integrate SHMBridge deregister tracking and
+ quarantine list (OpenKeyMint KM9-P4)
+
+---
+ drivers/dma-buf/heaps/qseecom_cma_heap.c | 61 ++++++++++++++++++++++++
+ 1 file changed, 61 insertions(+)
+
+diff --git a/drivers/dma-buf/heaps/qseecom_cma_heap.c b/drivers/dma-buf/heaps/qseecom_cma_heap.c
+index 0599f0963..da4d49f65 100644
+--- a/drivers/dma-buf/heaps/qseecom_cma_heap.c
++++ b/drivers/dma-buf/heaps/qseecom_cma_heap.c
+@@ -26,10 +26,15 @@
+ #include <linux/err.h>
+ #include <linux/highmem.h>
+ #include <linux/init.h>
++#include <linux/list.h>
+ #include <linux/mm.h>
++#include <linux/mutex.h>
+ #include <linux/scatterlist.h>
+ #include <linux/slab.h>
+ #include <linux/qseecom_cma_heap.h>
++#if IS_REACHABLE(CONFIG_QTEE_SHMBRIDGE)
++#include <soc/qcom/qtee_shmbridge.h>
++#endif
+ 
+ struct qseecom_cma_slot {
+ 	struct cma *cma;
+@@ -54,11 +59,47 @@ struct qseecom_cma_buffer {
+ 	unsigned long size;
+ 	struct sg_table sgt;
+ 	bool sgt_ready;
++	atomic_t map_count;
++	bool shm_registered;
++	u64 shm_handle;
++	bool quarantined;
++	struct list_head quarantine_node;
+ };
+ 
+ /* Atomic activation gate: true ONLY when BOTH heaps registered cleanly. */
+ static atomic_t qseecom_cma_heaps_ready = ATOMIC_INIT(0);
+ 
++/*
++ * Quarantine list for buffers whose SHMBridge deregistration failed.
++ * Pages must NEVER be returned to reusable CMA while TrustZone may still
++ * retain an active bridge handle.
++ */
++static DEFINE_MUTEX(qseecom_cma_quarantine_lock);
++static LIST_HEAD(qseecom_cma_quarantine_list);
++
++static int qseecom_cma_shm_deregister_buf(struct qseecom_cma_buffer *buf)
++{
++	if (!buf->shm_registered)
++		return 0;
++
++#if IS_REACHABLE(CONFIG_QTEE_SHMBRIDGE)
++	return qtee_shmbridge_deregister(buf->shm_handle);
++#else
++	return -EOPNOTSUPP;
++#endif
++}
++
++static void qseecom_cma_quarantine_buf(struct qseecom_cma_buffer *buf, int err)
++{
++	mutex_lock(&qseecom_cma_quarantine_lock);
++	buf->quarantined = true;
++	list_add_tail(&buf->quarantine_node, &qseecom_cma_quarantine_list);
++	mutex_unlock(&qseecom_cma_quarantine_lock);
++	pr_err("QUARANTINED %s buffer (size=%lu handle=%llu err=%d); pages retained\n",
++	       (buf->slot && buf->slot->name) ? buf->slot->name : "unknown",
++	       buf->size, buf->shm_handle, err);
++}
++
+ static int qseecom_cma_mmap(struct dma_buf *dmabuf, struct vm_area_struct *vma)
+ {
+ 	struct qseecom_cma_buffer *buf = dmabuf->priv;
+@@ -91,6 +132,7 @@ static struct sg_table *qseecom_cma_map_dma_buf(struct dma_buf_attachment *att,
+ 	if (dma_map_sgtable(att->dev, &buf->sgt, dir, 0))
+ 		return ERR_PTR(-ENOMEM);
+ 
++	atomic_inc(&buf->map_count);
+ 	return &buf->sgt;
+ }
+ 
+@@ -98,16 +140,35 @@ static void qseecom_cma_unmap_dma_buf(struct dma_buf_attachment *att,
+ 				      struct sg_table *sgt,
+ 				      enum dma_data_direction dir)
+ {
++	struct qseecom_cma_buffer *buf = att->dmabuf->priv;
++
+ 	dma_unmap_sgtable(att->dev, sgt, dir, 0);
++	if (buf)
++		atomic_dec(&buf->map_count);
+ }
+ 
+ static void qseecom_cma_release(struct dma_buf *dmabuf)
+ {
+ 	struct qseecom_cma_buffer *buf = dmabuf->priv;
++	int ret;
+ 
+ 	if (!buf)
+ 		return;
+ 
++	/* Never free pages while a DMA mapping or active bridge remains. */
++	if (atomic_read(&buf->map_count) != 0) {
++		qseecom_cma_quarantine_buf(buf, -EBUSY);
++		return;
++	}
++
++	ret = qseecom_cma_shm_deregister_buf(buf);
++	if (ret) {
++		qseecom_cma_quarantine_buf(buf, ret);
++		return;
++	}
++	buf->shm_registered = false;
++	buf->shm_handle = 0;
++
+ 	if (buf->sgt_ready)
+ 		sg_free_table(&buf->sgt);
+ 
+-- 
+2.56.1
+
