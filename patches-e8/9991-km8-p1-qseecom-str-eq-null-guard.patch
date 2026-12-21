@@ -1,0 +1,26 @@
+From 38498d1623825438d35ec28b71dfb5c3ba68136c Mon Sep 17 00:00:00 2001
+From: Khaje Core E8 CI <khaje-core-ci@localhost>
+Date: Mon, 21 Dec 2026 01:51:33 -0600
+Subject: [PATCH 1/3] misc: qseecom_validate: guard NULL pointers in
+ qseecom_str_eq (OpenKeyMint KM8-P1 close)
+
+---
+ include/linux/qseecom_validate.h | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/include/linux/qseecom_validate.h b/include/linux/qseecom_validate.h
+index ed78a6b05..2ff0894de 100644
+--- a/include/linux/qseecom_validate.h
++++ b/include/linux/qseecom_validate.h
+@@ -152,6 +152,8 @@ static inline int qseecom_validate_buffer_origin(__u64 phys_addr, __u64 size,
+ 
+ static inline bool qseecom_str_eq(const char *a, const char *b)
+ {
++	if (!a || !b)
++		return false;
+ 	while (*a && *b) {
+ 		if (*a != *b)
+ 			return false;
+-- 
+2.56.1
+

@@ -13,7 +13,7 @@ on:
           - full_modpost
 
 env:
-  EXPECTED_TREE: "651b3a1ccc92690c4f4bea16686d964c8559d433"
+  EXPECTED_TREE: "6d6800c15877b0b505e0feac0f444f88b25e0506"
   EXPECTED_P1_DTB_SHA256: "a4a88f6c6fa0de32f210978ded4af9b29e82fd01168d177b7b9676e6f87517d7"
   CCACHE_DIR: ${{ github.workspace }}/.ccache
   CCACHE_MAXSIZE: 4G
@@ -79,14 +79,14 @@ jobs:
             arch/arm64/configs/a235m-first-boot-diag.config \
             arch/arm64/configs/a235m-integration.config \
             arch/arm64/configs/khaje-core-a17.config
-          printf 'CONFIG_QTEE_SHMBRIDGE=m\nCONFIG_QCOM_QSEECOM_KM6=m\n' >> /tmp/build-p6-mod/.config
+          printf 'CONFIG_QTEE_SHMBRIDGE=m\nCONFIG_QCOM_QSEECOM_KM6=m\nCONFIG_DMABUF_HEAPS_QSEECOM_CMA=y\n' >> /tmp/build-p6-mod/.config
           make O=/tmp/build-p6-mod ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- olddefconfig
           if [ "${{ inputs.build_mode }}" = "selective" ]; then
             make O=/tmp/build-p6-mod ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- \
               CC="ccache aarch64-linux-gnu-gcc" -j"$(nproc)" modules_prepare
             make O=/tmp/build-p6-mod ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- \
               CC="ccache aarch64-linux-gnu-gcc" W=1 \
-              drivers/firmware/qcom_scm.o drivers/soc/qcom/qtee_shmbridge.o drivers/misc/qseecom_core.o \
+              drivers/dma-buf/heaps/qseecom_cma_heap.o drivers/firmware/qcom_scm.o drivers/soc/qcom/qtee_shmbridge.o drivers/misc/qseecom_core.o \
               DTC_FLAGS="-@" qcom/sm6225-samsung-a235m-openkeymint-p1.dtb
           else
             make O=/tmp/build-p6-mod ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- \

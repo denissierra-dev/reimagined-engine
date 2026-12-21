@@ -1,0 +1,282 @@
+From e798394a751b360949208b91a6dd6e213d25431c Mon Sep 17 00:00:00 2001
+From: Khaje Core E8 CI <khaje-core-ci@localhost>
+Date: Mon, 21 Dec 2026 02:07:43 -0600
+Subject: [PATCH 3/3] dma-buf: heaps: implement gated CMA allocation for
+ QSEECom heaps (OpenKeyMint KM9-P2)
+
+---
+ drivers/dma-buf/heaps/qseecom_cma_heap.c | 189 ++++++++++++++++++++---
+ 1 file changed, 168 insertions(+), 21 deletions(-)
+
+diff --git a/drivers/dma-buf/heaps/qseecom_cma_heap.c b/drivers/dma-buf/heaps/qseecom_cma_heap.c
+index 8acf7bb6c..a9468d8d9 100644
+--- a/drivers/dma-buf/heaps/qseecom_cma_heap.c
++++ b/drivers/dma-buf/heaps/qseecom_cma_heap.c
+@@ -1,29 +1,33 @@
+ // SPDX-License-Identifier: GPL-2.0
+ /*
+- * OpenKeyMint-A23 KM9-P1 — Dedicated built-in CMA DMA-BUF heap exporter
++ * OpenKeyMint-A23 KM9-P2 — Dedicated built-in CMA DMA-BUF heap exporter
+  * for SM6225 QSEECom regions:
+  *   - qseecom-region:    20 MiB, 4 MiB aligned, 32-bit DMA, reusable
+  *   - qseecom-ta-region: 16 MiB, 4 MiB aligned, 32-bit DMA, reusable
+  *
+- * Must be built-in because Linux 6.6.163 does not EXPORT_SYMBOL
+- * cma_for_each_area(), cma_get_base(), cma_get_size(), cma_get_name(),
+- * or dma_heap_add().
++ * Linux 6.6.163 has no dma_heap_remove()/unregister().  To eliminate partial
++ * registration risk:
++ *   1. Both CMA regions are discovered and validated before any dma_heap_add().
++ *   2. An explicit atomic gate (qseecom_cma_heaps_ready) flips true ONLY after
++ *      both heaps succeed.  If the second dma_heap_add() fails, the first heap
++ *      remains strictly fail-closed (-ENODEV) on every allocation attempt.
+  *
+- * Linux 6.6.163 also lacks dma_heap_remove()/unregister().  To avoid
+- * partial registration state, BOTH regions are discovered and validated
+- * against size, 4 MiB alignment, DMA32 bounds, and non-overlap BEFORE
+- * either heap is passed to dma_heap_add().
+- *
+- * Fail-closed: allocation returns ERR_PTR(-EOPNOTSUPP) until KM9-P2
+- * integrates SHMBridge ownership and authorized memory clearing.
++ * Real CMA allocation is backed strictly by the validated struct cma * with
++ * page zeroing on allocation, overflow-safe sizing, and cma_release() on
++ * DMA-BUF release.  No fallback to generic heaps.
+  */
+ #define pr_fmt(fmt) "qseecom_cma_heap: " fmt
+ 
++#include <linux/atomic.h>
+ #include <linux/cma.h>
+ #include <linux/dma-buf.h>
+ #include <linux/dma-heap.h>
++#include <linux/dma-map-ops.h>
+ #include <linux/err.h>
++#include <linux/highmem.h>
+ #include <linux/init.h>
++#include <linux/mm.h>
++#include <linux/scatterlist.h>
+ #include <linux/slab.h>
+ #include <linux/qseecom_cma_heap.h>
+ 
+@@ -43,13 +47,153 @@ struct qseecom_cma_match_ctx {
+ 	bool duplicate;
+ };
+ 
++struct qseecom_cma_buffer {
++	struct qseecom_cma_slot *slot;
++	struct page *cma_pages;
++	unsigned long pagecount;
++	unsigned long size;
++	struct sg_table sgt;
++	bool sgt_ready;
++};
++
++/* Atomic activation gate: true ONLY when BOTH heaps registered cleanly. */
++static atomic_t qseecom_cma_heaps_ready = ATOMIC_INIT(0);
++
++static int qseecom_cma_mmap(struct dma_buf *dmabuf, struct vm_area_struct *vma)
++{
++	struct qseecom_cma_buffer *buf = dmabuf->priv;
++	unsigned long user_size = vma->vm_end - vma->vm_start;
++
++	if (!buf || !buf->cma_pages || user_size > buf->size)
++		return -EINVAL;
++
++	return remap_pfn_range(vma, vma->vm_start,
++			       page_to_pfn(buf->cma_pages),
++			       user_size, vma->vm_page_prot);
++}
++
++static struct sg_table *qseecom_cma_map_dma_buf(struct dma_buf_attachment *att,
++						enum dma_data_direction dir)
++{
++	struct qseecom_cma_buffer *buf = att->dmabuf->priv;
++
++	if (!buf || !buf->sgt_ready)
++		return ERR_PTR(-EINVAL);
++
++	if (dma_map_sgtable(att->dev, &buf->sgt, dir, 0))
++		return ERR_PTR(-ENOMEM);
++
++	return &buf->sgt;
++}
++
++static void qseecom_cma_unmap_dma_buf(struct dma_buf_attachment *att,
++				      struct sg_table *sgt,
++				      enum dma_data_direction dir)
++{
++	dma_unmap_sgtable(att->dev, sgt, dir, 0);
++}
++
++static void qseecom_cma_release(struct dma_buf *dmabuf)
++{
++	struct qseecom_cma_buffer *buf = dmabuf->priv;
++
++	if (!buf)
++		return;
++
++	if (buf->sgt_ready)
++		sg_free_table(&buf->sgt);
++
++	if (buf->cma_pages && buf->slot && buf->slot->cma)
++		cma_release(buf->slot->cma, buf->cma_pages, buf->pagecount);
++
++	kfree(buf);
++}
++
++static const struct dma_buf_ops qseecom_cma_buf_ops = {
++	.map_dma_buf = qseecom_cma_map_dma_buf,
++	.unmap_dma_buf = qseecom_cma_unmap_dma_buf,
++	.mmap = qseecom_cma_mmap,
++	.release = qseecom_cma_release,
++};
++
+ static struct dma_buf *qseecom_cma_allocate(struct dma_heap *heap,
+ 					    unsigned long len,
+ 					    unsigned long fd_flags,
+ 					    unsigned long heap_flags)
+ {
+-	/* Fail-closed in KM9-P1: real allocation/SHMBridge gated for KM9-P2. */
+-	return ERR_PTR(-EOPNOTSUPP);
++	struct qseecom_cma_slot *slot = dma_heap_get_drvdata(heap);
++	DEFINE_DMA_BUF_EXPORT_INFO(exp_info);
++	struct qseecom_cma_buffer *buf;
++	struct dma_buf *dmabuf;
++	unsigned long size, pagecount, i;
++	size_t align;
++	int ret;
++
++	/* Fail-closed if partial registration occurred or slot is missing. */
++	if (!atomic_read(&qseecom_cma_heaps_ready) || !slot || !slot->cma)
++		return ERR_PTR(-ENODEV);
++
++	if (!len || len > slot->size)
++		return ERR_PTR(-EINVAL);
++
++	size = PAGE_ALIGN(len);
++	if (!size || size < len || size > slot->size)
++		return ERR_PTR(-EINVAL);
++
++	pagecount = size >> PAGE_SHIFT;
++	if (!pagecount)
++		return ERR_PTR(-EINVAL);
++
++	buf = kzalloc(sizeof(*buf), GFP_KERNEL);
++	if (!buf)
++		return ERR_PTR(-ENOMEM);
++
++	align = get_order(size);
++	if (align > CONFIG_CMA_ALIGNMENT)
++		align = CONFIG_CMA_ALIGNMENT;
++
++	buf->cma_pages = cma_alloc(slot->cma, pagecount, align, false);
++	if (!buf->cma_pages) {
++		ret = -ENOMEM;
++		goto err_free_buf;
++	}
++
++	/* Zero all allocated pages to prevent cross-session data leakage. */
++	for (i = 0; i < pagecount; i++)
++		clear_highpage(buf->cma_pages + i);
++
++	buf->slot = slot;
++	buf->pagecount = pagecount;
++	buf->size = size;
++
++	ret = sg_alloc_table(&buf->sgt, 1, GFP_KERNEL);
++	if (ret)
++		goto err_release_cma;
++	sg_set_page(buf->sgt.sgl, buf->cma_pages, size, 0);
++	buf->sgt_ready = true;
++
++	exp_info.exp_name = slot->name;
++	exp_info.ops = &qseecom_cma_buf_ops;
++	exp_info.size = size;
++	exp_info.flags = fd_flags;
++	exp_info.priv = buf;
++
++	dmabuf = dma_buf_export(&exp_info);
++	if (IS_ERR(dmabuf)) {
++		ret = PTR_ERR(dmabuf);
++		goto err_free_sgt;
++	}
++
++	return dmabuf;
++
++err_free_sgt:
++	sg_free_table(&buf->sgt);
++	buf->sgt_ready = false;
++err_release_cma:
++	cma_release(slot->cma, buf->cma_pages, pagecount);
++err_free_buf:
++	kfree(buf);
++	return ERR_PTR(ret);
+ }
+ 
+ static const struct dma_heap_ops qseecom_cma_heap_ops = {
+@@ -92,13 +236,13 @@ qseecom_cma_register_one(struct qseecom_cma_slot *slot)
+ 	struct dma_heap_export_info exp_info = {
+ 		.name = slot->name,
+ 		.ops = &qseecom_cma_heap_ops,
+-		.priv = slot->cma,
++		.priv = slot,
+ 	};
+ 
+ 	return dma_heap_add(&exp_info);
+ }
+ 
+-static struct qseecom_cma_match_ctx __initdata qseecom_cma_ctx = {
++static struct qseecom_cma_match_ctx qseecom_cma_ctx = {
+ 	.main = {
+ 		.name = "qseecom-region",
+ 		.expected_size = QSEECOM_CMA_MAIN_SIZE,
+@@ -115,6 +259,8 @@ static int __init qseecom_cma_heap_init(void)
+ 	struct dma_heap *ta_heap;
+ 	int ret;
+ 
++	atomic_set(&qseecom_cma_heaps_ready, 0);
++
+ 	/* Phase 1: discover both CMA regions without registering anything. */
+ 	ret = cma_for_each_area(qseecom_cma_collect, &qseecom_cma_ctx);
+ 	if (ret || qseecom_cma_ctx.duplicate) {
+@@ -124,7 +270,7 @@ static int __init qseecom_cma_heap_init(void)
+ 	}
+ 
+ 	if (!qseecom_cma_ctx.main.found || !qseecom_cma_ctx.ta.found) {
+-		pr_info("QSEECom CMA regions absent; fail-closed (no heap registered)\n");
++		pr_info("QSEECom CMA regions absent; fail-closed (0 heaps registered)\n");
+ 		return -ENODEV;
+ 	}
+ 
+@@ -140,9 +286,9 @@ static int __init qseecom_cma_heap_init(void)
+ 	}
+ 
+ 	/*
+-	 * Phase 3: register both heaps.  Note: Linux 6.6.163 has no
+-	 * dma_heap_remove(), so if the second registration fails we log an
+-	 * explicit error without claiming full rollback.
++	 * Phase 3: register both heaps.  qseecom_cma_heaps_ready remains 0
++	 * unless BOTH succeed, keeping even a partially registered first heap
++	 * strictly fail-closed (-ENODEV) on every allocate attempt.
+ 	 */
+ 	main_heap = qseecom_cma_register_one(&qseecom_cma_ctx.main);
+ 	if (IS_ERR(main_heap)) {
+@@ -156,13 +302,14 @@ static int __init qseecom_cma_heap_init(void)
+ 	ta_heap = qseecom_cma_register_one(&qseecom_cma_ctx.ta);
+ 	if (IS_ERR(ta_heap)) {
+ 		ret = PTR_ERR(ta_heap);
+-		pr_err("failed to register %s after %s (ret=%d; no dma_heap_remove in 6.6)\n",
++		pr_err("failed to register %s after %s (ret=%d); gate stays CLOSED\n",
+ 		       qseecom_cma_ctx.ta.name, qseecom_cma_ctx.main.name, ret);
+ 		return ret;
+ 	}
+ 	qseecom_cma_ctx.ta.heap = ta_heap;
+ 
+-	pr_info("registered fail-closed heaps: %s (%llu B), %s (%llu B)\n",
++	atomic_set(&qseecom_cma_heaps_ready, 1);
++	pr_info("registered DMA-BUF heaps: %s (%llu B), %s (%llu B)\n",
+ 		qseecom_cma_ctx.main.name, qseecom_cma_ctx.main.size,
+ 		qseecom_cma_ctx.ta.name, qseecom_cma_ctx.ta.size);
+ 	return 0;
+-- 
+2.56.1
+
