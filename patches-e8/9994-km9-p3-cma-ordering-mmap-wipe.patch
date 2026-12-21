@@ -1,0 +1,75 @@
+From 75f9c1aeda02c5ffa4861da47a27488d3d3612c2 Mon Sep 17 00:00:00 2001
+From: Khaje Core E8 CI <khaje-core-ci@localhost>
+Date: Mon, 21 Dec 2026 02:12:14 -0600
+Subject: [PATCH] dma-buf: heaps: enforce acquire/release ordering, mmap pgoff
+ bounds and wipe-on-release (OpenKeyMint KM9-P3)
+
+---
+ drivers/dma-buf/heaps/qseecom_cma_heap.c | 25 +++++++++++++++++++-----
+ 1 file changed, 20 insertions(+), 5 deletions(-)
+
+diff --git a/drivers/dma-buf/heaps/qseecom_cma_heap.c b/drivers/dma-buf/heaps/qseecom_cma_heap.c
+index a9468d8d9..0599f0963 100644
+--- a/drivers/dma-buf/heaps/qseecom_cma_heap.c
++++ b/drivers/dma-buf/heaps/qseecom_cma_heap.c
+@@ -63,12 +63,20 @@ static int qseecom_cma_mmap(struct dma_buf *dmabuf, struct vm_area_struct *vma)
+ {
+ 	struct qseecom_cma_buffer *buf = dmabuf->priv;
+ 	unsigned long user_size = vma->vm_end - vma->vm_start;
++	unsigned long offset;
+ 
+-	if (!buf || !buf->cma_pages || user_size > buf->size)
++	if (!buf || !buf->cma_pages || !user_size)
++		return -EINVAL;
++
++	if (vma->vm_pgoff > (buf->size >> PAGE_SHIFT))
++		return -EINVAL;
++
++	offset = vma->vm_pgoff << PAGE_SHIFT;
++	if (user_size > buf->size - offset)
+ 		return -EINVAL;
+ 
+ 	return remap_pfn_range(vma, vma->vm_start,
+-			       page_to_pfn(buf->cma_pages),
++			       page_to_pfn(buf->cma_pages) + vma->vm_pgoff,
+ 			       user_size, vma->vm_page_prot);
+ }
+ 
+@@ -103,8 +111,14 @@ static void qseecom_cma_release(struct dma_buf *dmabuf)
+ 	if (buf->sgt_ready)
+ 		sg_free_table(&buf->sgt);
+ 
+-	if (buf->cma_pages && buf->slot && buf->slot->cma)
++	if (buf->cma_pages && buf->slot && buf->slot->cma) {
++		unsigned long i;
++
++		/* Wipe pages before returning them to reusable CMA pool. */
++		for (i = 0; i < buf->pagecount; i++)
++			clear_highpage(buf->cma_pages + i);
+ 		cma_release(buf->slot->cma, buf->cma_pages, buf->pagecount);
++	}
+ 
+ 	kfree(buf);
+ }
+@@ -130,7 +144,7 @@ static struct dma_buf *qseecom_cma_allocate(struct dma_heap *heap,
+ 	int ret;
+ 
+ 	/* Fail-closed if partial registration occurred or slot is missing. */
+-	if (!atomic_read(&qseecom_cma_heaps_ready) || !slot || !slot->cma)
++	if (!atomic_read_acquire(&qseecom_cma_heaps_ready) || !slot || !slot->cma)
+ 		return ERR_PTR(-ENODEV);
+ 
+ 	if (!len || len > slot->size)
+@@ -308,7 +322,8 @@ static int __init qseecom_cma_heap_init(void)
+ 	}
+ 	qseecom_cma_ctx.ta.heap = ta_heap;
+ 
+-	atomic_set(&qseecom_cma_heaps_ready, 1);
++	/* Publish ready state with release barrier after both registrations. */
++	atomic_set_release(&qseecom_cma_heaps_ready, 1);
+ 	pr_info("registered DMA-BUF heaps: %s (%llu B), %s (%llu B)\n",
+ 		qseecom_cma_ctx.main.name, qseecom_cma_ctx.main.size,
+ 		qseecom_cma_ctx.ta.name, qseecom_cma_ctx.ta.size);
+-- 
+2.56.1
+
