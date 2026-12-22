@@ -33,8 +33,12 @@ jobs:
           sudo apt-get install -y --no-install-recommends \
             clang lld llvm ccache bc bison flex libssl-dev libelf-dev dwarves \
             device-tree-compiler cpio kmod rsync xz-utils git
+          sudo apt-get install -y --no-install-recommends bpftool || \
+            sudo apt-get install -y --no-install-recommends linux-tools-common linux-tools-generic || true
           clang --version | head -1
           ld.lld --version | head -1
+          pahole --version
+          df -h / /tmp
           ccache -z
 
       - name: Reconstruct exact A17-2 source on Linux v6.6.163
@@ -73,16 +77,30 @@ jobs:
             arch/arm64/configs/a235m-integration.config \
             arch/arm64/configs/khaje-core-a17.config \
             /tmp/build-clang/clang-hardening.config 2>&1 | tee /tmp/build-clang/merge.log
+          make O=/tmp/build-clang ARCH=arm64 LLVM=1 LLVM_IAS=1 olddefconfig 2>&1 | tee /tmp/build-clang/olddefconfig-pre-btf.log
+          cp /tmp/build-clang/.config /tmp/build-clang/config-pre-btf
+          cat > /tmp/build-clang/btf-fix.config << 'EOF'
+          # CONFIG_DEBUG_INFO_REDUCED is not set
+          CONFIG_DEBUG_INFO_BTF=y
+          EOF
+          ARCH=arm64 LLVM=1 LLVM_IAS=1 scripts/kconfig/merge_config.sh -m -O /tmp/build-clang \
+            /tmp/build-clang/config-pre-btf \
+            /tmp/build-clang/btf-fix.config 2>&1 | tee /tmp/build-clang/merge-btf.log
           make O=/tmp/build-clang ARCH=arm64 LLVM=1 LLVM_IAS=1 olddefconfig 2>&1 | tee /tmp/build-clang/olddefconfig.log
-          for sym in CONFIG_CC_IS_CLANG=y CONFIG_LD_IS_LLD=y CONFIG_AS_IS_LLVM=y CONFIG_CFI_CLANG=y CONFIG_SHADOW_CALL_STACK=y CONFIG_TRACING=y CONFIG_FTRACE=y CONFIG_DM_DEFAULT_KEY=y CONFIG_CPU_FREQ_TIMES=y CONFIG_ARM_QCOM_CPUFREQ_HW=y CONFIG_UID_SYS_STATS=y CONFIG_TRACE_GPU_MEM=y; do
+          diff -u /tmp/build-clang/config-pre-btf /tmp/build-clang/.config > /tmp/build-clang/config-btf.diff || true
+          echo "=== EFFECTIVE CONFIG DIFF (PRE-BTF -> POST-BTF) ==="
+          cat /tmp/build-clang/config-btf.diff
+          for sym in CONFIG_CC_IS_CLANG=y CONFIG_LD_IS_LLD=y CONFIG_AS_IS_LLVM=y CONFIG_CFI_CLANG=y CONFIG_SHADOW_CALL_STACK=y CONFIG_TRACING=y CONFIG_FTRACE=y CONFIG_DM_DEFAULT_KEY=y CONFIG_CPU_FREQ_TIMES=y CONFIG_ARM_QCOM_CPUFREQ_HW=y CONFIG_UID_SYS_STATS=y CONFIG_TRACE_GPU_MEM=y CONFIG_DEBUG_INFO_BTF=y; do
             grep -qx "$sym" /tmp/build-clang/.config || { echo "MISSING $sym"; exit 1; }
           done
+          ! grep -qx 'CONFIG_DEBUG_INFO_REDUCED=y' /tmp/build-clang/.config
           ! grep -qx 'CONFIG_DRM_VGEM=y' /tmp/build-clang/.config
-          echo "CLANG/LLVM KCONFIG AUDIT PASSED (9/9 toolchain + ACK symbols verified)"
+          echo "CLANG/LLVM KCONFIG AUDIT PASSED (toolchain + ACK + BTF symbols verified)"
 
       - name: Build ARM64 Image, Image.gz, modules and DTBs with Clang/LLVM
         run: |
           set -euo pipefail
+          df -h / /tmp
           cd /tmp/linux-6.6
           make O=/tmp/build-clang ARCH=arm64 LLVM=1 LLVM_IAS=1 \
             CC='ccache clang' -j"$(nproc)" \
@@ -90,6 +108,7 @@ jobs:
             qcom/sm6225-samsung-a235m-e8-dut-gpu-dvfs.dtb \
             qcom/sm6225-samsung-a235m-a17-cpufreq.dtb 2>&1 | tee /tmp/build-clang/build.log
           ccache -s | tee /tmp/build-clang/ccache.log
+          df -h / /tmp
 
       - name: Validate Clang/LLVM build products and collect artifacts
         run: |
@@ -104,8 +123,40 @@ jobs:
           grep -q ' proc_uid_sys_stats_init$' "$out/vmlinux.nm"
           grep -q ' msm_gem_open$' "$out/vmlinux.nm"
           grep -q ' msm_gem_close$' "$out/vmlinux.nm"
+          {
+            echo "=== BTF VALIDATION LOG (KM10-P26) ==="
+            echo "pahole_version=$(pahole --version)"
+            echo "--- Kconfig BPF/BTF symbols ---"
+            grep -E '^CONFIG_(DEBUG_INFO|PAHOLE_VERSION|BPF|NET_CLS_BPF|NET_ACT_BPF|CGROUP_BPF)' "$out/.config" || true
+            echo "--- vmlinux size ---"
+            ls -lh "$out/vmlinux" "$out/arch/arm64/boot/Image" "$out/arch/arm64/boot/Image.gz"
+            echo "--- readelf -S .BTF ---"
+            readelf -S -W "$out/vmlinux" | grep -E 'Name|\.BTF' || true
+            echo "--- llvm-nm btf/bpf_ctx_convert ---"
+            grep -E ' (btf_vmlinux|__start_BTF|__stop_BTF|bpf_ctx_convert|btf_parse_vmlinux)$' "$out/vmlinux.nm" || true
+          } > "$art/logs/btf-validation.log"
+          readelf -S -W "$out/vmlinux" | grep -q '\.BTF ' || { echo "MISSING .BTF section in vmlinux"; cat "$art/logs/btf-validation.log"; exit 1; }
+          llvm-objcopy --dump-section .BTF="$art/vmlinux.btf" "$out/vmlinux"
+          ls -lh "$art/vmlinux.btf" | tee -a "$art/logs/btf-validation.log"
+          BPFTOOL="$(command -v bpftool || find /usr/lib/linux-tools -name bpftool -type f 2>/dev/null | head -1 || true)"
+          {
+            echo "bpftool_path=${BPFTOOL:-NOT_FOUND}"
+            if [ -n "$BPFTOOL" ]; then
+              "$BPFTOOL" version || true
+              "$BPFTOOL" btf dump file "$out/vmlinux" format raw > "$out/btf-dump.txt"
+              echo "btf_total_types=$(grep -c '^\[' "$out/btf-dump.txt" || true)"
+              echo "--- struct __sk_buff ---"
+              grep -A 5 "STRUCT '__sk_buff'" "$out/btf-dump.txt" || true
+              echo "--- bpf_ctx_convert ---"
+              grep -E "bpf_ctx_convert|STRUCT 'bpf_ctx_convert" "$out/btf-dump.txt" | head -20 || true
+              echo "--- check __sk_buff and bpf_ctx_convert presence ---"
+              grep -q "STRUCT '__sk_buff'" "$out/btf-dump.txt" && echo "STRUCT___SK_BUFF=FOUND" || echo "STRUCT___SK_BUFF=MISSING"
+              grep -q "bpf_ctx_convert" "$out/btf-dump.txt" && echo "BPF_CTX_CONVERT=FOUND" || echo "BPF_CTX_CONVERT=MISSING"
+            fi
+          } | tee -a "$art/logs/btf-validation.log"
           cp "$out/arch/arm64/boot/Image" "$out/arch/arm64/boot/Image.gz" \
-             "$out/.config" "$out/System.map" "$out/Module.symvers" \
+             "$out/.config" "$out/config-pre-btf" "$out/config-btf.diff" \
+             "$out/System.map" "$out/Module.symvers" \
              "$out/modules.order" "$out/modules.builtin" "$art/"
           cp "$out/vmlinux.nm" "$art/logs/"
           cp "$out/arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-e8-dut-gpu-dvfs.dtb" "$art/dtbs/"
