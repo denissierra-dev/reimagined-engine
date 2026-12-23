@@ -82,23 +82,20 @@ jobs:
           cat > /tmp/build-clang/btf-fix.config << 'EOF'
           # CONFIG_DEBUG_INFO_REDUCED is not set
           CONFIG_DEBUG_INFO_BTF=y
-          CONFIG_SOFTLOCKUP_DETECTOR=y
-          CONFIG_DETECT_HUNG_TASK=y
-          CONFIG_DEBUG_SPINLOCK=y
-          CONFIG_DEBUG_LIST=y
-          # CONFIG_BOOTPARAM_SOFTLOCKUP_PANIC is not set
           EOF
           ARCH=arm64 LLVM=1 LLVM_IAS=1 scripts/kconfig/merge_config.sh -m -O /tmp/build-clang \
             /tmp/build-clang/config-pre-btf \
             /tmp/build-clang/btf-fix.config 2>&1 | tee /tmp/build-clang/merge-btf.log
           make O=/tmp/build-clang ARCH=arm64 LLVM=1 LLVM_IAS=1 olddefconfig 2>&1 | tee /tmp/build-clang/olddefconfig.log
           diff -u /tmp/build-clang/config-pre-btf /tmp/build-clang/.config > /tmp/build-clang/config-btf.diff || true
-          echo "=== EFFECTIVE CONFIG DIFF (PRE-BTF -> POST-BTF+DIAG) ==="
+          echo "=== EFFECTIVE CONFIG DIFF (PRE-BTF -> POST-BTF, P58 EXACT) ==="
           cat /tmp/build-clang/config-btf.diff
-          for sym in CONFIG_CC_IS_CLANG=y CONFIG_LD_IS_LLD=y CONFIG_AS_IS_LLVM=y CONFIG_CFI_CLANG=y CONFIG_SHADOW_CALL_STACK=y CONFIG_TRACING=y CONFIG_FTRACE=y CONFIG_DM_DEFAULT_KEY=y CONFIG_CPU_FREQ_TIMES=y CONFIG_ARM_QCOM_CPUFREQ_HW=y CONFIG_UID_SYS_STATS=y CONFIG_TRACE_GPU_MEM=y CONFIG_DEBUG_INFO_BTF=y CONFIG_SOFTLOCKUP_DETECTOR=y CONFIG_DETECT_HUNG_TASK=y CONFIG_DEBUG_SPINLOCK=y CONFIG_DEBUG_LIST=y; do
+          for sym in CONFIG_CC_IS_CLANG=y CONFIG_LD_IS_LLD=y CONFIG_AS_IS_LLVM=y CONFIG_CFI_CLANG=y CONFIG_SHADOW_CALL_STACK=y CONFIG_TRACING=y CONFIG_FTRACE=y CONFIG_DM_DEFAULT_KEY=y CONFIG_CPU_FREQ_TIMES=y CONFIG_ARM_QCOM_CPUFREQ_HW=y CONFIG_UID_SYS_STATS=y CONFIG_TRACE_GPU_MEM=y CONFIG_DEBUG_INFO_BTF=y; do
             grep -qx "$sym" /tmp/build-clang/.config || { echo "MISSING $sym"; exit 1; }
           done
-          ! grep -qx 'CONFIG_BOOTPARAM_SOFTLOCKUP_PANIC=y' /tmp/build-clang/.config
+          for offsym in CONFIG_SOFTLOCKUP_DETECTOR CONFIG_DETECT_HUNG_TASK CONFIG_DEBUG_SPINLOCK CONFIG_DEBUG_LIST CONFIG_BOOTPARAM_SOFTLOCKUP_PANIC CONFIG_LOCKUP_DETECTOR; do
+            ! grep -qx "${offsym}=y" /tmp/build-clang/.config || { echo "UNEXPECTED ${offsym}=y"; exit 1; }
+          done
           ! grep -qx 'CONFIG_DEBUG_INFO_REDUCED=y' /tmp/build-clang/.config
           ! grep -qx 'CONFIG_DRM_VGEM=y' /tmp/build-clang/.config
           echo "CLANG/LLVM KCONFIG AUDIT PASSED (toolchain + ACK + BTF symbols verified)"
@@ -107,6 +104,8 @@ jobs:
         run: |
           set -euo pipefail
           df -h / /tmp
+          echo "=== CCACHE STATS BEFORE ==="
+          ccache -s | tee /tmp/build-clang/ccache-before.log
           cd /tmp/linux-6.6
           make O=/tmp/build-clang ARCH=arm64 LLVM=1 LLVM_IAS=1 \
             CC='ccache clang' -j"$(nproc)" \
