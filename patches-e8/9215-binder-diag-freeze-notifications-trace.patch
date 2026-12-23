@@ -1,0 +1,167 @@
+From dc0c5f0efc34cd5132b3c6756487c74d8cacb121 Mon Sep 17 00:00:00 2001
+From: Denis Sierra <denissierra@openandroid-a23.local>
+Date: Wed, 23 Dec 2026 16:02:12 -0600
+Subject: [PATCH] binder: add lightweight diagnostic tracing for freeze
+ notifications (KM10-P62)
+
+Add rate-limited pr_info_ratelimited() markers capturing pid, tid, cpu,
+boottime timestamp and stage across the binder freeze notification paths:
+- binder_request_freeze_notification (REQ_ENTER, REQ_ENQ, REQ_DEAD)
+- binder_clear_freeze_notification (CLR_ENTER, CLR_OK)
+- binder_freeze_notification_done (DONE_ENTER, DONE_OK)
+- BINDER_WORK_FROZEN_BINDER (BR_FROZEN)
+- BINDER_WORK_CLEAR_FREEZE_NOTIFICATION (BR_CLR_DONE)
+- binder_add_freeze_work (ADDWORK_ENTER, ADDWORK_EXIT)
+
+Diagnostic-only: zero functional changes, zero new locks, zero access to
+freed objects.
+
+Signed-off-by: Denis Sierra <denissierra@openandroid-a23.local>
+---
+ drivers/android/binder.c | 49 ++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 49 insertions(+)
+
+diff --git a/drivers/android/binder.c b/drivers/android/binder.c
+index 47e15e5cd..af302f507 100644
+--- a/drivers/android/binder.c
++++ b/drivers/android/binder.c
+@@ -3786,6 +3786,10 @@ binder_request_freeze_notification(struct binder_proc *proc,
+ 	struct binder_ref_freeze *freeze;
+ 	struct binder_ref *ref;
+ 
++	pr_info_ratelimited("binder_fdiag: REQ_ENTER pid=%d tid=%d cpu=%d ts=%llu h=%u c=%016llx\n",
++			    proc->pid, thread->pid, raw_smp_processor_id(),
++			    ktime_get_boottime_ns(), handle_cookie->handle,
++			    (u64)handle_cookie->cookie);
+ 	freeze = kzalloc(sizeof(*freeze), GFP_KERNEL);
+ 	if (!freeze)
+ 		return -ENOMEM;
+@@ -3815,18 +3819,34 @@ binder_request_freeze_notification(struct binder_proc *proc,
+ 	ref->freeze = freeze;
+ 
+ 	if (ref->node->proc) {
++		int target_pid = ref->node->proc->pid;
++		bool is_frozen;
++
+ 		binder_inner_proc_lock(ref->node->proc);
+ 		freeze->is_frozen = ref->node->proc->is_frozen;
++		is_frozen = freeze->is_frozen;
+ 		binder_inner_proc_unlock(ref->node->proc);
+ 
+ 		binder_inner_proc_lock(proc);
+ 		binder_enqueue_work_ilocked(&freeze->work, &proc->todo);
+ 		binder_wakeup_proc_ilocked(proc);
+ 		binder_inner_proc_unlock(proc);
++
++		binder_node_unlock(ref->node);
++		binder_proc_unlock(proc);
++		pr_info_ratelimited("binder_fdiag: REQ_ENQ pid=%d tid=%d cpu=%d ts=%llu tpid=%d frz=%d c=%016llx\n",
++				    proc->pid, thread->pid, raw_smp_processor_id(),
++				    ktime_get_boottime_ns(), target_pid, is_frozen,
++				    (u64)handle_cookie->cookie);
++		return 0;
+ 	}
+ 
+ 	binder_node_unlock(ref->node);
+ 	binder_proc_unlock(proc);
++	pr_info_ratelimited("binder_fdiag: REQ_DEAD pid=%d tid=%d cpu=%d ts=%llu h=%u c=%016llx\n",
++			    proc->pid, thread->pid, raw_smp_processor_id(),
++			    ktime_get_boottime_ns(), handle_cookie->handle,
++			    (u64)handle_cookie->cookie);
+ 	return 0;
+ }
+ 
+@@ -3838,6 +3858,10 @@ binder_clear_freeze_notification(struct binder_proc *proc,
+ 	struct binder_ref_freeze *freeze;
+ 	struct binder_ref *ref;
+ 
++	pr_info_ratelimited("binder_fdiag: CLR_ENTER pid=%d tid=%d cpu=%d ts=%llu h=%u c=%016llx\n",
++			    proc->pid, thread->pid, raw_smp_processor_id(),
++			    ktime_get_boottime_ns(), handle_cookie->handle,
++			    (u64)handle_cookie->cookie);
+ 	binder_proc_lock(proc);
+ 	ref = binder_get_ref_olocked(proc, handle_cookie->handle, false);
+ 	if (!ref) {
+@@ -3886,6 +3910,10 @@ binder_clear_freeze_notification(struct binder_proc *proc,
+ 	binder_inner_proc_unlock(proc);
+ 	binder_node_unlock(ref->node);
+ 	binder_proc_unlock(proc);
++	pr_info_ratelimited("binder_fdiag: CLR_OK pid=%d tid=%d cpu=%d ts=%llu h=%u c=%016llx\n",
++			    proc->pid, thread->pid, raw_smp_processor_id(),
++			    ktime_get_boottime_ns(), handle_cookie->handle,
++			    (u64)handle_cookie->cookie);
+ 	return 0;
+ }
+ 
+@@ -3897,6 +3925,9 @@ binder_freeze_notification_done(struct binder_proc *proc,
+ 	struct binder_ref_freeze *freeze = NULL;
+ 	struct binder_work *w;
+ 
++	pr_info_ratelimited("binder_fdiag: DONE_ENTER pid=%d tid=%d cpu=%d ts=%llu c=%016llx\n",
++			    proc->pid, thread->pid, raw_smp_processor_id(),
++			    ktime_get_boottime_ns(), (u64)cookie);
+ 	binder_inner_proc_lock(proc);
+ 	list_for_each_entry(w, &proc->delivered_freeze, entry) {
+ 		struct binder_ref_freeze *tmp_freeze =
+@@ -3921,6 +3952,9 @@ binder_freeze_notification_done(struct binder_proc *proc,
+ 		binder_wakeup_proc_ilocked(proc);
+ 	}
+ 	binder_inner_proc_unlock(proc);
++	pr_info_ratelimited("binder_fdiag: DONE_OK pid=%d tid=%d cpu=%d ts=%llu c=%016llx\n",
++			    proc->pid, thread->pid, raw_smp_processor_id(),
++			    ktime_get_boottime_ns(), (u64)cookie);
+ 	return 0;
+ }
+ 
+@@ -4845,6 +4879,10 @@ static int binder_thread_read(struct binder_proc *proc,
+ 			freeze->sent = true;
+ 			binder_enqueue_work_ilocked(w, &proc->delivered_freeze);
+ 			binder_inner_proc_unlock(proc);
++			pr_info_ratelimited("binder_fdiag: BR_FROZEN pid=%d tid=%d cpu=%d ts=%llu frz=%u c=%016llx\n",
++					    proc->pid, thread->pid, raw_smp_processor_id(),
++					    ktime_get_boottime_ns(), info.is_frozen,
++					    (u64)info.cookie);
+ 
+ 			if (put_user(BR_FROZEN_BINDER, (uint32_t __user *)ptr))
+ 				return -EFAULT;
+@@ -4863,6 +4901,9 @@ static int binder_thread_read(struct binder_proc *proc,
+ 
+ 			binder_inner_proc_unlock(proc);
+ 			kfree(freeze);
++			pr_info_ratelimited("binder_fdiag: BR_CLR_DONE pid=%d tid=%d cpu=%d ts=%llu c=%016llx\n",
++					    proc->pid, thread->pid, raw_smp_processor_id(),
++					    ktime_get_boottime_ns(), (u64)cookie);
+ 			if (put_user(BR_CLEAR_FREEZE_NOTIFICATION_DONE, (uint32_t __user *)ptr))
+ 				return -EFAULT;
+ 			ptr += sizeof(uint32_t);
+@@ -5493,12 +5534,17 @@ static void binder_add_freeze_work(struct binder_proc *proc, bool is_frozen)
+ 	struct binder_node *prev = NULL;
+ 	struct rb_node *n;
+ 	struct binder_ref *ref;
++	unsigned int visited = 0;
+ 
++	pr_info_ratelimited("binder_fdiag: ADDWORK_ENTER tpid=%d cpu=%d ts=%llu frz=%d\n",
++			    proc->pid, raw_smp_processor_id(),
++			    ktime_get_boottime_ns(), is_frozen);
+ 	binder_inner_proc_lock(proc);
+ 	for (n = rb_first(&proc->nodes); n; n = rb_next(n)) {
+ 		struct binder_node *node;
+ 
+ 		node = rb_entry(n, struct binder_node, rb_node);
++		visited++;
+ 		binder_inc_node_tmpref_ilocked(node);
+ 		binder_inner_proc_unlock(proc);
+ 		if (prev)
+@@ -5537,6 +5583,9 @@ static void binder_add_freeze_work(struct binder_proc *proc, bool is_frozen)
+ 	binder_inner_proc_unlock(proc);
+ 	if (prev)
+ 		binder_put_node(prev);
++	pr_info_ratelimited("binder_fdiag: ADDWORK_EXIT tpid=%d cpu=%d ts=%llu frz=%d nodes=%u\n",
++			    proc->pid, raw_smp_processor_id(),
++			    ktime_get_boottime_ns(), is_frozen, visited);
+ }
+ 
+ static int binder_ioctl_freeze(struct binder_freeze_info *info,
+-- 
+2.56.1
+

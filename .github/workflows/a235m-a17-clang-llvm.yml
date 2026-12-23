@@ -10,7 +10,7 @@ env:
   CCACHE_SLOPPINESS: file_macro,locale,time_macros,include_file_mtime,include_file_ctime
   CCACHE_NOHASHDIR: "1"
   CCACHE_BASEDIR: /tmp
-  EXPECTED_TREE: "7076a2cfdc67836c1e48dd82ec865e8f636233b2"
+  EXPECTED_TREE: "c3ae842c5f8484a2b2663e06ed5e8bb80586412f"
 
 jobs:
   build-clang:
@@ -82,17 +82,23 @@ jobs:
           cat > /tmp/build-clang/btf-fix.config << 'EOF'
           # CONFIG_DEBUG_INFO_REDUCED is not set
           CONFIG_DEBUG_INFO_BTF=y
+          CONFIG_SOFTLOCKUP_DETECTOR=y
+          CONFIG_DETECT_HUNG_TASK=y
+          CONFIG_DEBUG_SPINLOCK=y
+          CONFIG_DEBUG_LIST=y
+          # CONFIG_BOOTPARAM_SOFTLOCKUP_PANIC is not set
           EOF
           ARCH=arm64 LLVM=1 LLVM_IAS=1 scripts/kconfig/merge_config.sh -m -O /tmp/build-clang \
             /tmp/build-clang/config-pre-btf \
             /tmp/build-clang/btf-fix.config 2>&1 | tee /tmp/build-clang/merge-btf.log
           make O=/tmp/build-clang ARCH=arm64 LLVM=1 LLVM_IAS=1 olddefconfig 2>&1 | tee /tmp/build-clang/olddefconfig.log
           diff -u /tmp/build-clang/config-pre-btf /tmp/build-clang/.config > /tmp/build-clang/config-btf.diff || true
-          echo "=== EFFECTIVE CONFIG DIFF (PRE-BTF -> POST-BTF) ==="
+          echo "=== EFFECTIVE CONFIG DIFF (PRE-BTF -> POST-BTF+DIAG) ==="
           cat /tmp/build-clang/config-btf.diff
-          for sym in CONFIG_CC_IS_CLANG=y CONFIG_LD_IS_LLD=y CONFIG_AS_IS_LLVM=y CONFIG_CFI_CLANG=y CONFIG_SHADOW_CALL_STACK=y CONFIG_TRACING=y CONFIG_FTRACE=y CONFIG_DM_DEFAULT_KEY=y CONFIG_CPU_FREQ_TIMES=y CONFIG_ARM_QCOM_CPUFREQ_HW=y CONFIG_UID_SYS_STATS=y CONFIG_TRACE_GPU_MEM=y CONFIG_DEBUG_INFO_BTF=y; do
+          for sym in CONFIG_CC_IS_CLANG=y CONFIG_LD_IS_LLD=y CONFIG_AS_IS_LLVM=y CONFIG_CFI_CLANG=y CONFIG_SHADOW_CALL_STACK=y CONFIG_TRACING=y CONFIG_FTRACE=y CONFIG_DM_DEFAULT_KEY=y CONFIG_CPU_FREQ_TIMES=y CONFIG_ARM_QCOM_CPUFREQ_HW=y CONFIG_UID_SYS_STATS=y CONFIG_TRACE_GPU_MEM=y CONFIG_DEBUG_INFO_BTF=y CONFIG_SOFTLOCKUP_DETECTOR=y CONFIG_DETECT_HUNG_TASK=y CONFIG_DEBUG_SPINLOCK=y CONFIG_DEBUG_LIST=y; do
             grep -qx "$sym" /tmp/build-clang/.config || { echo "MISSING $sym"; exit 1; }
           done
+          ! grep -qx 'CONFIG_BOOTPARAM_SOFTLOCKUP_PANIC=y' /tmp/build-clang/.config
           ! grep -qx 'CONFIG_DEBUG_INFO_REDUCED=y' /tmp/build-clang/.config
           ! grep -qx 'CONFIG_DRM_VGEM=y' /tmp/build-clang/.config
           echo "CLANG/LLVM KCONFIG AUDIT PASSED (toolchain + ACK + BTF symbols verified)"
