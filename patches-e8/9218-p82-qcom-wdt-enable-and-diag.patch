@@ -1,0 +1,110 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Khaje Core Integration <khaje-core-integration@localhost>
+Date: Thu, 24 Dec 2026 00:10:00 -0600
+Subject: [PATCH] km10-p82: enable APSS watchdog with pretimeout=10 and wdt_p82 diag
+
+Enable /soc@0/watchdog@f017000 (verified against SM-A235M Stock
+running.dts:2857-2867: base 0x0f017000, size 0x1000, bark IRQ GIC_SPI 3
+EDGE_RISING; bite IRQ intentionally omitted per mainline qcom-wdt binding)
+with timeout-sec = <30>.
+
+In drivers/watchdog/qcom-wdt.c:
+- Set default pretimeout to 10 s (bark=20 s, bite=30 s) so
+  pretimeout_gov_panic + CONFIG_PANIC_TIMEOUT=5 can flush ramoops and
+  reboot cleanly before the hardware bite fires.
+- Always start WDT and set WDOG_HW_RUNNING during probe so the built-in
+  watchdog_core worker (CONFIG_WATCHDOG_HANDLE_BOOT_ENABLED=y) feeds it
+  every 15 s independently of ADB and userspace/VENDOR.
+- Emit compact pr_emerg() markers with prefix wdt_p82:.
+
+---
+diff --git a/arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-a17-cpufreq.dts b/arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-a17-cpufreq.dts
+index 5bef0c2..643fd52 100644
+--- a/arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-a17-cpufreq.dts
++++ b/arch/arm64/boot/dts/qcom/sm6225-samsung-a235m-a17-cpufreq.dts
+@@ -20,3 +20,9 @@
+ &cpufreq_hw {
+ 	status = "okay";
+ };
++
++/* KM10-P82: Enable APSS watchdog (verified vs Stock running.dts:2857-2867) */
++&{/soc@0/watchdog@f017000} {
++	status = "okay";
++	timeout-sec = <30>;
++};
+diff --git a/drivers/watchdog/qcom-wdt.c b/drivers/watchdog/qcom-wdt.c
+index 9e790f0..5f01f57 100644
+--- a/drivers/watchdog/qcom-wdt.c
++++ b/drivers/watchdog/qcom-wdt.c
+@@ -65,6 +65,8 @@ static irqreturn_t qcom_wdt_isr(int irq, void *arg)
+ {
+ 	struct watchdog_device *wdd = arg;
+ 
++	pr_emerg("wdt_p82: BARK_IRQ irq=%d pretimeout=%u timeout=%u\n",
++		 irq, wdd->pretimeout, wdd->timeout);
+ 	watchdog_notify_pretimeout(wdd);
+ 
+ 	return IRQ_HANDLED;
+@@ -192,9 +194,10 @@ static int qcom_wdt_probe(struct platform_device *pdev)
+ 	struct device_node *np = dev->of_node;
+ 	const struct qcom_wdt_match_data *data;
+ 	u32 percpu_offset;
+-	int irq, ret;
++	int irq, ret, was_running;
+ 	struct clk *clk;
+ 
++	pr_emerg("wdt_p82: PROBE_ENTER\n");
+ 	data = of_device_get_match_data(dev);
+ 	if (!data) {
+ 		dev_err(dev, "Unsupported QCOM WDT module\n");
+@@ -250,7 +253,7 @@ static int qcom_wdt_probe(struct platform_device *pdev)
+ 			return ret;
+ 
+ 		wdt->wdd.info = &qcom_wdt_pt_info;
+-		wdt->wdd.pretimeout = 1;
++		wdt->wdd.pretimeout = 10;
+ 	} else {
+ 		if (irq == -EPROBE_DEFER)
+ 			return -EPROBE_DEFER;
+@@ -275,21 +278,30 @@ static int qcom_wdt_probe(struct platform_device *pdev)
+ 	wdt->wdd.timeout = min(wdt->wdd.max_timeout, 30U);
+ 	watchdog_init_timeout(&wdt->wdd, 0, dev);
+ 
++	pr_emerg("wdt_p82: PROBE_RES rate=%lu irq=%d pretimeout=%u bootstatus=0x%x\n",
++		 wdt->rate, irq, wdt->wdd.pretimeout, wdt->wdd.bootstatus);
++
+ 	/*
+-	 * If WDT is already running, call WDT start which
+-	 * will stop the WDT, set timeouts as bootloader
+-	 * might use different ones and set running bit
+-	 * to inform the WDT subsystem to ping the WDT
++	 * If WDT is already running, re-arm with our timeouts and mark
++	 * WDOG_HW_RUNNING. For KM10-P82 diagnostics, also start it if
++	 * bootloader left it disabled so watchdog_core feeds it via
++	 * CONFIG_WATCHDOG_HANDLE_BOOT_ENABLED independently of ADB.
+ 	 */
+-	if (qcom_wdt_is_running(&wdt->wdd)) {
+-		qcom_wdt_start(&wdt->wdd);
+-		set_bit(WDOG_HW_RUNNING, &wdt->wdd.status);
+-	}
++	was_running = qcom_wdt_is_running(&wdt->wdd) ? 1 : 0;
++	pr_emerg("wdt_p82: PROBE_STATE was_running=%d timeout=%u bark=%u bite=%u\n",
++		 was_running, wdt->wdd.timeout,
++		 wdt->wdd.timeout - wdt->wdd.pretimeout, wdt->wdd.timeout);
++	qcom_wdt_start(&wdt->wdd);
++	set_bit(WDOG_HW_RUNNING, &wdt->wdd.status);
+ 
+ 	ret = devm_watchdog_register_device(dev, &wdt->wdd);
+-	if (ret)
++	if (ret) {
++		pr_emerg("wdt_p82: PROBE_FAIL ret=%d\n", ret);
+ 		return ret;
++	}
+ 
++	pr_emerg("wdt_p82: START_OK hw_running=1 active_by=%s\n",
++		 was_running ? "bootloader" : "p82_probe");
+ 	platform_set_drvdata(pdev, wdt);
+ 	return 0;
+ }
+-- 
+2.47.0

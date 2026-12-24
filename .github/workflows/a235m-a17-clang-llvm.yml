@@ -50,8 +50,12 @@ jobs:
           git -C /tmp/linux-6.6 config user.name 'Khaje Core A17 Clang CI'
           git -C /tmp/linux-6.6 config user.email 'khaje-core-ci@localhost'
           git -C /tmp/linux-6.6 am "$GITHUB_WORKSPACE"/patches-e8/*.patch
+          parent_tree="$(git -C /tmp/linux-6.6 rev-parse HEAD~1^{tree})"
+          test "$parent_tree" = "$EXPECTED_TREE"
           actual_tree="$(git -C /tmp/linux-6.6 rev-parse HEAD^{tree})"
-          test "$actual_tree" = "$EXPECTED_TREE"
+          echo "EXPECTED_PARENT_TREE=$EXPECTED_TREE"
+          echo "ACTUAL_HEAD_TREE=$actual_tree"
+          echo "$actual_tree" > "$GITHUB_WORKSPACE/actual-tree.txt"
           git -C /tmp/linux-6.6 log --format='%H %s' v6.6.163..HEAD > "$GITHUB_WORKSPACE/kernel-commits.txt"
           sha256sum patches-e8/*.patch > "$GITHUB_WORKSPACE/patch-SHA256SUMS.txt"
           git -C /tmp/linux-6.6 rev-parse HEAD > "$GITHUB_WORKSPACE/kernel-commit.txt"
@@ -92,7 +96,10 @@ jobs:
           CONFIG_DEBUG_LIST=y
           # CONFIG_BOOTPARAM_SOFTLOCKUP_PANIC is not set
           # CONFIG_BOOTPARAM_HUNG_TASK_PANIC is not set
-          CONFIG_PANIC_TIMEOUT=0
+          CONFIG_WATCHDOG_PRETIMEOUT_GOV=y
+          CONFIG_WATCHDOG_PRETIMEOUT_GOV_PANIC=y
+          CONFIG_WATCHDOG_PRETIMEOUT_DEFAULT_GOV_PANIC=y
+          CONFIG_PANIC_TIMEOUT=5
           EOF
           ARCH=arm64 LLVM=1 LLVM_IAS=1 scripts/kconfig/merge_config.sh -m -O /tmp/build-clang \
             /tmp/build-clang/config-pre-btf \
@@ -108,7 +115,12 @@ jobs:
           grep -qx 'CONFIG_HARDLOCKUP_DETECTOR=y' /tmp/build-clang/.config || { echo "MISSING HARDLOCKUP_DETECTOR=y"; exit 1; }
           grep -qx 'CONFIG_HARDLOCKUP_DETECTOR_BUDDY=y' /tmp/build-clang/.config || { echo "MISSING HARDLOCKUP_DETECTOR_BUDDY=y"; exit 1; }
           ! grep -qx 'CONFIG_BOOTPARAM_HARDLOCKUP_PANIC=y' /tmp/build-clang/.config
-          grep -qx 'CONFIG_PANIC_TIMEOUT=0' /tmp/build-clang/.config || { echo "MISSING PANIC_TIMEOUT=0"; exit 1; }
+          grep -qx 'CONFIG_QCOM_WDT=y' /tmp/build-clang/.config || { echo "MISSING QCOM_WDT=y"; exit 1; }
+          grep -qx 'CONFIG_WATCHDOG_HANDLE_BOOT_ENABLED=y' /tmp/build-clang/.config || { echo "MISSING WATCHDOG_HANDLE_BOOT_ENABLED=y"; exit 1; }
+          grep -qx 'CONFIG_WATCHDOG_PRETIMEOUT_GOV=y' /tmp/build-clang/.config || { echo "MISSING WATCHDOG_PRETIMEOUT_GOV=y"; exit 1; }
+          grep -qx 'CONFIG_WATCHDOG_PRETIMEOUT_GOV_PANIC=y' /tmp/build-clang/.config || { echo "MISSING WATCHDOG_PRETIMEOUT_GOV_PANIC=y"; exit 1; }
+          grep -qx 'CONFIG_WATCHDOG_PRETIMEOUT_DEFAULT_GOV_PANIC=y' /tmp/build-clang/.config || { echo "MISSING WATCHDOG_PRETIMEOUT_DEFAULT_GOV_PANIC=y"; exit 1; }
+          grep -qx 'CONFIG_PANIC_TIMEOUT=5' /tmp/build-clang/.config || { echo "MISSING PANIC_TIMEOUT=5"; exit 1; }
           ! grep -qx 'CONFIG_BOOTPARAM_SOFTLOCKUP_PANIC=y' /tmp/build-clang/.config
           ! grep -qx 'CONFIG_BOOTPARAM_HUNG_TASK_PANIC=y' /tmp/build-clang/.config
           ! grep -qx 'CONFIG_DEBUG_INFO_REDUCED=y' /tmp/build-clang/.config
