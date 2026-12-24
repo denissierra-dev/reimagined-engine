@@ -100,6 +100,8 @@ jobs:
           CONFIG_WATCHDOG_PRETIMEOUT_GOV_PANIC=y
           CONFIG_WATCHDOG_PRETIMEOUT_DEFAULT_GOV_PANIC=y
           CONFIG_PANIC_TIMEOUT=5
+          CONFIG_FUNCTION_TRACER=y
+          CONFIG_PSTORE_FTRACE=y
           EOF
           ARCH=arm64 LLVM=1 LLVM_IAS=1 scripts/kconfig/merge_config.sh -m -O /tmp/build-clang \
             /tmp/build-clang/config-pre-btf \
@@ -121,6 +123,8 @@ jobs:
           grep -qx 'CONFIG_WATCHDOG_PRETIMEOUT_GOV_PANIC=y' /tmp/build-clang/.config || { echo "MISSING WATCHDOG_PRETIMEOUT_GOV_PANIC=y"; exit 1; }
           grep -qx 'CONFIG_WATCHDOG_PRETIMEOUT_DEFAULT_GOV_PANIC=y' /tmp/build-clang/.config || { echo "MISSING WATCHDOG_PRETIMEOUT_DEFAULT_GOV_PANIC=y"; exit 1; }
           grep -qx 'CONFIG_PANIC_TIMEOUT=5' /tmp/build-clang/.config || { echo "MISSING PANIC_TIMEOUT=5"; exit 1; }
+          grep -qx 'CONFIG_FUNCTION_TRACER=y' /tmp/build-clang/.config || { echo "MISSING FUNCTION_TRACER=y"; exit 1; }
+          grep -qx 'CONFIG_PSTORE_FTRACE=y' /tmp/build-clang/.config || { echo "MISSING PSTORE_FTRACE=y"; exit 1; }
           ! grep -qx 'CONFIG_BOOTPARAM_SOFTLOCKUP_PANIC=y' /tmp/build-clang/.config
           ! grep -qx 'CONFIG_BOOTPARAM_HUNG_TASK_PANIC=y' /tmp/build-clang/.config
           ! grep -qx 'CONFIG_DEBUG_INFO_REDUCED=y' /tmp/build-clang/.config
