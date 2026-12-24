@@ -1,0 +1,162 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Khaje Core Integration <khaje-core-integration@localhost>
+Date: Thu, 24 Dec 2026 16:12:00 -0600
+Subject: [PATCH] km10-p92: selective boottime>=120s boundary traces for SCM, RPM-SMD, and genpd
+
+Global CONFIG_PSTORE_FTRACE=y hung SM-A235M 3/3 times (P86, P88, P91).
+Restore P82 baseline (no FUNCTION_TRACER / PSTORE_FTRACE) and add zero-lock,
+zero-MMIO, zero-allocation paired ENTER/EXIT pr_emerg() breadcrumbs gated to
+ktime_get_boottime_ns() >= 120s on:
+- drivers/firmware/qcom_scm-smc.c (__scm_smc_call -> __scm_smc_do)
+- drivers/soc/qcom/smd-rpm.c (qcom_rpm_smd_write)
+- drivers/base/power/domain.c (_genpd_power_on / _genpd_power_off)
+
+---
+diff --git a/drivers/firmware/qcom_scm-smc.c b/drivers/firmware/qcom_scm-smc.c
+index ed57c22..2ede3fd 100644
+--- a/drivers/firmware/qcom_scm-smc.c
++++ b/drivers/firmware/qcom_scm-smc.c
+@@ -10,6 +10,10 @@
+ #include <linux/types.h>
+ #include <linux/firmware/qcom/qcom_scm.h>
+ #include <linux/arm-smccc.h>
++#include <linux/atomic.h>
++#include <linux/ktime.h>
++#include <linux/preempt.h>
++#include <linux/sched.h>
+ #include <linux/dma-mapping.h>
+ 
+ #include "qcom_scm.h"
+@@ -203,8 +207,23 @@ int __scm_smc_call(struct device *dev, const struct qcom_scm_desc *desc,
+ 		smc.args[SCM_SMC_LAST_REG_IDX] = args_phys;
+ 	}
+ 
+-	/* ret error check follows after args_virt cleanup*/
+-	ret = __scm_smc_do(dev, &smc, &smc_res, atomic);
++	/* KM10-P92: paired SMC boundary trace gated to boottime >= 120s */
++	{
++		static atomic_t p92_scm_seq = ATOMIC_INIT(0);
++		bool p92_on = unlikely(ktime_get_boottime_ns() >= 120000000000ULL && !in_nmi());
++		u32 p92_id = p92_on ? (u32)atomic_inc_return(&p92_scm_seq) : 0;
++
++		if (p92_on)
++			pr_emerg("p92_scm: ENTER id=%u fn=0x%lx at=%d cpu=%d pid=%d\n",
++				 p92_id, smc.args[0], atomic ? 1 : 0,
++				 raw_smp_processor_id(), current->pid);
++		/* ret error check follows after args_virt cleanup*/
++		ret = __scm_smc_do(dev, &smc, &smc_res, atomic);
++		if (p92_on)
++			pr_emerg("p92_scm: EXIT id=%u fn=0x%lx ret=%d a0=0x%lx cpu=%d\n",
++				 p92_id, smc.args[0], ret, smc_res.a0,
++				 raw_smp_processor_id());
++	}
+ 
+ 	if (args_virt) {
+ 		dma_unmap_single(dev, args_phys, alloc_len, DMA_TO_DEVICE);
+diff --git a/drivers/soc/qcom/smd-rpm.c b/drivers/soc/qcom/smd-rpm.c
+index 577f1f2..d942635 100644
+--- a/drivers/soc/qcom/smd-rpm.c
++++ b/drivers/soc/qcom/smd-rpm.c
+@@ -5,6 +5,9 @@
+  */
+ 
+ #include <linux/module.h>
++#include <linux/atomic.h>
++#include <linux/ktime.h>
++#include <linux/sched.h>
+ #include <linux/platform_device.h>
+ #include <linux/of_platform.h>
+ #include <linux/io.h>
+@@ -127,15 +130,33 @@ int qcom_rpm_smd_write(struct qcom_smd_rpm *rpm,
+ 	pkt->req.data_len = cpu_to_le32(count);
+ 	memcpy(pkt->payload, buf, count);
+ 
+-	ret = rpmsg_send(rpm->rpm_channel, pkt, size);
+-	if (ret)
+-		goto out;
++	/* KM10-P92: paired RPM-SMD request/ACK trace gated to boottime >= 120s */
++	{
++		static atomic_t p92_rpm_seq = ATOMIC_INIT(0);
++		bool p92_on = unlikely(ktime_get_boottime_ns() >= 120000000000ULL);
++		u32 p92_id = p92_on ? (u32)atomic_inc_return(&p92_rpm_seq) : 0;
++
++		if (p92_on)
++			pr_emerg("p92_rpm: ENTER id=%u st=%d type=0x%x rid=%u cpu=%d pid=%d\n",
++				 p92_id, state, type, id,
++				 raw_smp_processor_id(), current->pid);
++		ret = rpmsg_send(rpm->rpm_channel, pkt, size);
++		if (ret) {
++			if (p92_on)
++				pr_emerg("p92_rpm: EXIT id=%u type=0x%x rid=%u ret=%d cpu=%d\n",
++					 p92_id, type, id, ret, raw_smp_processor_id());
++			goto out;
++		}
+ 
+-	left = wait_for_completion_timeout(&rpm->ack, RPM_REQUEST_TIMEOUT);
+-	if (!left)
+-		ret = -ETIMEDOUT;
+-	else
+-		ret = rpm->ack_status;
++		left = wait_for_completion_timeout(&rpm->ack, RPM_REQUEST_TIMEOUT);
++		if (!left)
++			ret = -ETIMEDOUT;
++		else
++			ret = rpm->ack_status;
++		if (p92_on)
++			pr_emerg("p92_rpm: EXIT id=%u type=0x%x rid=%u ret=%d cpu=%d\n",
++				 p92_id, type, id, ret, raw_smp_processor_id());
++	}
+ 
+ out:
+ 	kfree(pkt);
+diff --git a/drivers/base/power/domain.c b/drivers/base/power/domain.c
+index 5bee0a8..e241b9c 100644
+--- a/drivers/base/power/domain.c
++++ b/drivers/base/power/domain.c
+@@ -8,6 +8,8 @@
+ 
+ #include <linux/delay.h>
+ #include <linux/kernel.h>
++#include <linux/atomic.h>
++#include <linux/ktime.h>
+ #include <linux/io.h>
+ #include <linux/platform_device.h>
+ #include <linux/pm_opp.h>
+@@ -561,7 +563,17 @@ static int _genpd_power_on(struct generic_pm_domain *genpd, bool timed)
+ 
+ 	timed = timed && genpd->gd && !genpd->states[state_idx].fwnode;
+ 	if (!timed) {
++		static atomic_t p92_gpd_on_seq = ATOMIC_INIT(0);
++		bool p92_on = unlikely(ktime_get_boottime_ns() >= 120000000000ULL);
++		u32 p92_id = p92_on ? (u32)atomic_inc_return(&p92_gpd_on_seq) : 0;
++
++		if (p92_on)
++			pr_emerg("p92_gpd: ON_ENTER id=%u name=%s cpu=%d pid=%d\n",
++				 p92_id, genpd->name, raw_smp_processor_id(), current->pid);
+ 		ret = genpd->power_on(genpd);
++		if (p92_on)
++			pr_emerg("p92_gpd: ON_EXIT id=%u name=%s ret=%d cpu=%d\n",
++				 p92_id, genpd->name, ret, raw_smp_processor_id());
+ 		if (ret)
+ 			goto err;
+ 
+@@ -612,7 +624,17 @@ static int _genpd_power_off(struct generic_pm_domain *genpd, bool timed)
+ 
+ 	timed = timed && genpd->gd && !genpd->states[state_idx].fwnode;
+ 	if (!timed) {
++		static atomic_t p92_gpd_off_seq = ATOMIC_INIT(0);
++		bool p92_on = unlikely(ktime_get_boottime_ns() >= 120000000000ULL);
++		u32 p92_id = p92_on ? (u32)atomic_inc_return(&p92_gpd_off_seq) : 0;
++
++		if (p92_on)
++			pr_emerg("p92_gpd: OFF_ENTER id=%u name=%s cpu=%d pid=%d\n",
++				 p92_id, genpd->name, raw_smp_processor_id(), current->pid);
+ 		ret = genpd->power_off(genpd);
++		if (p92_on)
++			pr_emerg("p92_gpd: OFF_EXIT id=%u name=%s ret=%d cpu=%d\n",
++				 p92_id, genpd->name, ret, raw_smp_processor_id());
+ 		if (ret)
+ 			goto busy;
+ 
+-- 
+2.47.0
