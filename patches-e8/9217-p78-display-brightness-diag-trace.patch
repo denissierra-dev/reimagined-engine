@@ -1,0 +1,103 @@
+From 23725d361b3b03e3859b9fcb5949a42c89be48f8 Mon Sep 17 00:00:00 2001
+From: Denis Sierra <denissierra@openandroid-a23.local>
+Date: Wed, 23 Dec 2026 22:55:31 -0600
+Subject: [PATCH] diag(km10-p78): trace nt36672c brightness, s2dps01a01 I2C,
+ and DCS 0x51 LPM transfer
+
+---
+ .../panel/panel-novatek-nt36672c-pm6585jb3.c  | 20 +++++++++++++++++--
+ drivers/video/backlight/s2dps01a01.c          | 12 ++++++++++-
+ 2 files changed, 29 insertions(+), 3 deletions(-)
+
+diff --git a/drivers/gpu/drm/panel/panel-novatek-nt36672c-pm6585jb3.c b/drivers/gpu/drm/panel/panel-novatek-nt36672c-pm6585jb3.c
+index f51de75f9..1b1df1e5e 100644
+--- a/drivers/gpu/drm/panel/panel-novatek-nt36672c-pm6585jb3.c
++++ b/drivers/gpu/drm/panel/panel-novatek-nt36672c-pm6585jb3.c
+@@ -627,7 +627,14 @@ static int nt36672c_dcs_set_brightness(struct nt36672c_pm6585jb3 *ctx, u8 level)
+ 		.tx_buf = payload,
+ 		.tx_len = sizeof(payload),
+ 	};
+-	ssize_t ret = nt36672c_dsi_transfer(ctx->dsi, &msg);
++	ssize_t ret;
++
++	pr_emerg("display_p78: DCS_ENTER lvl=%u mode=LPM prep=%d en=%d cpu=%d pid=%d\n",
++		 level, ctx->prepared, ctx->enabled,
++		 raw_smp_processor_id(), current->pid);
++	ret = nt36672c_dsi_transfer(ctx->dsi, &msg);
++	pr_emerg("display_p78: DCS_EXIT lvl=%u mode=LPM ret=%zd cpu=%d\n",
++		 level, ret, raw_smp_processor_id());
+ 
+ 	return ret < 0 ? (int)ret : 0;
+ }
+@@ -639,8 +646,13 @@ static int nt36672c_bl_update_status(struct backlight_device *bd)
+ 	bool blic_enabled_here = false;
+ 	int ret;
+ 
+-	if (!ctx->prepared)
++	pr_emerg("display_p78: BL_ENTER lvl=%u prep=%d en=%d blic=%d cpu=%d pid=%d\n",
++		 level, ctx->prepared, ctx->enabled, ctx->blic != NULL,
++		 raw_smp_processor_id(), current->pid);
++	if (!ctx->prepared) {
++		pr_emerg("display_p78: BL_SKIP_UNPREP lvl=%u\n", level);
+ 		return 0;
++	}
+ 
+ 	if (level > 0 && ctx->blic) {
+ 		bool was_on = (ctx->blic->props.power == FB_BLANK_UNBLANK &&
+@@ -648,7 +660,9 @@ static int nt36672c_bl_update_status(struct backlight_device *bd)
+ 
+ 		ctx->blic->props.brightness = ctx->blic->props.max_brightness;
+ 		ctx->blic->props.power = FB_BLANK_UNBLANK;
++		pr_emerg("display_p78: BL_BLIC_ON_ENTER was=%d\n", was_on);
+ 		ret = backlight_update_status(ctx->blic);
++		pr_emerg("display_p78: BL_BLIC_ON_EXIT ret=%d\n", ret);
+ 		if (ret) {
+ 			dev_err(&ctx->dsi->dev,
+ 				"S2DPS01A01 enable failed: %d\n", ret);
+@@ -658,6 +672,8 @@ static int nt36672c_bl_update_status(struct backlight_device *bd)
+ 	}
+ 
+ 	ret = nt36672c_dcs_set_brightness(ctx, level);
++	pr_emerg("display_p78: BL_EXIT lvl=%u ret=%d cpu=%d\n",
++		 level, ret, raw_smp_processor_id());
+ 	if (ret) {
+ 		dev_err(&ctx->dsi->dev,
+ 			"DCS 0x51 write (level=%u) failed: %d\n", level, ret);
+diff --git a/drivers/video/backlight/s2dps01a01.c b/drivers/video/backlight/s2dps01a01.c
+index 64755f300..4d846425a 100644
+--- a/drivers/video/backlight/s2dps01a01.c
++++ b/drivers/video/backlight/s2dps01a01.c
+@@ -44,19 +44,29 @@ int s2dps01a01_configure(bool enable)
+ 	struct s2dps01a01 *bl = READ_ONCE(s2dps01a01_global);
+ 	int ret;
+ 
+-	if (!bl)
++	pr_emerg("display_p78: S2DPS_ENTER en=%d cpu=%d pid=%d\n",
++		 enable, raw_smp_processor_id(), current->pid);
++	if (!bl) {
++		pr_emerg("display_p78: S2DPS_EXIT en=%d ret=-ENODEV\n", enable);
+ 		return -ENODEV;
++	}
+ 	mutex_lock(&bl->lock);
+ 	if (bl->enabled == enable) {
+ 		mutex_unlock(&bl->lock);
++		pr_emerg("display_p78: S2DPS_CACHE_HIT en=%d cpu=%d\n",
++			 enable, raw_smp_processor_id());
+ 		return 0;
+ 	}
++	pr_emerg("display_p78: S2DPS_I2C_START en=%d cpu=%d\n",
++		 enable, raw_smp_processor_id());
+ 	ret = s2dps01a01_write_seq(bl, enable ? s2dps01a01_on : s2dps01a01_off,
+ 					 enable ? ARRAY_SIZE(s2dps01a01_on) :
+ 					 ARRAY_SIZE(s2dps01a01_off));
+ 	if (!ret)
+ 		bl->enabled = enable;
+ 	mutex_unlock(&bl->lock);
++	pr_emerg("display_p78: S2DPS_I2C_DONE en=%d ret=%d cpu=%d\n",
++		 enable, ret, raw_smp_processor_id());
+ 	return ret;
+ }
+ EXPORT_SYMBOL_GPL(s2dps01a01_configure);
+-- 
+2.56.1
+
