@@ -1,0 +1,142 @@
+From fc570a44dfb86600481789e0a5b2c70cc493adaa Mon Sep 17 00:00:00 2001
+From: Denis Sierra <denissierra@openandroid-a23.local>
+Date: Wed, 23 Dec 2026 20:39:27 -0600
+Subject: [PATCH] diag(km10-p73): binder ref->freeze teardown and sdhci
+ timeout/error deferred traces
+
+---
+ drivers/android/binder.c | 30 +++++++++++++++++++++++++++---
+ drivers/mmc/host/sdhci.c | 30 ++++++++++++++++++++++++++++++
+ 2 files changed, 57 insertions(+), 3 deletions(-)
+
+diff --git a/drivers/android/binder.c b/drivers/android/binder.c
+index 5c626d1b9..1bec701a4 100644
+--- a/drivers/android/binder.c
++++ b/drivers/android/binder.c
+@@ -1158,8 +1158,20 @@ static void binder_cleanup_ref_olocked(struct binder_ref *ref)
+ 		binder_stats_deleted(BINDER_STAT_DEATH);
+ 	}
+ 
+-	if (ref->freeze)
+-		binder_dequeue_work(ref->proc, &ref->freeze->work);
++	if (ref->freeze) {
++		struct binder_ref_freeze *f = ref->freeze;
++
++		printk_deferred(KERN_EMERG
++			"binder_p73: CLEANUP_REF_ENTER pid=%d dbg=%d desc=%d c=%016llx s=%d r=%d frz=%d\n",
++			ref->proc->pid, ref->data.debug_id, ref->data.desc,
++			(unsigned long long)f->cookie, f->sent, f->resend,
++			f->is_frozen);
++		binder_dequeue_work(ref->proc, &f->work);
++		printk_deferred(KERN_EMERG
++			"binder_p73: CLEANUP_REF_EXIT pid=%d dbg=%d desc=%d c=%016llx\n",
++			ref->proc->pid, ref->data.debug_id, ref->data.desc,
++			(unsigned long long)f->cookie);
++	}
+ 
+ 	binder_stats_deleted(BINDER_STAT_REF);
+ }
+@@ -1285,11 +1297,23 @@ static struct binder_node *binder_get_node_from_ref(
+  */
+ static void binder_free_ref(struct binder_ref *ref)
+ {
++	struct binder_ref_freeze *f = ref->freeze;
++	unsigned long long f_cookie = f ? (unsigned long long)f->cookie : 0;
++	int r_dbg = ref->data.debug_id;
++	int r_desc = ref->data.desc;
++
++	if (f)
++		pr_emerg("binder_p73: FREE_REF_ENTER dbg=%d desc=%d node=%d c=%016llx s=%d r=%d\n",
++			 r_dbg, r_desc, ref->node != NULL, f_cookie,
++			 f->sent, f->resend);
+ 	if (ref->node)
+ 		binder_free_node(ref->node);
+ 	kfree(ref->death);
+-	kfree(ref->freeze);
++	kfree(f);
+ 	kfree(ref);
++	if (f)
++		pr_emerg("binder_p73: FREE_REF_EXIT dbg=%d desc=%d c=%016llx\n",
++			 r_dbg, r_desc, f_cookie);
+ }
+ 
+ /**
+diff --git a/drivers/mmc/host/sdhci.c b/drivers/mmc/host/sdhci.c
+index b7d4bdb43..b6897a079 100644
+--- a/drivers/mmc/host/sdhci.c
++++ b/drivers/mmc/host/sdhci.c
+@@ -222,6 +222,10 @@ void sdhci_reset(struct sdhci_host *host, u8 mask)
+ 		if (!(sdhci_readb(host, SDHCI_SOFTWARE_RESET) & mask))
+ 			break;
+ 		if (timedout) {
++			printk_deferred(KERN_EMERG
++				"mmc_p73: RESET_TIMEOUT host=%s mask=0x%x pstate=0x%x\n",
++				mmc_hostname(host->mmc), (int)mask,
++				sdhci_readl(host, SDHCI_PRESENT_STATE));
+ 			pr_err("%s: Reset 0x%x never completed.\n",
+ 				mmc_hostname(host->mmc), (int)mask);
+ 			sdhci_err_stats_inc(host, CTRL_TIMEOUT);
+@@ -3212,6 +3216,11 @@ static void sdhci_timeout_timer(struct timer_list *t)
+ 	spin_lock_irqsave(&host->lock, flags);
+ 
+ 	if (host->cmd && !sdhci_data_line_cmd(host->cmd)) {
++		printk_deferred(KERN_EMERG
++			"mmc_p73: CMD_TIMEOUT host=%s cmd=%u arg=0x%x pstate=0x%x int=0x%x\n",
++			mmc_hostname(host->mmc), host->cmd->opcode,
++			host->cmd->arg, sdhci_readl(host, SDHCI_PRESENT_STATE),
++			sdhci_readl(host, SDHCI_INT_STATUS));
+ 		pr_err("%s: Timeout waiting for hardware cmd interrupt.\n",
+ 		       mmc_hostname(host->mmc));
+ 		sdhci_err_stats_inc(host, REQ_TIMEOUT);
+@@ -3235,6 +3244,13 @@ static void sdhci_timeout_data_timer(struct timer_list *t)
+ 
+ 	if (host->data || host->data_cmd ||
+ 	    (host->cmd && sdhci_data_line_cmd(host->cmd))) {
++		printk_deferred(KERN_EMERG
++			"mmc_p73: DATA_TIMEOUT host=%s d=%d dcmd=%u cmd=%u pstate=0x%x int=0x%x\n",
++			mmc_hostname(host->mmc), host->data != NULL,
++			host->data_cmd ? host->data_cmd->opcode : 0,
++			host->cmd ? host->cmd->opcode : 0,
++			sdhci_readl(host, SDHCI_PRESENT_STATE),
++			sdhci_readl(host, SDHCI_INT_STATUS));
+ 		pr_err("%s: Timeout waiting for hardware interrupt.\n",
+ 		       mmc_hostname(host->mmc));
+ 		sdhci_err_stats_inc(host, REQ_TIMEOUT);
+@@ -3296,6 +3312,12 @@ static void sdhci_cmd_irq(struct sdhci_host *host, u32 intmask, u32 *intmask_p)
+ 
+ 	if (intmask & (SDHCI_INT_TIMEOUT | SDHCI_INT_CRC |
+ 		       SDHCI_INT_END_BIT | SDHCI_INT_INDEX)) {
++		if (!mmc_op_tuning(host->cmd->opcode))
++			printk_deferred(KERN_EMERG
++				"mmc_p73: CMD_ERR host=%s cmd=%u intmask=0x%x pstate=0x%x\n",
++				mmc_hostname(host->mmc), host->cmd->opcode,
++				(unsigned)intmask,
++				sdhci_readl(host, SDHCI_PRESENT_STATE));
+ 		if (intmask & SDHCI_INT_TIMEOUT) {
+ 			host->cmd->error = -ETIMEDOUT;
+ 			sdhci_err_stats_inc(host, CMD_TIMEOUT);
+@@ -3397,6 +3419,10 @@ static void sdhci_data_irq(struct sdhci_host *host, u32 intmask)
+ 		 */
+ 		if (data_cmd && (data_cmd->flags & MMC_RSP_BUSY)) {
+ 			if (intmask & SDHCI_INT_DATA_TIMEOUT) {
++				printk_deferred(KERN_EMERG
++					"mmc_p73: BUSY_TIMEOUT host=%s cmd=%u pstate=0x%x\n",
++					mmc_hostname(host->mmc), data_cmd->opcode,
++					sdhci_readl(host, SDHCI_PRESENT_STATE));
+ 				host->data_cmd = NULL;
+ 				data_cmd->error = -ETIMEDOUT;
+ 				sdhci_err_stats_inc(host, CMD_TIMEOUT);
+@@ -3454,6 +3480,10 @@ static void sdhci_data_irq(struct sdhci_host *host, u32 intmask)
+ 			sdhci_writew(host, ctrl2, SDHCI_HOST_CONTROL2);
+ 		}
+ 	} else if (intmask & SDHCI_INT_ADMA_ERROR) {
++		printk_deferred(KERN_EMERG
++			"mmc_p73: ADMA_ERR host=%s intmask=0x%x pstate=0x%x\n",
++			mmc_hostname(host->mmc), (unsigned)intmask,
++			sdhci_readl(host, SDHCI_PRESENT_STATE));
+ 		pr_err("%s: ADMA error: 0x%08x\n", mmc_hostname(host->mmc),
+ 		       intmask);
+ 		sdhci_adma_show_error(host);
+-- 
+2.56.1
+
