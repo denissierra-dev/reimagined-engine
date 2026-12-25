@@ -1,0 +1,83 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Khaje Core Integration <khaje-core-integration@localhost>
+Date: Thu, 24 Dec 2026 21:19:00 -0600
+Subject: [PATCH] km10-p97: fix kCFI mismatch on perf static_call return0 stubs
+
+KM10-P96 captured the exact panic in console-ramoops-0 at 124.976s inside
+OnBootPhase_500:
+
+  CFI failure at perf_misc_flags+0x30/0x8c
+    (target: __static_call_return0+0x0/0x10; expected type: 0x837de525)
+  Internal error: Oops - CFI: 00000000f2008228 [#1] PREEMPT SMP
+
+On ARM64 without HAVE_STATIC_CALL, static_call() expands to an indirect
+function call checked by strict CONFIG_CFI_CLANG=y (CONFIG_CFI_PERMISSIVE=n).
+DEFINE_STATIC_CALL_RET0 initializes the call key with generic
+long __static_call_return0(void), whose kCFI typeid mismatches:
+- __perf_guest_state: unsigned int (*)(void)
+- __perf_guest_get_ip: unsigned long (*)(void)
+- __perf_guest_handle_intel_pt_intr: unsigned int (*)(void)
+- perf_snapshot_branch_stack: int (*)(struct perf_branch_entry *, unsigned int)
+
+Replace those four initializers and the three unregister restore sites in
+kernel/events/core.c with exact-signature static return-0 helpers. Zero
+casts, zero __nocfi, zero global static_call.h changes, strict kCFI kept.
+
+---
+diff --git a/kernel/events/core.c b/kernel/events/core.c
+--- a/kernel/events/core.c
++++ b/kernel/events/core.c
+@@ -6927,9 +6927,24 @@
+ #ifdef CONFIG_GUEST_PERF_EVENTS
+ struct perf_guest_info_callbacks __rcu *perf_guest_cbs;
+ 
+-DEFINE_STATIC_CALL_RET0(__perf_guest_state, *perf_guest_cbs->state);
+-DEFINE_STATIC_CALL_RET0(__perf_guest_get_ip, *perf_guest_cbs->get_ip);
+-DEFINE_STATIC_CALL_RET0(__perf_guest_handle_intel_pt_intr, *perf_guest_cbs->handle_intel_pt_intr);
++static unsigned int perf_guest_state_ret0(void)
++{
++	return 0;
++}
++
++static unsigned long perf_guest_get_ip_ret0(void)
++{
++	return 0;
++}
++
++static unsigned int perf_guest_handle_intel_pt_intr_ret0(void)
++{
++	return 0;
++}
++
++DEFINE_STATIC_CALL(__perf_guest_state, perf_guest_state_ret0);
++DEFINE_STATIC_CALL(__perf_guest_get_ip, perf_guest_get_ip_ret0);
++DEFINE_STATIC_CALL(__perf_guest_handle_intel_pt_intr, perf_guest_handle_intel_pt_intr_ret0);
+ 
+ void perf_register_guest_info_callbacks(struct perf_guest_info_callbacks *cbs)
+ {
+@@ -6953,10 +6968,10 @@
+ 		return;
+ 
+ 	rcu_assign_pointer(perf_guest_cbs, NULL);
+-	static_call_update(__perf_guest_state, (void *)&__static_call_return0);
+-	static_call_update(__perf_guest_get_ip, (void *)&__static_call_return0);
++	static_call_update(__perf_guest_state, perf_guest_state_ret0);
++	static_call_update(__perf_guest_get_ip, perf_guest_get_ip_ret0);
+ 	static_call_update(__perf_guest_handle_intel_pt_intr,
+-			   (void *)&__static_call_return0);
++			   perf_guest_handle_intel_pt_intr_ret0);
+ 	synchronize_rcu();
+ }
+ EXPORT_SYMBOL_GPL(perf_unregister_guest_info_callbacks);
+@@ -13988,4 +14003,10 @@
+ };
+ #endif /* CONFIG_CGROUP_PERF */
+ 
+-DEFINE_STATIC_CALL_RET0(perf_snapshot_branch_stack, perf_snapshot_branch_stack_t);
++static int perf_snapshot_branch_stack_ret0(struct perf_branch_entry *entries,
++					   unsigned int cnt)
++{
++	return 0;
++}
++
++DEFINE_STATIC_CALL(perf_snapshot_branch_stack, perf_snapshot_branch_stack_ret0);
