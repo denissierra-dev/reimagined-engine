@@ -50,8 +50,16 @@ jobs:
           git -C /tmp/linux-6.6 config user.name 'Khaje Core A17 Clang CI'
           git -C /tmp/linux-6.6 config user.email 'khaje-core-ci@localhost'
           git -C /tmp/linux-6.6 am "$GITHUB_WORKSPACE"/patches-e8/*.patch
-          parent_tree="$(git -C /tmp/linux-6.6 rev-parse HEAD~3^{tree})"
+          parent_tree="$(git -C /tmp/linux-6.6 rev-parse HEAD~4^{tree})"
           test "$parent_tree" = "$EXPECTED_TREE"
+          # KM10-P105: Pin tiann/KernelSU v1.0.5 (manual hooks, no CONFIG_KPROBES required)
+          git clone https://github.com/tiann/KernelSU.git /tmp/kernelsu-src
+          git -C /tmp/kernelsu-src checkout --detach 61c0f7f849aaca299fb42516bc8fc516cefe0d59
+          test "$(git -C /tmp/kernelsu-src rev-parse HEAD)" = 61c0f7f849aaca299fb42516bc8fc516cefe0d59
+          # Disable late security_add_hooks() in device_initcall; manual hooks are wired directly in security/security.c
+          sed -i 's/^\tksu_lsm_hook_init();/\tpr_info("ksu: direct manual LSM hooks active (kCFI + ro_after_init safe)\\n");/' /tmp/kernelsu-src/kernel/core_hook.c
+          grep -q 'direct manual LSM hooks active' /tmp/kernelsu-src/kernel/core_hook.c
+          ln -s /tmp/kernelsu-src/kernel /tmp/linux-6.6/drivers/kernelsu
           actual_tree="$(git -C /tmp/linux-6.6 rev-parse HEAD^{tree})"
           echo "EXPECTED_PARENT_TREE=$EXPECTED_TREE"
           echo "ACTUAL_HEAD_TREE=$actual_tree"
@@ -67,6 +75,8 @@ jobs:
           cat > /tmp/build-clang/clang-hardening.config << 'EOF'
           CONFIG_CFI_CLANG=y
           CONFIG_SHADOW_CALL_STACK=y
+          CONFIG_KSU=y
+          # CONFIG_KSU_DEBUG is not set
           EOF
           cd /tmp/linux-6.6
           ARCH=arm64 LLVM=1 LLVM_IAS=1 scripts/kconfig/merge_config.sh -m -O /tmp/build-clang \
@@ -108,9 +118,12 @@ jobs:
           diff -u /tmp/build-clang/config-pre-btf /tmp/build-clang/.config > /tmp/build-clang/config-btf.diff || true
           echo "=== EFFECTIVE CONFIG DIFF (PRE-BTF -> POST-BTF+DIAG, P62 EXACT) ==="
           cat /tmp/build-clang/config-btf.diff
-          for sym in CONFIG_CC_IS_CLANG=y CONFIG_LD_IS_LLD=y CONFIG_AS_IS_LLVM=y CONFIG_CFI_CLANG=y CONFIG_SHADOW_CALL_STACK=y CONFIG_TRACING=y CONFIG_FTRACE=y CONFIG_DM_DEFAULT_KEY=y CONFIG_CPU_FREQ_TIMES=y CONFIG_ARM_QCOM_CPUFREQ_HW=y CONFIG_UID_SYS_STATS=y CONFIG_TRACE_GPU_MEM=y CONFIG_DEBUG_INFO_BTF=y CONFIG_SOFTLOCKUP_DETECTOR=y CONFIG_DETECT_HUNG_TASK=y CONFIG_DEBUG_SPINLOCK=y CONFIG_DEBUG_LIST=y; do
+          for sym in CONFIG_CC_IS_CLANG=y CONFIG_LD_IS_LLD=y CONFIG_AS_IS_LLVM=y CONFIG_CFI_CLANG=y CONFIG_SHADOW_CALL_STACK=y CONFIG_KSU=y CONFIG_OVERLAY_FS=y CONFIG_TRACING=y CONFIG_FTRACE=y CONFIG_DM_DEFAULT_KEY=y CONFIG_CPU_FREQ_TIMES=y CONFIG_ARM_QCOM_CPUFREQ_HW=y CONFIG_UID_SYS_STATS=y CONFIG_TRACE_GPU_MEM=y CONFIG_DEBUG_INFO_BTF=y CONFIG_SOFTLOCKUP_DETECTOR=y CONFIG_DETECT_HUNG_TASK=y CONFIG_DEBUG_SPINLOCK=y CONFIG_DEBUG_LIST=y; do
             grep -qx "$sym" /tmp/build-clang/.config || { echo "MISSING $sym"; exit 1; }
           done
+          ! grep -qx 'CONFIG_CFI_PERMISSIVE=y' /tmp/build-clang/.config
+          ! grep -qx 'CONFIG_KSU_DEBUG=y' /tmp/build-clang/.config
+          ! grep -qx 'CONFIG_KPROBES=y' /tmp/build-clang/.config
           grep -qx 'CONFIG_DEFAULT_HUNG_TASK_TIMEOUT=15' /tmp/build-clang/.config || { echo "MISSING HUNG_TASK_TIMEOUT=15"; exit 1; }
           grep -qx 'CONFIG_HARDLOCKUP_DETECTOR=y' /tmp/build-clang/.config || { echo "MISSING HARDLOCKUP_DETECTOR=y"; exit 1; }
           grep -qx 'CONFIG_HARDLOCKUP_DETECTOR_BUDDY=y' /tmp/build-clang/.config || { echo "MISSING HARDLOCKUP_DETECTOR_BUDDY=y"; exit 1; }
@@ -155,6 +168,10 @@ jobs:
           grep -q ' proc_uid_sys_stats_init$' "$out/vmlinux.nm"
           grep -q ' msm_gem_open$' "$out/vmlinux.nm"
           grep -q ' msm_gem_close$' "$out/vmlinux.nm"
+          for ksym in ksu_handle_execveat ksu_handle_faccessat ksu_handle_stat ksu_handle_vfs_read ksu_handle_input_handle_event ksu_handle_devpts ksu_handle_rename ksu_handle_setuid ksu_handle_prctl perf_guest_state_ret0; do
+            grep -q " ${ksym}\$" "$out/vmlinux.nm" || { echo "MISSING KSYM $ksym"; exit 1; }
+          done
+          ! grep -q ' __static_call_return0$' "$out/vmlinux.nm" || { echo "UNEXPECTED __static_call_return0"; exit 1; }
           {
             echo "=== BTF VALIDATION LOG (KM10-P26) ==="
             echo "pahole_version=$(pahole --version)"

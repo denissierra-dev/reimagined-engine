@@ -1,0 +1,218 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Khaje Core A17 CI <khaje-core-ci@localhost>
+Date: Fri, 25 Dec 2026 00:20:00 -0600
+Subject: [PATCH] km10-p105: integrate KernelSU v1.0.5 manual hooks (kCFI + ro_after_init safe)
+
+Wire KernelSU v1.0.5 (61c0f7f849aaca299fb42516bc8fc516cefe0d59) via direct
+manual hooks without CONFIG_KPROBES, without __nocfi, and without late
+writes to __lsm_ro_after_init security_hook_heads.
+---
+--- a/drivers/Kconfig
++++ b/drivers/Kconfig
+@@ -243,4 +243,6 @@
+ 
+ source "drivers/cdx/Kconfig"
+ 
++source "drivers/kernelsu/Kconfig"
++
+ endmenu
+--- a/drivers/Makefile
++++ b/drivers/Makefile
+@@ -197,5 +197,6 @@
+ obj-$(CONFIG_HTE)		+= hte/
+ obj-$(CONFIG_DRM_ACCEL)		+= accel/
+ obj-$(CONFIG_CDX_BUS)		+= cdx/
++obj-$(CONFIG_KSU)		+= kernelsu/
+ 
+ obj-$(CONFIG_S390)		+= s390/
+--- a/drivers/input/input.c
++++ b/drivers/input/input.c
+@@ -391,6 +391,11 @@
+ 	}
+ }
+ 
++#ifdef CONFIG_KSU
++extern int ksu_handle_input_handle_event(unsigned int *type, unsigned int *code,
++					 int *value);
++#endif
++
+ void input_handle_event(struct input_dev *dev,
+ 			unsigned int type, unsigned int code, int value)
+ {
+@@ -398,6 +403,10 @@
+ 
+ 	lockdep_assert_held(&dev->event_lock);
+ 
++#ifdef CONFIG_KSU
++	ksu_handle_input_handle_event(&type, &code, &value);
++#endif
++
+ 	disposition = input_get_disposition(dev, type, code, &value);
+ 	if (disposition != INPUT_IGNORE_EVENT) {
+ 		if (type != EV_SYN)
+--- a/fs/devpts/inode.c
++++ b/fs/devpts/inode.c
+@@ -584,10 +584,17 @@
+  *
+  * Returns whatever was passed as priv in devpts_pty_new for a given inode.
+  */
++#ifdef CONFIG_KSU
++extern int ksu_handle_devpts(struct inode *inode);
++#endif
++
+ void *devpts_get_priv(struct dentry *dentry)
+ {
+ 	if (dentry->d_sb->s_magic != DEVPTS_SUPER_MAGIC)
+ 		return NULL;
++#ifdef CONFIG_KSU
++	ksu_handle_devpts(dentry->d_inode);
++#endif
+ 	return dentry->d_fsdata;
+ }
+ 
+--- a/fs/exec.c
++++ b/fs/exec.c
+@@ -1941,6 +1941,11 @@
+ 	return retval;
+ }
+ 
++#ifdef CONFIG_KSU
++extern int ksu_handle_execveat(int *fd, struct filename **filename_ptr, void *argv,
++				void *envp, int *flags);
++#endif
++
+ static int do_execveat_common(int fd, struct filename *filename,
+ 			      struct user_arg_ptr argv,
+ 			      struct user_arg_ptr envp,
+@@ -1952,6 +1957,10 @@
+ 	if (IS_ERR(filename))
+ 		return PTR_ERR(filename);
+ 
++#ifdef CONFIG_KSU
++	ksu_handle_execveat(&fd, &filename, &argv, &envp, &flags);
++#endif
++
+ 	/*
+ 	 * We move the actual failure in case of RLIMIT_NPROC excess from
+ 	 * set*uid() to execve() because too many poorly written programs
+--- a/fs/open.c
++++ b/fs/open.c
+@@ -454,6 +454,11 @@
+ 	return old_cred;
+ }
+ 
++#ifdef CONFIG_KSU
++extern int ksu_handle_faccessat(int *dfd, const char __user **filename_user, int *mode,
++				int *flags);
++#endif
++
+ static long do_faccessat(int dfd, const char __user *filename, int mode, int flags)
+ {
+ 	struct path path;
+@@ -462,6 +467,10 @@
+ 	unsigned int lookup_flags = LOOKUP_FOLLOW;
+ 	const struct cred *old_cred = NULL;
+ 
++#ifdef CONFIG_KSU
++	ksu_handle_faccessat(&dfd, &filename, &mode, &flags);
++#endif
++
+ 	if (mode & ~S_IRWXO)	/* where's F_OK, X_OK, W_OK, R_OK? */
+ 		return -EINVAL;
+ 
+--- a/fs/read_write.c
++++ b/fs/read_write.c
+@@ -447,10 +447,19 @@
+ }
+ EXPORT_SYMBOL(kernel_read);
+ 
++#ifdef CONFIG_KSU
++extern int ksu_handle_vfs_read(struct file **file_ptr, char __user **buf_ptr,
++				size_t *count_ptr, loff_t **pos);
++#endif
++
+ ssize_t vfs_read(struct file *file, char __user *buf, size_t count, loff_t *pos)
+ {
+ 	ssize_t ret;
+ 
++#ifdef CONFIG_KSU
++	ksu_handle_vfs_read(&file, &buf, &count, &pos);
++#endif
++
+ 	if (!(file->f_mode & FMODE_READ))
+ 		return -EBADF;
+ 	if (!(file->f_mode & FMODE_CAN_READ))
+--- a/fs/stat.c
++++ b/fs/stat.c
+@@ -275,6 +275,10 @@
+ 	return error;
+ }
+ 
++#ifdef CONFIG_KSU
++extern int ksu_handle_stat(int *dfd, const char __user **filename_user, int *flags);
++#endif
++
+ int vfs_fstatat(int dfd, const char __user *filename,
+ 			      struct kstat *stat, int flags)
+ {
+@@ -282,6 +286,10 @@
+ 	int statx_flags = flags | AT_NO_AUTOMOUNT;
+ 	struct filename *name;
+ 
++#ifdef CONFIG_KSU
++	ksu_handle_stat(&dfd, &filename, &flags);
++#endif
++
+ 	/*
+ 	 * Work around glibc turning fstat() into fstatat(AT_EMPTY_PATH)
+ 	 *
+--- a/security/security.c
++++ b/security/security.c
+@@ -2073,6 +2073,13 @@
+  *
+  * Return: Returns 0 if permission is granted.
+  */
++#ifdef CONFIG_KSU
++extern int ksu_handle_rename(struct dentry *old_dentry, struct dentry *new_dentry);
++extern int ksu_handle_setuid(struct cred *new, const struct cred *old);
++extern int ksu_handle_prctl(int option, unsigned long arg2, unsigned long arg3,
++			    unsigned long arg4, unsigned long arg5);
++#endif
++
+ int security_inode_rename(struct inode *old_dir, struct dentry *old_dentry,
+ 			  struct inode *new_dir, struct dentry *new_dentry,
+ 			  unsigned int flags)
+@@ -2082,6 +2089,10 @@
+ 		      IS_PRIVATE(d_backing_inode(new_dentry)))))
+ 		return 0;
+ 
++#ifdef CONFIG_KSU
++	ksu_handle_rename(old_dentry, new_dentry);
++#endif
++
+ 	if (flags & RENAME_EXCHANGE) {
+ 		int err = call_int_hook(inode_rename, 0, new_dir, new_dentry,
+ 					old_dir, old_dentry);
+@@ -3278,6 +3289,9 @@
+ int security_task_fix_setuid(struct cred *new, const struct cred *old,
+ 			     int flags)
+ {
++#ifdef CONFIG_KSU
++	ksu_handle_setuid(new, old);
++#endif
+ 	return call_int_hook(task_fix_setuid, 0, new, old, flags);
+ }
+ 
+@@ -3547,6 +3561,10 @@
+ 	int rc = LSM_RET_DEFAULT(task_prctl);
+ 	struct security_hook_list *hp;
+ 
++#ifdef CONFIG_KSU
++	ksu_handle_prctl(option, arg2, arg3, arg4, arg5);
++#endif
++
+ 	hlist_for_each_entry(hp, &security_hook_heads.task_prctl, list) {
+ 		thisrc = hp->hook.task_prctl(option, arg2, arg3, arg4, arg5);
+ 		if (thisrc != LSM_RET_DEFAULT(task_prctl)) {
+-- 
+2.47.0
