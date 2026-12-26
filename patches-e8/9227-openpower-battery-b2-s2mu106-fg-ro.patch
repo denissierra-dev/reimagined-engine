@@ -15,9 +15,9 @@ diff --git a/drivers/power/supply/Kconfig b/drivers/power/supply/Kconfig
 index a61bb12..53574db 100644
 --- a/drivers/power/supply/Kconfig
 +++ b/drivers/power/supply/Kconfig
-@@ -952,4 +952,13 @@ config CHARGER_QCOM_SMB2
- 	  adds support for the SMB2 switch mode battery charger found
- 	  in PMI8998 and related PMICs.
+@@ -967,4 +967,13 @@ config CHARGER_HL7132
+ 	  Register the verified Halo HL7132 I2C device. APDO/PPS charging remains
+ 	  disabled until the Samsung policy dependencies are ported.
  
 +
 +config FUEL_GAUGE_S2MU106_RO
