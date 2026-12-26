@@ -1,0 +1,340 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Khaje Core Integration <khaje-core-integration@localhost>
+Date: Sat, 26 Dec 2026 16:28:00 -0600
+Subject: [PATCH] openpower-p121: local_clock() forensics for resume completion gap
+
+Add minimal, lockless, zero-allocation local_clock() ENTRY/EXIT markers around
+dpm_resume_end(), dpm_complete(), individual slow device_complete() (>= 50 ms),
+device_unblock_probing(), resume_console(), platform_resume_end(),
+suspend_thaw_processes(), pm_notifier_call_chain(PM_POST_SUSPEND), and
+pm_restore_console().
+
+Durations are computed strictly only when cpu_enter == cpu_exit (otherwise
+us=-1) to avoid cross-CPU sched_clock assumptions. Preserves 9220 local_clock()
+fix, 9223 P113 markers, P115/P116 USB fixes, kCFI, SCS, and KernelSU.
+
+---
+diff --git a/drivers/base/power/main.c b/drivers/base/power/main.c
+index ef5157f..ba1478d 100644
+--- a/drivers/base/power/main.c
++++ b/drivers/base/power/main.c
+@@ -20,6 +20,9 @@
+ 
+ #include <linux/device.h>
+ #include <linux/export.h>
++#include <linux/atomic.h>
++#include <linux/ktime.h>
++#include <linux/sched/clock.h>
+ #include <linux/mutex.h>
+ #include <linux/pm.h>
+ #include <linux/pm_runtime.h>
+@@ -492,6 +495,31 @@ static int dpm_run_callback(pm_callback_t cb, struct device *dev,
+ 	return error;
+ }
+ 
++static int p113_dpm_run_cb(const char *phase, pm_callback_t cb,
++			   struct device *dev, pm_message_t state,
++			   const char *info)
++{
++	static atomic_t p113_cb_seq = ATOMIC_INIT(0);
++	u32 id;
++	ktime_t t0;
++	int error;
++
++	if (!cb)
++		return 0;
++
++	id = (u32)atomic_inc_return(&p113_cb_seq);
++	t0 = ktime_get();
++	pr_emerg("p113: E id=%u ph=%s d=%s dr=%s cb=%pS c=%d p=%d\n",
++		 id, phase, dev_name(dev), dev_driver_string(dev), cb,
++		 raw_smp_processor_id(), current->pid);
++	error = dpm_run_callback(cb, dev, state, info);
++	pr_emerg("p113: X id=%u ph=%s d=%s r=%d us=%lld c=%d\n",
++		 id, phase, dev_name(dev), error,
++		 (long long)ktime_us_delta(ktime_get(), t0),
++		 raw_smp_processor_id());
++	return error;
++}
++
+ #ifdef CONFIG_DPM_WATCHDOG
+ struct dpm_watchdog {
+ 	struct device		*dev;
+@@ -659,7 +687,7 @@ static void __device_resume_noirq(struct device *dev, pm_message_t state, bool a
+ 	}
+ 
+ Run:
+-	error = dpm_run_callback(callback, dev, state, info);
++	error = p113_dpm_run_cb("r_noirq", callback, dev, state, info);
+ 
+ Skip:
+ 	dev->power.is_noirq_suspended = false;
+@@ -752,10 +780,12 @@ static void dpm_noirq_resume_devices(pm_message_t state)
+  */
+ void dpm_resume_noirq(pm_message_t state)
+ {
++	pr_emerg("p113: PH r_noirq E ev=%d c=%d p=%d\n", state.event, raw_smp_processor_id(), current->pid);
+ 	dpm_noirq_resume_devices(state);
+ 
+ 	resume_device_irqs();
+ 	device_wakeup_disarm_wake_irqs();
++	pr_emerg("p113: PH r_noirq X ev=%d c=%d p=%d\n", state.event, raw_smp_processor_id(), current->pid);
+ }
+ 
+ /**
+@@ -809,7 +839,7 @@ static void __device_resume_early(struct device *dev, pm_message_t state, bool a
+ 	}
+ 
+ Run:
+-	error = dpm_run_callback(callback, dev, state, info);
++	error = p113_dpm_run_cb("r_early", callback, dev, state, info);
+ 
+ Skip:
+ 	dev->power.is_late_suspended = false;
+@@ -853,6 +883,7 @@ void dpm_resume_early(pm_message_t state)
+ 	struct device *dev;
+ 	ktime_t starttime = ktime_get();
+ 
++	pr_emerg("p113: PH r_early E ev=%d c=%d p=%d\n", state.event, raw_smp_processor_id(), current->pid);
+ 	trace_suspend_resume(TPS("dpm_resume_early"), state.event, true);
+ 	mutex_lock(&dpm_list_mtx);
+ 	pm_transition = state;
+@@ -874,6 +905,7 @@ void dpm_resume_early(pm_message_t state)
+ 	async_synchronize_full();
+ 	dpm_show_time(starttime, state, 0, "early");
+ 	trace_suspend_resume(TPS("dpm_resume_early"), state.event, false);
++	pr_emerg("p113: PH r_early X ev=%d c=%d p=%d\n", state.event, raw_smp_processor_id(), current->pid);
+ }
+ 
+ /**
+@@ -1102,6 +1134,15 @@ out:
+ void dpm_complete(pm_message_t state)
+ {
+ 	struct list_head list;
++	static atomic_t p121_comp_seq = ATOMIC_INIT(0);
++	u32 p121_cyc = (u32)atomic_inc_return(&p121_comp_seq);
++	int p121_c0 = raw_smp_processor_id();
++	u64 p121_t0 = local_clock();
++	int p121_c1;
++	u64 p121_t1;
++
++	pr_emerg("p121: E cyc=%u fn=dpm_complete c=%d p=%d ns=%llu\n",
++		 p121_cyc, p121_c0, current->pid, p121_t0);
+ 
+ 	trace_suspend_resume(TPS("dpm_complete"), state.event, true);
+ 	might_sleep();
+@@ -1117,9 +1158,22 @@ void dpm_complete(pm_message_t state)
+ 
+ 		mutex_unlock(&dpm_list_mtx);
+ 
+-		trace_device_pm_callback_start(dev, "", state.event);
+-		device_complete(dev, state);
+-		trace_device_pm_callback_end(dev, 0);
++		{
++			int dc_c0 = raw_smp_processor_id();
++			u64 dc_t0 = local_clock();
++			int dc_c1;
++			u64 dc_t1;
++
++			trace_device_pm_callback_start(dev, "", state.event);
++			device_complete(dev, state);
++			trace_device_pm_callback_end(dev, 0);
++			dc_c1 = raw_smp_processor_id();
++			dc_t1 = local_clock();
++			if (unlikely(dc_c0 == dc_c1 && dc_t1 >= dc_t0 && (dc_t1 - dc_t0) >= 50000000ULL))
++				pr_emerg("p121: SLOW_COMPLETE cyc=%u d=%s dr=%s c=%d p=%d us=%lld\n",
++					 p121_cyc, dev_name(dev), dev_driver_string(dev),
++					 dc_c1, current->pid, (long long)((dc_t1 - dc_t0) / 1000ULL));
++		}
+ 
+ 		put_device(dev);
+ 
+@@ -1129,8 +1183,17 @@ void dpm_complete(pm_message_t state)
+ 	mutex_unlock(&dpm_list_mtx);
+ 
+ 	/* Allow device probing and trigger re-probing of deferred devices */
++	pr_emerg("p121: E cyc=%u fn=device_unblock_probing c=%d p=%d ns=%llu\n",
++		 p121_cyc, raw_smp_processor_id(), current->pid, local_clock());
+ 	device_unblock_probing();
++	pr_emerg("p121: X cyc=%u fn=device_unblock_probing c=%d p=%d ns=%llu\n",
++		 p121_cyc, raw_smp_processor_id(), current->pid, local_clock());
+ 	trace_suspend_resume(TPS("dpm_complete"), state.event, false);
++	p121_c1 = raw_smp_processor_id();
++	p121_t1 = local_clock();
++	pr_emerg("p121: X cyc=%u fn=dpm_complete c=%d p=%d ns=%llu us=%lld\n",
++		 p121_cyc, p121_c1, current->pid, p121_t1,
++		 (p121_c0 == p121_c1 && p121_t1 >= p121_t0) ? (long long)((p121_t1 - p121_t0) / 1000ULL) : -1LL);
+ }
+ 
+ /**
+@@ -1238,7 +1301,7 @@ static int __device_suspend_noirq(struct device *dev, pm_message_t state, bool a
+ 	}
+ 
+ Run:
+-	error = dpm_run_callback(callback, dev, state, info);
++	error = p113_dpm_run_cb("s_noirq", callback, dev, state, info);
+ 	if (error) {
+ 		async_error = error;
+ 		goto Complete;
+@@ -1349,6 +1412,7 @@ int dpm_suspend_noirq(pm_message_t state)
+ {
+ 	int ret;
+ 
++	pr_emerg("p113: PH s_noirq E ev=%d c=%d p=%d\n", state.event, raw_smp_processor_id(), current->pid);
+ 	device_wakeup_arm_wake_irqs();
+ 	suspend_device_irqs();
+ 
+@@ -1356,6 +1420,7 @@ int dpm_suspend_noirq(pm_message_t state)
+ 	if (ret)
+ 		dpm_resume_noirq(resume_event(state));
+ 
++	pr_emerg("p113: PH s_noirq X ev=%d r=%d c=%d p=%d\n", state.event, ret, raw_smp_processor_id(), current->pid);
+ 	return ret;
+ }
+ 
+@@ -1431,7 +1496,7 @@ static int __device_suspend_late(struct device *dev, pm_message_t state, bool as
+ 	}
+ 
+ Run:
+-	error = dpm_run_callback(callback, dev, state, info);
++	error = p113_dpm_run_cb("s_late", callback, dev, state, info);
+ 	if (error) {
+ 		async_error = error;
+ 		goto Complete;
+@@ -1477,6 +1542,7 @@ int dpm_suspend_late(pm_message_t state)
+ 	ktime_t starttime = ktime_get();
+ 	int error = 0;
+ 
++	pr_emerg("p113: PH s_late E ev=%d c=%d p=%d\n", state.event, raw_smp_processor_id(), current->pid);
+ 	trace_suspend_resume(TPS("dpm_suspend_late"), state.event, true);
+ 	wake_up_all_idle_cpus();
+ 	mutex_lock(&dpm_list_mtx);
+@@ -1522,6 +1588,7 @@ int dpm_suspend_late(pm_message_t state)
+ 	}
+ 	dpm_show_time(starttime, state, error, "late");
+ 	trace_suspend_resume(TPS("dpm_suspend_late"), state.event, false);
++	pr_emerg("p113: PH s_late X ev=%d r=%d c=%d p=%d\n", state.event, error, raw_smp_processor_id(), current->pid);
+ 	return error;
+ }
+ 
+diff --git a/kernel/power/suspend.c b/kernel/power/suspend.c
+index 3aae526..6d0ad72 100644
+--- a/kernel/power/suspend.c
++++ b/kernel/power/suspend.c
+@@ -30,9 +30,13 @@
+ #include <trace/events/power.h>
+ #include <linux/compiler.h>
+ #include <linux/moduleparam.h>
++#include <linux/atomic.h>
++#include <linux/sched/clock.h>
+ 
+ #include "power.h"
+ 
++static atomic_t p121_cycle_seq = ATOMIC_INIT(0);
++
+ const char * const pm_labels[] = {
+ 	[PM_SUSPEND_TO_IDLE] = "freeze",
+ 	[PM_SUSPEND_STANDBY] = "standby",
+@@ -519,15 +523,54 @@ int suspend_devices_and_enter(suspend_state_t state)
+ 	} while (!error && !wakeup && platform_suspend_again(state));
+ 
+  Resume_devices:
+-	suspend_test_start();
+-	dpm_resume_end(PMSG_RESUME);
+-	suspend_test_finish("resume devices");
+-	trace_suspend_resume(TPS("resume_console"), state, true);
+-	resume_console();
+-	trace_suspend_resume(TPS("resume_console"), state, false);
++	{
++		u32 p121_cyc = (u32)atomic_inc_return(&p121_cycle_seq);
++		int p121_c0, p121_c1;
++		u64 p121_t0, p121_t1;
++
++		suspend_test_start();
++		p121_c0 = raw_smp_processor_id();
++		p121_t0 = local_clock();
++		pr_emerg("p121: E cyc=%u fn=dpm_resume_end c=%d p=%d ns=%llu\n",
++			 p121_cyc, p121_c0, current->pid, p121_t0);
++		dpm_resume_end(PMSG_RESUME);
++		p121_c1 = raw_smp_processor_id();
++		p121_t1 = local_clock();
++		pr_emerg("p121: X cyc=%u fn=dpm_resume_end c=%d p=%d ns=%llu us=%lld\n",
++			 p121_cyc, p121_c1, current->pid, p121_t1,
++			 (p121_c0 == p121_c1 && p121_t1 >= p121_t0) ? (long long)((p121_t1 - p121_t0) / 1000ULL) : -1LL);
++		suspend_test_finish("resume devices");
++		trace_suspend_resume(TPS("resume_console"), state, true);
++		p121_c0 = raw_smp_processor_id();
++		p121_t0 = local_clock();
++		pr_emerg("p121: E cyc=%u fn=resume_console c=%d p=%d ns=%llu\n",
++			 p121_cyc, p121_c0, current->pid, p121_t0);
++		resume_console();
++		p121_c1 = raw_smp_processor_id();
++		p121_t1 = local_clock();
++		pr_emerg("p121: X cyc=%u fn=resume_console c=%d p=%d ns=%llu us=%lld\n",
++			 p121_cyc, p121_c1, current->pid, p121_t1,
++			 (p121_c0 == p121_c1 && p121_t1 >= p121_t0) ? (long long)((p121_t1 - p121_t0) / 1000ULL) : -1LL);
++		trace_suspend_resume(TPS("resume_console"), state, false);
++	}
+ 
+  Close:
+-	platform_resume_end(state);
++	{
++		u32 p121_cyc = (u32)atomic_read(&p121_cycle_seq);
++		int p121_c0 = raw_smp_processor_id();
++		u64 p121_t0 = local_clock();
++		int p121_c1;
++		u64 p121_t1;
++
++		pr_emerg("p121: E cyc=%u fn=platform_resume_end c=%d p=%d ns=%llu\n",
++			 p121_cyc, p121_c0, current->pid, p121_t0);
++		platform_resume_end(state);
++		p121_c1 = raw_smp_processor_id();
++		p121_t1 = local_clock();
++		pr_emerg("p121: X cyc=%u fn=platform_resume_end c=%d p=%d ns=%llu us=%lld\n",
++			 p121_cyc, p121_c1, current->pid, p121_t1,
++			 (p121_c0 == p121_c1 && p121_t1 >= p121_t0) ? (long long)((p121_t1 - p121_t0) / 1000ULL) : -1LL);
++	}
+ 	pm_suspend_target_state = PM_SUSPEND_ON;
+ 	return error;
+ 
+@@ -544,9 +587,40 @@ int suspend_devices_and_enter(suspend_state_t state)
+  */
+ static void suspend_finish(void)
+ {
++	u32 p121_cyc = (u32)atomic_read(&p121_cycle_seq);
++	int p121_c0, p121_c1;
++	u64 p121_t0, p121_t1;
++
++	p121_c0 = raw_smp_processor_id();
++	p121_t0 = local_clock();
++	pr_emerg("p121: E cyc=%u fn=suspend_thaw_processes c=%d p=%d ns=%llu\n",
++		 p121_cyc, p121_c0, current->pid, p121_t0);
+ 	suspend_thaw_processes();
++	p121_c1 = raw_smp_processor_id();
++	p121_t1 = local_clock();
++	pr_emerg("p121: X cyc=%u fn=suspend_thaw_processes c=%d p=%d ns=%llu us=%lld\n",
++		 p121_cyc, p121_c1, current->pid, p121_t1,
++		 (p121_c0 == p121_c1 && p121_t1 >= p121_t0) ? (long long)((p121_t1 - p121_t0) / 1000ULL) : -1LL);
++	p121_c0 = raw_smp_processor_id();
++	p121_t0 = local_clock();
++	pr_emerg("p121: E cyc=%u fn=pm_notifier_post c=%d p=%d ns=%llu\n",
++		 p121_cyc, p121_c0, current->pid, p121_t0);
+ 	pm_notifier_call_chain(PM_POST_SUSPEND);
++	p121_c1 = raw_smp_processor_id();
++	p121_t1 = local_clock();
++	pr_emerg("p121: X cyc=%u fn=pm_notifier_post c=%d p=%d ns=%llu us=%lld\n",
++		 p121_cyc, p121_c1, current->pid, p121_t1,
++		 (p121_c0 == p121_c1 && p121_t1 >= p121_t0) ? (long long)((p121_t1 - p121_t0) / 1000ULL) : -1LL);
++	p121_c0 = raw_smp_processor_id();
++	p121_t0 = local_clock();
++	pr_emerg("p121: E cyc=%u fn=pm_restore_console c=%d p=%d ns=%llu\n",
++		 p121_cyc, p121_c0, current->pid, p121_t0);
+ 	pm_restore_console();
++	p121_c1 = raw_smp_processor_id();
++	p121_t1 = local_clock();
++	pr_emerg("p121: X cyc=%u fn=pm_restore_console c=%d p=%d ns=%llu us=%lld\n",
++		 p121_cyc, p121_c1, current->pid, p121_t1,
++		 (p121_c0 == p121_c1 && p121_t1 >= p121_t0) ? (long long)((p121_t1 - p121_t0) / 1000ULL) : -1LL);
+ }
+ 
+ /**
