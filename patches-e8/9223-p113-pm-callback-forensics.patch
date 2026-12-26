@@ -1,0 +1,155 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Khaje Core Integration <khaje-core-integration@localhost>
+Date: Fri, 25 Dec 2026 22:02:00 -0600
+Subject: [PATCH] openpower-p113: selective pr_emerg ENTER/EXIT forensics for late/noirq PM callbacks
+
+Add zero-allocation, lock-free paired pr_emerg() markers with atomic correlation
+ID, phase label (s_late/s_noirq/r_noirq/r_early), device name, driver name,
+callback symbol (%pS), CPU, PID, return code, and duration (us) around the
+four late/noirq phases in drivers/base/power/main.c, plus phase boundaries.
+
+Preserves pm_async, kCFI indirect call signatures, and all driver behavior.
+No global ftrace or CONFIG_PSTORE_FTRACE changes.
+
+---
+diff --git a/drivers/base/power/main.c b/drivers/base/power/main.c
+--- a/drivers/base/power/main.c
++++ b/drivers/base/power/main.c
+@@ -20,6 +20,8 @@
+ 
+ #include <linux/device.h>
+ #include <linux/export.h>
++#include <linux/atomic.h>
++#include <linux/ktime.h>
+ #include <linux/mutex.h>
+ #include <linux/pm.h>
+ #include <linux/pm_runtime.h>
+@@ -492,6 +494,31 @@
+ 	return error;
+ }
+ 
++static int p113_dpm_run_cb(const char *phase, pm_callback_t cb,
++			   struct device *dev, pm_message_t state,
++			   const char *info)
++{
++	static atomic_t p113_cb_seq = ATOMIC_INIT(0);
++	u32 id;
++	ktime_t t0;
++	int error;
++
++	if (!cb)
++		return 0;
++
++	id = (u32)atomic_inc_return(&p113_cb_seq);
++	t0 = ktime_get();
++	pr_emerg("p113: E id=%u ph=%s d=%s dr=%s cb=%pS c=%d p=%d\n",
++		 id, phase, dev_name(dev), dev_driver_string(dev), cb,
++		 raw_smp_processor_id(), current->pid);
++	error = dpm_run_callback(cb, dev, state, info);
++	pr_emerg("p113: X id=%u ph=%s d=%s r=%d us=%lld c=%d\n",
++		 id, phase, dev_name(dev), error,
++		 (long long)ktime_us_delta(ktime_get(), t0),
++		 raw_smp_processor_id());
++	return error;
++}
++
+ #ifdef CONFIG_DPM_WATCHDOG
+ struct dpm_watchdog {
+ 	struct device		*dev;
+@@ -659,7 +686,7 @@
+ 	}
+ 
+ Run:
+-	error = dpm_run_callback(callback, dev, state, info);
++	error = p113_dpm_run_cb("r_noirq", callback, dev, state, info);
+ 
+ Skip:
+ 	dev->power.is_noirq_suspended = false;
+@@ -752,10 +779,12 @@
+  */
+ void dpm_resume_noirq(pm_message_t state)
+ {
++	pr_emerg("p113: PH r_noirq E ev=%d c=%d p=%d\n", state.event, raw_smp_processor_id(), current->pid);
+ 	dpm_noirq_resume_devices(state);
+ 
+ 	resume_device_irqs();
+ 	device_wakeup_disarm_wake_irqs();
++	pr_emerg("p113: PH r_noirq X ev=%d c=%d p=%d\n", state.event, raw_smp_processor_id(), current->pid);
+ }
+ 
+ /**
+@@ -809,7 +838,7 @@
+ 	}
+ 
+ Run:
+-	error = dpm_run_callback(callback, dev, state, info);
++	error = p113_dpm_run_cb("r_early", callback, dev, state, info);
+ 
+ Skip:
+ 	dev->power.is_late_suspended = false;
+@@ -853,6 +882,7 @@
+ 	struct device *dev;
+ 	ktime_t starttime = ktime_get();
+ 
++	pr_emerg("p113: PH r_early E ev=%d c=%d p=%d\n", state.event, raw_smp_processor_id(), current->pid);
+ 	trace_suspend_resume(TPS("dpm_resume_early"), state.event, true);
+ 	mutex_lock(&dpm_list_mtx);
+ 	pm_transition = state;
+@@ -874,6 +904,7 @@
+ 	async_synchronize_full();
+ 	dpm_show_time(starttime, state, 0, "early");
+ 	trace_suspend_resume(TPS("dpm_resume_early"), state.event, false);
++	pr_emerg("p113: PH r_early X ev=%d c=%d p=%d\n", state.event, raw_smp_processor_id(), current->pid);
+ }
+ 
+ /**
+@@ -1238,7 +1269,7 @@
+ 	}
+ 
+ Run:
+-	error = dpm_run_callback(callback, dev, state, info);
++	error = p113_dpm_run_cb("s_noirq", callback, dev, state, info);
+ 	if (error) {
+ 		async_error = error;
+ 		goto Complete;
+@@ -1349,6 +1380,7 @@
+ {
+ 	int ret;
+ 
++	pr_emerg("p113: PH s_noirq E ev=%d c=%d p=%d\n", state.event, raw_smp_processor_id(), current->pid);
+ 	device_wakeup_arm_wake_irqs();
+ 	suspend_device_irqs();
+ 
+@@ -1356,6 +1388,7 @@
+ 	if (ret)
+ 		dpm_resume_noirq(resume_event(state));
+ 
++	pr_emerg("p113: PH s_noirq X ev=%d r=%d c=%d p=%d\n", state.event, ret, raw_smp_processor_id(), current->pid);
+ 	return ret;
+ }
+ 
+@@ -1431,7 +1464,7 @@
+ 	}
+ 
+ Run:
+-	error = dpm_run_callback(callback, dev, state, info);
++	error = p113_dpm_run_cb("s_late", callback, dev, state, info);
+ 	if (error) {
+ 		async_error = error;
+ 		goto Complete;
+@@ -1477,6 +1510,7 @@
+ 	ktime_t starttime = ktime_get();
+ 	int error = 0;
+ 
++	pr_emerg("p113: PH s_late E ev=%d c=%d p=%d\n", state.event, raw_smp_processor_id(), current->pid);
+ 	trace_suspend_resume(TPS("dpm_suspend_late"), state.event, true);
+ 	wake_up_all_idle_cpus();
+ 	mutex_lock(&dpm_list_mtx);
+@@ -1522,6 +1556,7 @@
+ 	}
+ 	dpm_show_time(starttime, state, error, "late");
+ 	trace_suspend_resume(TPS("dpm_suspend_late"), state.event, false);
++	pr_emerg("p113: PH s_late X ev=%d r=%d c=%d p=%d\n", state.event, error, raw_smp_processor_id(), current->pid);
+ 	return error;
+ }
+ 
