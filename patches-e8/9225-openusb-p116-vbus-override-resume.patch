@@ -1,0 +1,87 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Khaje Core Integration <khaje-core-integration@localhost>
+Date: Fri, 25 Dec 2026 23:32:00 -0600
+Subject: [PATCH] openusb-p116: track and restore QSCRATCH VBUS override on dwc3-qcom resume
+
+Track logical vbus_override_enabled state across probe() and extcon notifiers
+in struct dwc3_qcom. In dwc3_qcom_resume(), restore VBUS override via
+dwc3_qcom_vbus_override_enable(qcom, true) only if it was logically enabled
+before suspend (respecting extcon state changes).
+
+Log QSCRATCH_HS_PHY_CTRL (0x10) and QSCRATCH_SS_PHY_CTRL (0x30) at pre_susp,
+post_clk, and post_vbus alongside existing P115 QSCRATCH_GENERAL_CFG logs.
+
+---
+diff --git a/drivers/usb/dwc3/dwc3-qcom.c b/drivers/usb/dwc3/dwc3-qcom.c
+--- a/drivers/usb/dwc3/dwc3-qcom.c
++++ b/drivers/usb/dwc3/dwc3-qcom.c
+@@ -90,6 +90,7 @@
+ 	bool			is_suspended;
+ 	bool			pm_suspended;
+ 	bool			ignore_pipe_clk;
++	bool			vbus_override_enabled;
+ 	struct icc_path		*icc_path_ddr;
+ 	struct icc_path		*icc_path_apps;
+ };
+@@ -131,6 +132,7 @@
+ 		dwc3_qcom_clrbits(qcom->qscratch_base, QSCRATCH_HS_PHY_CTRL,
+ 				  UTMI_OTG_VBUS_VALID | SW_SESSVLD_SEL);
+ 	}
++	qcom->vbus_override_enabled = enable;
+ }
+ 
+ static int dwc3_qcom_vbus_notifier(struct notifier_block *nb,
+@@ -428,9 +430,18 @@
+ 	if (qcom->is_suspended)
+ 		return 0;
+ 
+-	val = readl(qcom->qscratch_base + QSCRATCH_GENERAL_CFG);
+-	dev_info(qcom->dev, "p115: pre_susp GENERAL_CFG=0x%08x sel=%d physt=%d\n",
+-		 val, !!(val & PIPE_UTMI_CLK_SEL), !!(val & PIPE3_PHYSTATUS_SW));
++	{
++		u32 hs = readl(qcom->qscratch_base + QSCRATCH_HS_PHY_CTRL);
++		u32 ss = readl(qcom->qscratch_base + QSCRATCH_SS_PHY_CTRL);
++
++		val = readl(qcom->qscratch_base + QSCRATCH_GENERAL_CFG);
++		dev_info(qcom->dev, "p115: pre_susp GENERAL_CFG=0x%08x sel=%d physt=%d\n",
++			 val, !!(val & PIPE_UTMI_CLK_SEL), !!(val & PIPE3_PHYSTATUS_SW));
++		dev_info(qcom->dev, "p116: pre_susp HS=0x%08x vbus=%d sess=%d SS=0x%08x l0pwr=%d vovr=%d mode=%d\n",
++			 hs, !!(hs & UTMI_OTG_VBUS_VALID), !!(hs & SW_SESSVLD_SEL),
++			 ss, !!(ss & LANE0_PWR_PRESENT), qcom->vbus_override_enabled ? 1 : 0,
++			 (int)qcom->mode);
++	}
+ 
+ 	val = readl(qcom->qscratch_base + PWR_EVNT_IRQ_STAT_REG);
+ 	if (!(val & PWR_EVNT_LPM_IN_L2_MASK))
+@@ -489,15 +500,31 @@
+ 	{
+ 		u32 cfg = readl(qcom->qscratch_base + QSCRATCH_GENERAL_CFG);
+ 
++		u32 hs = readl(qcom->qscratch_base + QSCRATCH_HS_PHY_CTRL);
++		u32 ss = readl(qcom->qscratch_base + QSCRATCH_SS_PHY_CTRL);
++
+ 		dev_info(qcom->dev, "p115: post_clk GENERAL_CFG=0x%08x sel=%d physt=%d ignore_pipe=%d\n",
+ 			 cfg, !!(cfg & PIPE_UTMI_CLK_SEL), !!(cfg & PIPE3_PHYSTATUS_SW),
+ 			 qcom->ignore_pipe_clk ? 1 : 0);
++		dev_info(qcom->dev, "p116: post_clk HS=0x%08x vbus=%d sess=%d SS=0x%08x l0pwr=%d vovr=%d mode=%d\n",
++			 hs, !!(hs & UTMI_OTG_VBUS_VALID), !!(hs & SW_SESSVLD_SEL),
++			 ss, !!(ss & LANE0_PWR_PRESENT), qcom->vbus_override_enabled ? 1 : 0,
++			 (int)qcom->mode);
+ 		if (qcom->ignore_pipe_clk) {
+ 			dwc3_qcom_select_utmi_clk(qcom);
+ 			cfg = readl(qcom->qscratch_base + QSCRATCH_GENERAL_CFG);
+ 			dev_info(qcom->dev, "p115: post_utmi GENERAL_CFG=0x%08x sel=%d physt=%d\n",
+ 				 cfg, !!(cfg & PIPE_UTMI_CLK_SEL), !!(cfg & PIPE3_PHYSTATUS_SW));
+ 		}
++		if (qcom->vbus_override_enabled) {
++			dwc3_qcom_vbus_override_enable(qcom, true);
++			hs = readl(qcom->qscratch_base + QSCRATCH_HS_PHY_CTRL);
++			ss = readl(qcom->qscratch_base + QSCRATCH_SS_PHY_CTRL);
++			dev_info(qcom->dev, "p116: post_vbus HS=0x%08x vbus=%d sess=%d SS=0x%08x l0pwr=%d vovr=%d mode=%d\n",
++				 hs, !!(hs & UTMI_OTG_VBUS_VALID), !!(hs & SW_SESSVLD_SEL),
++				 ss, !!(ss & LANE0_PWR_PRESENT), qcom->vbus_override_enabled ? 1 : 0,
++				 (int)qcom->mode);
++		}
+ 	}
+ 
+ 	qcom->is_suspended = false;
