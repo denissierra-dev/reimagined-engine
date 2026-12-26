@@ -21,7 +21,7 @@ index ed57c22..2ede3fd 100644
  #include <linux/firmware/qcom/qcom_scm.h>
  #include <linux/arm-smccc.h>
 +#include <linux/atomic.h>
-+#include <linux/ktime.h>
++#include <linux/sched/clock.h>
 +#include <linux/preempt.h>
 +#include <linux/sched.h>
  #include <linux/dma-mapping.h>
@@ -36,7 +36,7 @@ index ed57c22..2ede3fd 100644
 +	/* KM10-P92: paired SMC boundary trace gated to boottime >= 120s */
 +	{
 +		static atomic_t p92_scm_seq = ATOMIC_INIT(0);
-+		bool p92_on = unlikely(ktime_get_boottime_ns() >= 120000000000ULL && !in_nmi());
++		bool p92_on = unlikely(local_clock() >= 120000000000ULL && !in_nmi());
 +		u32 p92_id = p92_on ? (u32)atomic_inc_return(&p92_scm_seq) : 0;
 +
 +		if (p92_on)
@@ -62,7 +62,7 @@ index 577f1f2..d942635 100644
  
  #include <linux/module.h>
 +#include <linux/atomic.h>
-+#include <linux/ktime.h>
++#include <linux/sched/clock.h>
 +#include <linux/sched.h>
  #include <linux/platform_device.h>
  #include <linux/of_platform.h>
@@ -77,7 +77,7 @@ index 577f1f2..d942635 100644
 +	/* KM10-P92: paired RPM-SMD request/ACK trace gated to boottime >= 120s */
 +	{
 +		static atomic_t p92_rpm_seq = ATOMIC_INIT(0);
-+		bool p92_on = unlikely(ktime_get_boottime_ns() >= 120000000000ULL);
++		bool p92_on = unlikely(local_clock() >= 120000000000ULL);
 +		u32 p92_id = p92_on ? (u32)atomic_inc_return(&p92_rpm_seq) : 0;
 +
 +		if (p92_on)
@@ -118,7 +118,7 @@ index 5bee0a8..e241b9c 100644
  #include <linux/delay.h>
  #include <linux/kernel.h>
 +#include <linux/atomic.h>
-+#include <linux/ktime.h>
++#include <linux/sched/clock.h>
  #include <linux/io.h>
  #include <linux/platform_device.h>
  #include <linux/pm_opp.h>
@@ -127,7 +127,7 @@ index 5bee0a8..e241b9c 100644
  	timed = timed && genpd->gd && !genpd->states[state_idx].fwnode;
  	if (!timed) {
 +		static atomic_t p92_gpd_on_seq = ATOMIC_INIT(0);
-+		bool p92_on = unlikely(ktime_get_boottime_ns() >= 120000000000ULL && genpd->name && strncmp(genpd->name, "power-domain-cpu", 16) != 0 && strcmp(genpd->name, "power-domain-cci") != 0);
++		bool p92_on = unlikely(local_clock() >= 120000000000ULL && genpd->name && strncmp(genpd->name, "power-domain-cpu", 16) != 0 && strcmp(genpd->name, "power-domain-cci") != 0);
 +		u32 p92_id = p92_on ? (u32)atomic_inc_return(&p92_gpd_on_seq) : 0;
 +
 +		if (p92_on)
@@ -145,7 +145,7 @@ index 5bee0a8..e241b9c 100644
  	timed = timed && genpd->gd && !genpd->states[state_idx].fwnode;
  	if (!timed) {
 +		static atomic_t p92_gpd_off_seq = ATOMIC_INIT(0);
-+		bool p92_on = unlikely(ktime_get_boottime_ns() >= 120000000000ULL && genpd->name && strncmp(genpd->name, "power-domain-cpu", 16) != 0 && strcmp(genpd->name, "power-domain-cci") != 0);
++		bool p92_on = unlikely(local_clock() >= 120000000000ULL && genpd->name && strncmp(genpd->name, "power-domain-cpu", 16) != 0 && strcmp(genpd->name, "power-domain-cci") != 0);
 +		u32 p92_id = p92_on ? (u32)atomic_inc_return(&p92_gpd_off_seq) : 0;
 +
 +		if (p92_on)
