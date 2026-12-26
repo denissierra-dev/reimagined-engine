@@ -50,7 +50,9 @@ jobs:
           git -C /tmp/linux-6.6 config user.name 'Khaje Core A17 Clang CI'
           git -C /tmp/linux-6.6 config user.email 'khaje-core-ci@localhost'
           git -C /tmp/linux-6.6 am "$GITHUB_WORKSPACE"/patches-e8/*.patch
-          parent_tree="$(git -C /tmp/linux-6.6 rev-parse HEAD~5^{tree})"
+          anchor_commit="$(git -C /tmp/linux-6.6 log --fixed-strings --grep='diag(km10-p78): trace nt36672c brightness' --format='%H' -n 1)"
+          test -n "$anchor_commit"
+          parent_tree="$(git -C /tmp/linux-6.6 rev-parse "${anchor_commit}^{tree}")"
           test "$parent_tree" = "$EXPECTED_TREE"
           # KM10-P105: Pin tiann/KernelSU v1.0.5 (manual hooks, no CONFIG_KPROBES required)
           git clone https://github.com/tiann/KernelSU.git /tmp/kernelsu-src

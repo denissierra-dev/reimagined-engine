@@ -1,0 +1,77 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Khaje Core Integration <khaje-core-integration@localhost>
+Date: Fri, 25 Dec 2026 23:05:00 -0600
+Subject: [PATCH] openusb-p115: restore UTMI-as-PIPE clock selection on dwc3-qcom resume
+
+When qcom,select-utmi-as-pipe-clk is present and gcc_usb30_prim collapses
+during suspend_noirq (e.g. pm_test=platform), QSCRATCH_GENERAL_CFG (0x08)
+loses PIPE_UTMI_CLK_SEL | PIPE3_PHYSTATUS_SW because dwc3_qcom_select_utmi_clk()
+is only called in dwc3_qcom_probe(). As a result, dwc3_gadget_resume() fails
+with "failed to enable ep0out" (masked by core.c returning 0).
+
+Store ignore_pipe_clk in struct dwc3_qcom, log QSCRATCH_GENERAL_CFG before
+suspend, after resume clocks/interconnect, and after calling
+dwc3_qcom_select_utmi_clk() in dwc3_qcom_resume().
+
+---
+diff --git a/drivers/usb/dwc3/dwc3-qcom.c b/drivers/usb/dwc3/dwc3-qcom.c
+--- a/drivers/usb/dwc3/dwc3-qcom.c
++++ b/drivers/usb/dwc3/dwc3-qcom.c
+@@ -89,6 +89,7 @@
+ 	enum usb_dr_mode	mode;
+ 	bool			is_suspended;
+ 	bool			pm_suspended;
++	bool			ignore_pipe_clk;
+ 	struct icc_path		*icc_path_ddr;
+ 	struct icc_path		*icc_path_apps;
+ };
+@@ -417,6 +418,8 @@
+ 	dwc3_qcom_enable_wakeup_irq(qcom->ss_phy_irq, 0);
+ }
+ 
++static void dwc3_qcom_select_utmi_clk(struct dwc3_qcom *qcom);
++
+ static int dwc3_qcom_suspend(struct dwc3_qcom *qcom, bool wakeup)
+ {
+ 	u32 val;
+@@ -425,6 +428,10 @@
+ 	if (qcom->is_suspended)
+ 		return 0;
+ 
++	val = readl(qcom->qscratch_base + QSCRATCH_GENERAL_CFG);
++	dev_info(qcom->dev, "p115: pre_susp GENERAL_CFG=0x%08x sel=%d physt=%d\n",
++		 val, !!(val & PIPE_UTMI_CLK_SEL), !!(val & PIPE3_PHYSTATUS_SW));
++
+ 	val = readl(qcom->qscratch_base + PWR_EVNT_IRQ_STAT_REG);
+ 	if (!(val & PWR_EVNT_LPM_IN_L2_MASK))
+ 		dev_err(qcom->dev, "HS-PHY not in L2\n");
+@@ -478,6 +485,21 @@
+ 	dwc3_qcom_setbits(qcom->qscratch_base, PWR_EVNT_IRQ_STAT_REG,
+ 			  PWR_EVNT_LPM_IN_L2_MASK | PWR_EVNT_LPM_OUT_L2_MASK);
+ 
++	/* OPENUSB P115: restore UTMI-as-PIPE clock selection after power collapse */
++	{
++		u32 cfg = readl(qcom->qscratch_base + QSCRATCH_GENERAL_CFG);
++
++		dev_info(qcom->dev, "p115: post_clk GENERAL_CFG=0x%08x sel=%d physt=%d ignore_pipe=%d\n",
++			 cfg, !!(cfg & PIPE_UTMI_CLK_SEL), !!(cfg & PIPE3_PHYSTATUS_SW),
++			 qcom->ignore_pipe_clk ? 1 : 0);
++		if (qcom->ignore_pipe_clk) {
++			dwc3_qcom_select_utmi_clk(qcom);
++			cfg = readl(qcom->qscratch_base + QSCRATCH_GENERAL_CFG);
++			dev_info(qcom->dev, "p115: post_utmi GENERAL_CFG=0x%08x sel=%d physt=%d\n",
++				 cfg, !!(cfg & PIPE_UTMI_CLK_SEL), !!(cfg & PIPE3_PHYSTATUS_SW));
++		}
++	}
++
+ 	qcom->is_suspended = false;
+ 
+ 	return 0;
+@@ -907,6 +929,7 @@
+ 	 */
+ 	ignore_pipe_clk = device_property_read_bool(dev,
+ 				"qcom,select-utmi-as-pipe-clk");
++	qcom->ignore_pipe_clk = ignore_pipe_clk;
+ 	if (ignore_pipe_clk)
+ 		dwc3_qcom_select_utmi_clk(qcom);
+ 
