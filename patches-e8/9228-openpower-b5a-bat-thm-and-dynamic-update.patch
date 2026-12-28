@@ -1,0 +1,227 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Khaje Core Integration <khaje-core-integration@localhost>
+Date: Sun, 27 Dec 2026 22:23:00 -0600
+Subject: [PATCH] openpower-b5a: read real bat_thm via IIO and emit dynamic power_supply_changed
+
+---
+--- a/drivers/power/supply/s2mu106_fg_ro.c
++++ b/drivers/power/supply/s2mu106_fg_ro.c
+@@ -1,31 +1,47 @@
+ // SPDX-License-Identifier: GPL-2.0-only
+ /*
+- * Read-only S2MU106 fuel gauge telemetry driver for SM-A235M (OpenPower B2)
++ * Read-only S2MU106 fuel gauge telemetry driver for SM-A235M (OpenPower B5-A)
+  *
+- * Strictly performs I2C reads only:
++ * Strictly performs I2C reads only on the fuel gauge:
+  *   - 0x04 (RVBAT, 2B LE):   vbat_mV = ((d0 | d1 << 8) * 1000) >> 13
+  *   - 0x06 (RCUR_CC, 2B LE): 2's complement; bit15=1 charging (+), bit15=0 discharging (-)
+  *   - 0x08 (RSOC, 2B LE):    2's complement; (val * 10000) >> 14 (0.01%)
+- *   - 0x46 (cached temp, 1B): signed char * 10 (0.1 C), returned only if non-zero
++ *   - bat_thm (PM6125 VADC 0x4e, ADC5_AMUX_THM2_100K_PU): real temp via IIO
++ *     (qcom-spmi-adc5 outputs milli-degC; converted to 0.1 C, validated [-200, 900])
+  *
+- * Zero writes in probe(), get_property(), or remove().
++ * Register 0x46 is a boot-time handoff scratch byte and is NOT read dynamically.
+  * Does NOT write MONOUT_SEL (0x0C), does NOT reset/calibrate/modify charger.
+  */
+ 
++#include <linux/iio/consumer.h>
+ #include <linux/i2c.h>
+ #include <linux/module.h>
+ #include <linux/of.h>
++#include <linux/pm.h>
+ #include <linux/power_supply.h>
+ #include <linux/types.h>
++#include <linux/workqueue.h>
+ 
+ #define S2MU106_REG_RVBAT		0x04
+ #define S2MU106_REG_RCUR_CC		0x06
+ #define S2MU106_REG_RSOC		0x08
+-#define S2MU106_REG_CACHED_TEMP		0x46
++#define S2MU106_TEMP_MIN_DECIC		(-200)	/* -20.0 C */
++#define S2MU106_TEMP_MAX_DECIC		900	/* +90.0 C */
++#define S2MU106_POLL_INTERVAL_JIFFIES	(30 * HZ)
++#define S2MU106_VBAT_NOTIFY_DELTA_UV	10000	/* 10 mV */
++#define S2MU106_TEMP_NOTIFY_DELTA_DECIC	5	/* 0.5 C */
+ 
+ struct s2mu106_fg_ro {
+ 	struct i2c_client *client;
+ 	struct power_supply *psy;
++	struct iio_channel *bat_thm;
++	struct delayed_work poll_work;
++	bool has_notified;
++	bool force_notify;
++	int last_present;
++	int last_cap;
++	int last_vbat_uv;
++	int last_temp;
+ };
+ 
+ static int s2mu106_fg_read_u16_le(struct i2c_client *client, u8 reg, u16 *out)
+@@ -102,17 +118,22 @@
+ 	return 0;
+ }
+ 
+-static int s2mu106_fg_get_cached_temp(struct i2c_client *client, int *temp)
++static int s2mu106_fg_get_bat_thm_temp(struct s2mu106_fg_ro *fg, int *temp)
+ {
+-	int val;
++	int ret, temp_mc;
+ 
+-	val = i2c_smbus_read_byte_data(client, S2MU106_REG_CACHED_TEMP);
+-	if (val < 0)
+-		return val;
+-	if (val == 0)
++	if (IS_ERR_OR_NULL(fg->bat_thm))
+ 		return -ENODATA;
+ 
+-	*temp = (int)((s8)(val & 0xff)) * 10;
++	ret = iio_read_channel_processed(fg->bat_thm, &temp_mc);
++	if (ret < 0)
++		return ret;
++
++	/* qcom-spmi-adc5 ADC5_AMUX_THM2_100K_PU returns milli-degC directly. */
++	*temp = temp_mc / 100;
++	if (*temp < S2MU106_TEMP_MIN_DECIC || *temp > S2MU106_TEMP_MAX_DECIC)
++		return -ERANGE;
++
+ 	return 0;
+ }
+ 
+@@ -144,7 +165,7 @@
+ 	case POWER_SUPPLY_PROP_CAPACITY:
+ 		return s2mu106_fg_get_capacity(fg->client, &val->intval);
+ 	case POWER_SUPPLY_PROP_TEMP:
+-		return s2mu106_fg_get_cached_temp(fg->client, &val->intval);
++		return s2mu106_fg_get_bat_thm_temp(fg, &val->intval);
+ 	default:
+ 		return -EINVAL;
+ 	}
+@@ -158,6 +179,68 @@
+ 	.get_property = s2mu106_fg_ro_get_property,
+ };
+ 
++static void s2mu106_fg_ro_poll_work(struct work_struct *work)
++{
++	struct s2mu106_fg_ro *fg =
++		container_of(work, struct s2mu106_fg_ro, poll_work.work);
++	u16 raw = 0;
++	int present = fg->last_present;
++	int cap = fg->last_cap;
++	int vbat_uv = fg->last_vbat_uv;
++	int temp = fg->last_temp;
++	bool changed = false;
++	bool temp_ok;
++
++	if (s2mu106_fg_read_u16_le(fg->client, S2MU106_REG_RVBAT, &raw) == 0) {
++		present = (raw != 0) ? 1 : 0;
++		vbat_uv = (int)(((u32)raw * 1000U) >> 13) * 1000;
++	}
++	(void)s2mu106_fg_get_capacity(fg->client, &cap);
++	temp_ok = (s2mu106_fg_get_bat_thm_temp(fg, &temp) == 0);
++
++	if (!fg->has_notified || fg->force_notify ||
++	    present != fg->last_present ||
++	    cap != fg->last_cap ||
++	    abs(vbat_uv - fg->last_vbat_uv) >= S2MU106_VBAT_NOTIFY_DELTA_UV ||
++	    (temp_ok && abs(temp - fg->last_temp) >= S2MU106_TEMP_NOTIFY_DELTA_DECIC)) {
++		changed = true;
++	}
++
++	if (changed) {
++		fg->has_notified = true;
++		fg->force_notify = false;
++		fg->last_present = present;
++		fg->last_cap = cap;
++		fg->last_vbat_uv = vbat_uv;
++		if (temp_ok)
++			fg->last_temp = temp;
++		power_supply_changed(fg->psy);
++	}
++
++	schedule_delayed_work(&fg->poll_work, S2MU106_POLL_INTERVAL_JIFFIES);
++}
++
++static int s2mu106_fg_ro_suspend(struct device *dev)
++{
++	struct s2mu106_fg_ro *fg = dev_get_drvdata(dev);
++
++	cancel_delayed_work_sync(&fg->poll_work);
++	return 0;
++}
++
++static int s2mu106_fg_ro_resume(struct device *dev)
++{
++	struct s2mu106_fg_ro *fg = dev_get_drvdata(dev);
++
++	fg->force_notify = true;
++	schedule_delayed_work(&fg->poll_work, 0);
++	return 0;
++}
++
++static SIMPLE_DEV_PM_OPS(s2mu106_fg_ro_pm_ops,
++			 s2mu106_fg_ro_suspend,
++			 s2mu106_fg_ro_resume);
++
+ static int s2mu106_fg_ro_probe(struct i2c_client *client)
+ {
+ 	struct power_supply_config psy_cfg = {};
+@@ -176,6 +259,17 @@
+ 		return -ENOMEM;
+ 
+ 	fg->client = client;
++	i2c_set_clientdata(client, fg);
++	INIT_DELAYED_WORK(&fg->poll_work, s2mu106_fg_ro_poll_work);
++
++	fg->bat_thm = devm_iio_channel_get(&client->dev, "bat_thm");
++	if (IS_ERR(fg->bat_thm)) {
++		dev_warn(&client->dev,
++			 "bat_thm IIO channel unavailable (%ld); TEMP disabled\n",
++			 PTR_ERR(fg->bat_thm));
++		fg->bat_thm = NULL;
++	}
++
+ 	psy_cfg.drv_data = fg;
+ 	psy_cfg.of_node = client->dev.of_node;
+ 
+@@ -184,12 +278,21 @@
+ 	if (IS_ERR(fg->psy))
+ 		return PTR_ERR(fg->psy);
+ 
++	schedule_delayed_work(&fg->poll_work, S2MU106_POLL_INTERVAL_JIFFIES);
++
+ 	dev_info(&client->dev,
+-		 "S2MU106 read-only FG registered (rvbat_raw=0x%04x)\n",
+-		 vbat_raw);
++		 "S2MU106 B5-A RO FG registered (rvbat_raw=0x%04x, bat_thm=%s)\n",
++		 vbat_raw, fg->bat_thm ? "ok" : "none");
+ 	return 0;
+ }
+ 
++static void s2mu106_fg_ro_remove(struct i2c_client *client)
++{
++	struct s2mu106_fg_ro *fg = i2c_get_clientdata(client);
++
++	cancel_delayed_work_sync(&fg->poll_work);
++}
++
+ static const struct of_device_id s2mu106_fg_ro_of_match[] = {
+ 	{ .compatible = "samsung,s2mu106-fuelgauge" },
+ 	{ }
+@@ -206,12 +309,14 @@
+ 	.driver = {
+ 		.name = "s2mu106-fg-ro",
+ 		.of_match_table = s2mu106_fg_ro_of_match,
++		.pm = &s2mu106_fg_ro_pm_ops,
+ 	},
+ 	.probe = s2mu106_fg_ro_probe,
++	.remove = s2mu106_fg_ro_remove,
+ 	.id_table = s2mu106_fg_ro_id,
+ };
+ module_i2c_driver(s2mu106_fg_ro_driver);
+ 
+ MODULE_AUTHOR("Khaje Core Integration");
+-MODULE_DESCRIPTION("Read-only S2MU106 fuel gauge telemetry driver (OpenPower B2)");
++MODULE_DESCRIPTION("Read-only S2MU106 FG + PM6125 bat_thm + dynamic poll (OpenPower B5-A)");
+ MODULE_LICENSE("GPL");
