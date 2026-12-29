@@ -1,14 +1,14 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Khaje Core Integration <khaje-core-integration@localhost>
-Date: Mon, 28 Dec 2026 22:51:00 -0600
+Date: Mon, 28 Dec 2026 22:56:00 -0600
 Subject: [PATCH] openpower-b5c4: expose read-only S2MU106 CHG_STATUS0,1,2,3,5 (P128)
 
 Adds chg_status_raw and chg_status_decoded sysfs RO attributes on the
 existing 0x3D s2mu106-mfd-ro client. STATUS4 (0x12) excluded (no Stock
 consumers). Strictly zero writes, zero IRQs, zero new Kconfig options.
 ---
---- a/drivers/mfd/s2mu106_mfd_ro.c	2026-12-28 22:50:35.484309079 -0600
-+++ b/drivers/mfd/s2mu106_mfd_ro.c	2026-12-28 22:50:35.484354558 -0600
+--- a/drivers/mfd/s2mu106_mfd_ro.c	2026-12-28 22:56:04.195919141 -0600
++++ b/drivers/mfd/s2mu106_mfd_ro.c	2026-12-28 22:56:04.180934526 -0600
 @@ -27,6 +27,18 @@
  #define S2MU106_REG_PMICID		0xF5
  #define S2MU106_REG_PMICID_MASK		0x0F
@@ -28,7 +28,7 @@ consumers). Strictly zero writes, zero IRQs, zero new Kconfig options.
  struct s2mu106_mfd_ro {
  	struct i2c_client *i2c;
  	struct mutex lock;
-@@ -89,11 +101,95 @@
+@@ -89,11 +101,93 @@
  }
  static DEVICE_ATTR_RO(ipint_mask_raw);
  
@@ -75,8 +75,7 @@ consumers). Strictly zero writes, zero IRQs, zero new Kconfig options.
 +	if (ret < 0)
 +		return ret;
 +	return sysfs_emit(buf,
-+			  "s0(0x0e)=0x%02x s1(0x0f)=0x%02x s2(0x10)=0x%02x s3(0x11)=0x%02x s5(0x13)=0x%02x
-+",
++			  "s0(0x0e)=0x%02x s1(0x0f)=0x%02x s2(0x10)=0x%02x s3(0x11)=0x%02x s5(0x13)=0x%02x\n",
 +			  st[0], st[1], st[2], st[3], st[4]);
 +}
 +static DEVICE_ATTR_RO(chg_status_raw);
@@ -104,8 +103,7 @@ consumers). Strictly zero writes, zero IRQs, zero new Kconfig options.
 +	 * header had a typo defining CHG_CV_STATUS_MASK as BIT(2)).
 +	 */
 +	return sysfs_emit(buf,
-+			  "chgin=%u wcin=%u fault=%u(%s) cv=%u restart=%u topoff=%u done=%u otg=%u tx=%u bat=%u det_bat=%u ivr=%u icr=%u
-+",
++			  "chgin=%u wcin=%u fault=%u(%s) cv=%u restart=%u topoff=%u done=%u otg=%u tx=%u bat=%u det_bat=%u ivr=%u icr=%u\n",
 +			  chgin, wcin, fault, s2mu106_chg_fault_str(fault),
 +			  (st[1] >> 3) & 1, (st[1] >> 2) & 1,
 +			  (st[1] >> 1) & 1, st[1] & 1,
