@@ -1,0 +1,220 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Khaje Core Integration <khaje-core-integration@localhost>
+Date: Mon, 28 Dec 2026 20:40:00 -0600
+Subject: [PATCH] openpower-b5c2: add read-only S2MU106 MFD identification core (IPINT excluded)
+
+Minimal read-only identification core derived from Samsung SM-A235M 4.19.157
+drivers/mfd/slsi/s2mu106/s2mu106_core.c (GPL-2.0) for Linux 6.6.163.
+
+- Strictly zero I2C writes.
+- Reads ONLY PMICID (0xF5) and IPINT_MASK (0x07).
+- Excludes IPINT (0x00) because non-clear-on-read cannot be proven without
+  the confidential Samsung datasheet.
+- Zero child MFD devices, zero dummy clients, zero IRQs claimed.
+- Zero conflict with s2mu106_fg_ro (0x3B).
+
+---
+--- a/drivers/mfd/Kconfig	2026-12-28 20:39:43.602991594 -0600
++++ b/drivers/mfd/Kconfig	2026-12-28 20:39:43.623084302 -0600
+@@ -2357,5 +2357,14 @@
+ 	  Additional drivers must be enabled in order to use the functionality
+ 	  of the device.
+ 
++config MFD_S2MU106_RO
++	tristate "Samsung S2MU106 read-only MFD identification core"
++	depends on I2C && OF
++	help
++	  Minimal read-only identification core for Samsung S2MU106 PMIC (0x3D)
++	  derived from SM-A235M 4.19.157. Performs zero register writes, registers
++	  no child drivers, and reads PMICID (0xF5) and IPINT_MASK (0x07) only
++	  (IPINT 0x00 excluded pending clear-on-read verification).
++
+ endmenu
+ endif
+--- a/drivers/mfd/Makefile	2026-12-28 20:39:43.606129063 -0600
++++ b/drivers/mfd/Makefile	2026-12-28 20:39:43.623180022 -0600
+@@ -282,3 +282,4 @@
+ 
+ obj-$(CONFIG_MFD_RSMU_I2C)	+= rsmu_i2c.o rsmu_core.o
+ obj-$(CONFIG_MFD_RSMU_SPI)	+= rsmu_spi.o rsmu_core.o
++obj-$(CONFIG_MFD_S2MU106_RO)	+= s2mu106_mfd_ro.o
+--- /dev/null	2026-12-28 16:29:49.024252630 -0600
++++ b/drivers/mfd/s2mu106_mfd_ro.c	2026-12-28 20:39:43.627316869 -0600
+@@ -0,0 +1,177 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/*
++ * s2mu106_mfd_ro.c - Minimal read-only identification core for Samsung S2MU106
++ *
++ * Derived from Samsung Electronics SM-A235M 4.19.157
++ *   drivers/mfd/slsi/s2mu106/s2mu106_core.c
++ *   include/linux/mfd/slsi/s2mu106/s2mu106.h
++ *
++ * Safety guarantees (P126):
++ * - Performs ZERO I2C writes.
++ * - Registers zero child MFD devices and creates zero dummy clients.
++ * - Claims zero IRQs.
++ * - Reads ONLY PMICID (0xF5) and IPINT_MASK (0x07).
++ *   IPINT (0x00) is intentionally excluded because non-clear-on-read semantics
++ *   cannot be proven without the confidential Samsung datasheet.
++ */
++
++#include <linux/i2c.h>
++#include <linux/module.h>
++#include <linux/mutex.h>
++#include <linux/of.h>
++#include <linux/pm.h>
++#include <linux/slab.h>
++#include <linux/sysfs.h>
++
++#define S2MU106_REG_IPINT_MASK		0x07
++#define S2MU106_REG_PMICID		0xF5
++#define S2MU106_REG_PMICID_MASK		0x0F
++
++struct s2mu106_mfd_ro {
++	struct i2c_client *i2c;
++	struct mutex lock;
++	u8 pmic_id;
++	u8 pmic_rev;
++	u8 pmic_ver;
++};
++
++static int s2mu106_ro_read_byte(struct s2mu106_mfd_ro *dev, u8 reg, u8 *val)
++{
++	int ret;
++
++	mutex_lock(&dev->lock);
++	ret = i2c_smbus_read_byte_data(dev->i2c, reg);
++	mutex_unlock(&dev->lock);
++	if (ret < 0)
++		return ret;
++
++	*val = (u8)ret;
++	return 0;
++}
++
++static ssize_t pmic_id_show(struct device *dev, struct device_attribute *attr,
++			    char *buf)
++{
++	struct s2mu106_mfd_ro *s2 = dev_get_drvdata(dev);
++
++	return sysfs_emit(buf, "0x%02x\n", s2->pmic_id);
++}
++static DEVICE_ATTR_RO(pmic_id);
++
++static ssize_t pmic_rev_show(struct device *dev, struct device_attribute *attr,
++			     char *buf)
++{
++	struct s2mu106_mfd_ro *s2 = dev_get_drvdata(dev);
++
++	return sysfs_emit(buf, "0x%x\n", s2->pmic_rev);
++}
++static DEVICE_ATTR_RO(pmic_rev);
++
++static ssize_t pmic_ver_show(struct device *dev, struct device_attribute *attr,
++			     char *buf)
++{
++	struct s2mu106_mfd_ro *s2 = dev_get_drvdata(dev);
++
++	return sysfs_emit(buf, "0x%x\n", s2->pmic_ver);
++}
++static DEVICE_ATTR_RO(pmic_ver);
++
++static ssize_t ipint_mask_raw_show(struct device *dev,
++				   struct device_attribute *attr, char *buf)
++{
++	struct s2mu106_mfd_ro *s2 = dev_get_drvdata(dev);
++	u8 val = 0;
++	int ret = s2mu106_ro_read_byte(s2, S2MU106_REG_IPINT_MASK, &val);
++
++	if (ret < 0)
++		return ret;
++	return sysfs_emit(buf, "0x%02x\n", val);
++}
++static DEVICE_ATTR_RO(ipint_mask_raw);
++
++static struct attribute *s2mu106_mfd_ro_attrs[] = {
++	&dev_attr_pmic_id.attr,
++	&dev_attr_pmic_rev.attr,
++	&dev_attr_pmic_ver.attr,
++	&dev_attr_ipint_mask_raw.attr,
++	NULL,
++};
++ATTRIBUTE_GROUPS(s2mu106_mfd_ro);
++
++static int s2mu106_mfd_ro_probe(struct i2c_client *i2c)
++{
++	struct s2mu106_mfd_ro *s2;
++	u8 id = 0, ipmask = 0;
++	int ret;
++
++	s2 = devm_kzalloc(&i2c->dev, sizeof(*s2), GFP_KERNEL);
++	if (!s2)
++		return -ENOMEM;
++
++	s2->i2c = i2c;
++	mutex_init(&s2->lock);
++	i2c_set_clientdata(i2c, s2);
++
++	ret = s2mu106_ro_read_byte(s2, S2MU106_REG_PMICID, &id);
++	if (ret < 0) {
++		dev_err(&i2c->dev, "failed to read PMICID (0xF5): %d\n", ret);
++		return ret;
++	}
++
++	s2->pmic_id = id;
++	s2->pmic_rev = (id & 0xF0) >> 4;
++	s2->pmic_ver = id & S2MU106_REG_PMICID_MASK;
++
++	(void)s2mu106_ro_read_byte(s2, S2MU106_REG_IPINT_MASK, &ipmask);
++
++	dev_info(&i2c->dev,
++		 "s2mu106-mfd-ro: PMICID=0x%02x (rev=0x%x ver=0x%x) MASK=0x%02x (RO, zero writes, IPINT excluded)\n",
++		 s2->pmic_id, s2->pmic_rev, s2->pmic_ver, ipmask);
++	return 0;
++}
++
++static void s2mu106_mfd_ro_remove(struct i2c_client *i2c)
++{
++}
++
++static int __maybe_unused s2mu106_mfd_ro_suspend(struct device *dev)
++{
++	return 0;
++}
++
++static int __maybe_unused s2mu106_mfd_ro_resume(struct device *dev)
++{
++	return 0;
++}
++
++static SIMPLE_DEV_PM_OPS(s2mu106_mfd_ro_pm_ops,
++			 s2mu106_mfd_ro_suspend, s2mu106_mfd_ro_resume);
++
++static const struct of_device_id s2mu106_mfd_ro_of_match[] = {
++	{ .compatible = "samsung,s2mu106mfd-ro" },
++	{ },
++};
++MODULE_DEVICE_TABLE(of, s2mu106_mfd_ro_of_match);
++
++static const struct i2c_device_id s2mu106_mfd_ro_id[] = {
++	{ "s2mu106mfd-ro", 0 },
++	{ },
++};
++MODULE_DEVICE_TABLE(i2c, s2mu106_mfd_ro_id);
++
++static struct i2c_driver s2mu106_mfd_ro_driver = {
++	.driver = {
++		.name = "s2mu106-mfd-ro",
++		.of_match_table = s2mu106_mfd_ro_of_match,
++		.dev_groups = s2mu106_mfd_ro_groups,
++		.pm = &s2mu106_mfd_ro_pm_ops,
++	},
++	.probe = s2mu106_mfd_ro_probe,
++	.remove = s2mu106_mfd_ro_remove,
++	.id_table = s2mu106_mfd_ro_id,
++};
++module_i2c_driver(s2mu106_mfd_ro_driver);
++
++MODULE_AUTHOR("Samsung Electronics / KhajeCore-A23 OpenPower");
++MODULE_DESCRIPTION("Samsung S2MU106 read-only MFD identification core");
++MODULE_LICENSE("GPL");
