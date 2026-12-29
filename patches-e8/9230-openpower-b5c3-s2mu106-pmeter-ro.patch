@@ -1,0 +1,295 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Khaje Core Integration <khaje-core-integration@localhost>
+Date: Mon, 28 Dec 2026 21:35:00 -0600
+Subject: [PATCH] openpower-b5c3: add read-only S2MU106 Power Meter telemetry (0x3E)
+
+Derived from Samsung SM-A235M 4.19.157 s2mu106_pmeter.c (GPL-2.0).
+Strictly zero I2C writes; reads only ADC result registers 0x12..0x29.
+---
+--- a/drivers/mfd/Kconfig	2026-12-28 21:34:47.871817698 -0600
++++ b/drivers/mfd/Kconfig	2026-12-28 21:34:47.871853122 -0600
+@@ -10,5 +10,15 @@
+ 	  no child drivers, and reads PMICID (0xF5) and IPINT_MASK (0x07) only
+ 	  (IPINT 0x00 excluded pending clear-on-read verification).
+ 
++config MFD_S2MU106_PMETER_RO
++	tristate "Samsung S2MU106 read-only Power Meter telemetry (0x3E)"
++	depends on I2C && OF
++	help
++	  Minimal strictly read-only telemetry driver for the Samsung S2MU106
++	  Power Meter ADC result registers (0x12..0x29) on I2C address 0x3E
++	  (shared with MUIC). Performs zero register writes, claims zero IRQs,
++	  never reads IPINT/PM_INT registers, and does not modify MUIC, AFC, or
++	  REQ_BOX_CO1/CO2 configuration.
++
+ endmenu
+ endif
+--- a/drivers/mfd/Makefile	2026-12-28 21:34:47.871881571 -0600
++++ b/drivers/mfd/Makefile	2026-12-28 21:34:47.871905673 -0600
+@@ -2,3 +2,4 @@
+ obj-$(CONFIG_MFD_RSMU_I2C)	+= rsmu_i2c.o rsmu_core.o
+ obj-$(CONFIG_MFD_RSMU_SPI)	+= rsmu_spi.o rsmu_core.o
+ obj-$(CONFIG_MFD_S2MU106_RO)	+= s2mu106_mfd_ro.o
++obj-$(CONFIG_MFD_S2MU106_PMETER_RO)	+= s2mu106_pmeter_ro.o
+--- /dev/null	2026-12-28 16:29:49.024252630 -0600
++++ b/drivers/mfd/s2mu106_pmeter_ro.c	2026-12-28 21:34:47.871937650 -0600
+@@ -0,0 +1,259 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/*
++ * s2mu106_pmeter_ro.c - Minimal read-only Power Meter telemetry for Samsung S2MU106
++ *
++ * Derived from Samsung Electronics SM-A235M 4.19.157
++ *   drivers/battery/charger/s2mu106_charger/s2mu106_pmeter.c
++ *   drivers/battery/charger/s2mu106_charger/s2mu106_pmeter.h
++ *
++ * Safety guarantees (OPENPOWER B5-C3 / P127 candidate):
++ * - Binds exclusively to unique compatible "samsung,s2mu106-pmeter-ro" on 0x3E.
++ * - Performs ZERO I2C register writes (does NOT touch REQ_BOX_CO1/CO2,
++ *   REQ_BOX_RR1/RR2, PM_CTRL1..4, CO_MASK1/2, or HYST_*).
++ * - Never reads IPINT (0x3D:0x00), AFC_INT/MUIC_INT (0x3E:0x00..0x02), or
++ *   PM_VALUP/PM_INT (0x3E:0x03..0x06) to avoid any clear-on-read risk.
++ * - Reads ONLY ADC result register pairs 0x12..0x29 (12 channels).
++ * - Claims zero IRQs, creates zero dummy clients, registers no power_supply.
++ * - Does not conflict with s2mu106_mfd_ro (0x3D) or s2mu106_fg_ro (0x3B).
++ */
++
++#include <linux/i2c.h>
++#include <linux/module.h>
++#include <linux/mutex.h>
++#include <linux/of.h>
++#include <linux/pm.h>
++#include <linux/slab.h>
++#include <linux/sysfs.h>
++
++enum s2mu106_pm_ro_chan {
++	PM_RO_VCHGIN = 0,
++	PM_RO_VWCIN,
++	PM_RO_VBYP,
++	PM_RO_VSYS,
++	PM_RO_VBAT,
++	PM_RO_VCC1,
++	PM_RO_VGPADC,
++	PM_RO_ICHGIN,
++	PM_RO_IWCIN,
++	PM_RO_VCC2,
++	PM_RO_IOTG,
++	PM_RO_ITX,
++	PM_RO_MAX,
++};
++
++struct s2mu106_pm_ro_desc {
++	const char *name;
++	u8 reg_val1;
++	u8 reg_val2;
++	int mul;
++	int div;
++	const char *unit;
++};
++
++static const struct s2mu106_pm_ro_desc s2mu106_pm_ro_chans[PM_RO_MAX] = {
++	[PM_RO_VCHGIN] = { "vchgin", 0x12, 0x13,   5,    1, "mV" },
++	[PM_RO_VWCIN]  = { "vwcin",  0x14, 0x15,   5,    1, "mV" },
++	[PM_RO_VBYP]   = { "vbyp",   0x16, 0x17,   5,    1, "mV" },
++	[PM_RO_VSYS]   = { "vsys",   0x18, 0x19,  25,   10, "mV" },
++	[PM_RO_VBAT]   = { "vbat",   0x1A, 0x1B,  25,   10, "mV" },
++	[PM_RO_VCC1]   = { "vcc1",   0x1C, 0x1D, 625, 1000, "mV" },
++	[PM_RO_VGPADC] = { "vgpadc", 0x1E, 0x1F,  10,    4, "mV" },
++	[PM_RO_ICHGIN] = { "ichgin", 0x20, 0x21,   1,    1, "mA" },
++	[PM_RO_IWCIN]  = { "iwcin",  0x22, 0x23,   1,    1, "mA" },
++	[PM_RO_VCC2]   = { "vcc2",   0x24, 0x25, 625, 1000, "mV" },
++	[PM_RO_IOTG]   = { "iotg",   0x26, 0x27,   1,    1, "mA" },
++	[PM_RO_ITX]    = { "itx",    0x28, 0x29,   1,    1, "mA" },
++};
++
++struct s2mu106_pmeter_ro {
++	struct i2c_client *i2c;
++	struct mutex lock;
++};
++
++static int s2mu106_pm_ro_read_raw(struct s2mu106_pmeter_ro *pm,
++				  enum s2mu106_pm_ro_chan ch,
++				  u16 *raw, u8 *b1, u8 *b2)
++{
++	const struct s2mu106_pm_ro_desc *d = &s2mu106_pm_ro_chans[ch];
++	int r1, r2;
++
++	mutex_lock(&pm->lock);
++	r1 = i2c_smbus_read_byte_data(pm->i2c, d->reg_val1);
++	if (r1 >= 0)
++		r2 = i2c_smbus_read_byte_data(pm->i2c, d->reg_val2);
++	else
++		r2 = r1;
++	mutex_unlock(&pm->lock);
++
++	if (r1 < 0)
++		return r1;
++	if (r2 < 0)
++		return r2;
++
++	if (b1)
++		*b1 = (u8)r1;
++	if (b2)
++		*b2 = (u8)r2;
++	*raw = (u16)(((r1 & 0xFF) << 4) | ((r2 & 0xFF) >> 4));
++	return 0;
++}
++
++static ssize_t snapshot_show(struct device *dev, struct device_attribute *attr,
++			     char *buf)
++{
++	struct s2mu106_pmeter_ro *pm = dev_get_drvdata(dev);
++	int i, len = 0;
++
++	for (i = 0; i < PM_RO_MAX; i++) {
++		const struct s2mu106_pm_ro_desc *d = &s2mu106_pm_ro_chans[i];
++		u16 raw = 0;
++		u8 b1 = 0, b2 = 0;
++		int ret = s2mu106_pm_ro_read_raw(pm, i, &raw, &b1, &b2);
++
++		if (ret < 0)
++			len += sysfs_emit_at(buf, len, "%s: err=%d\n", d->name, ret);
++		else
++			len += sysfs_emit_at(buf, len,
++					     "%s: raw=%u (0x%02x,0x%02x) val=%d %s\n",
++					     d->name, raw, b1, b2,
++					     (int)(((int)raw * d->mul) / d->div),
++					     d->unit);
++	}
++	return len;
++}
++static DEVICE_ATTR_RO(snapshot);
++
++static ssize_t vchgin_mv_show(struct device *dev, struct device_attribute *attr,
++			      char *buf)
++{
++	struct s2mu106_pmeter_ro *pm = dev_get_drvdata(dev);
++	u16 raw = 0;
++	int ret = s2mu106_pm_ro_read_raw(pm, PM_RO_VCHGIN, &raw, NULL, NULL);
++
++	if (ret < 0)
++		return ret;
++	return sysfs_emit(buf, "%d\n", (int)raw * 5);
++}
++static DEVICE_ATTR_RO(vchgin_mv);
++
++static ssize_t vsys_mv_show(struct device *dev, struct device_attribute *attr,
++			    char *buf)
++{
++	struct s2mu106_pmeter_ro *pm = dev_get_drvdata(dev);
++	u16 raw = 0;
++	int ret = s2mu106_pm_ro_read_raw(pm, PM_RO_VSYS, &raw, NULL, NULL);
++
++	if (ret < 0)
++		return ret;
++	return sysfs_emit(buf, "%d\n", ((int)raw * 25) / 10);
++}
++static DEVICE_ATTR_RO(vsys_mv);
++
++static ssize_t vbat_mv_show(struct device *dev, struct device_attribute *attr,
++			    char *buf)
++{
++	struct s2mu106_pmeter_ro *pm = dev_get_drvdata(dev);
++	u16 raw = 0;
++	int ret = s2mu106_pm_ro_read_raw(pm, PM_RO_VBAT, &raw, NULL, NULL);
++
++	if (ret < 0)
++		return ret;
++	return sysfs_emit(buf, "%d\n", ((int)raw * 25) / 10);
++}
++static DEVICE_ATTR_RO(vbat_mv);
++
++static ssize_t ichgin_ma_show(struct device *dev, struct device_attribute *attr,
++			      char *buf)
++{
++	struct s2mu106_pmeter_ro *pm = dev_get_drvdata(dev);
++	u16 raw = 0;
++	int ret = s2mu106_pm_ro_read_raw(pm, PM_RO_ICHGIN, &raw, NULL, NULL);
++
++	if (ret < 0)
++		return ret;
++	return sysfs_emit(buf, "%d\n", (int)raw);
++}
++static DEVICE_ATTR_RO(ichgin_ma);
++
++static struct attribute *s2mu106_pmeter_ro_attrs[] = {
++	&dev_attr_snapshot.attr,
++	&dev_attr_vchgin_mv.attr,
++	&dev_attr_vsys_mv.attr,
++	&dev_attr_vbat_mv.attr,
++	&dev_attr_ichgin_ma.attr,
++	NULL,
++};
++ATTRIBUTE_GROUPS(s2mu106_pmeter_ro);
++
++static int s2mu106_pmeter_ro_probe(struct i2c_client *i2c)
++{
++	struct s2mu106_pmeter_ro *pm;
++	u16 vchgin = 0, vsys = 0;
++	int ret;
++
++	pm = devm_kzalloc(&i2c->dev, sizeof(*pm), GFP_KERNEL);
++	if (!pm)
++		return -ENOMEM;
++
++	pm->i2c = i2c;
++	mutex_init(&pm->lock);
++	i2c_set_clientdata(i2c, pm);
++
++	ret = s2mu106_pm_ro_read_raw(pm, PM_RO_VCHGIN, &vchgin, NULL, NULL);
++	if (ret < 0) {
++		dev_err(&i2c->dev, "failed to read VCHGIN (0x12/0x13): %d\n", ret);
++		return ret;
++	}
++	(void)s2mu106_pm_ro_read_raw(pm, PM_RO_VSYS, &vsys, NULL, NULL);
++
++	dev_info(&i2c->dev,
++		 "s2mu106-pmeter-ro: bound at 0x%02x (RO, zero writes, no REQ_BOX init) VCHGIN=%dmV VSYS=%dmV\n",
++		 i2c->addr, (int)vchgin * 5, ((int)vsys * 25) / 10);
++	return 0;
++}
++
++static void s2mu106_pmeter_ro_remove(struct i2c_client *i2c)
++{
++}
++
++static int __maybe_unused s2mu106_pmeter_ro_suspend(struct device *dev)
++{
++	return 0;
++}
++
++static int __maybe_unused s2mu106_pmeter_ro_resume(struct device *dev)
++{
++	return 0;
++}
++
++static SIMPLE_DEV_PM_OPS(s2mu106_pmeter_ro_pm_ops,
++			 s2mu106_pmeter_ro_suspend, s2mu106_pmeter_ro_resume);
++
++static const struct of_device_id s2mu106_pmeter_ro_of_match[] = {
++	{ .compatible = "samsung,s2mu106-pmeter-ro" },
++	{ },
++};
++MODULE_DEVICE_TABLE(of, s2mu106_pmeter_ro_of_match);
++
++static const struct i2c_device_id s2mu106_pmeter_ro_id[] = {
++	{ "s2mu106-pmeter-ro", 0 },
++	{ },
++};
++MODULE_DEVICE_TABLE(i2c, s2mu106_pmeter_ro_id);
++
++static struct i2c_driver s2mu106_pmeter_ro_driver = {
++	.driver = {
++		.name = "s2mu106-pmeter-ro",
++		.of_match_table = s2mu106_pmeter_ro_of_match,
++		.dev_groups = s2mu106_pmeter_ro_groups,
++		.pm = &s2mu106_pmeter_ro_pm_ops,
++	},
++	.probe = s2mu106_pmeter_ro_probe,
++	.remove = s2mu106_pmeter_ro_remove,
++	.id_table = s2mu106_pmeter_ro_id,
++};
++module_i2c_driver(s2mu106_pmeter_ro_driver);
++
++MODULE_AUTHOR("Samsung Electronics / KhajeCore-A23 OpenPower");
++MODULE_DESCRIPTION("Samsung S2MU106 read-only Power Meter telemetry (0x3E)");
++MODULE_LICENSE("GPL");
