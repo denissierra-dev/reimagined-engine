@@ -1,0 +1,126 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Khaje Core Integration <khaje-core-integration@localhost>
+Date: Mon, 28 Dec 2026 22:51:00 -0600
+Subject: [PATCH] openpower-b5c4: expose read-only S2MU106 CHG_STATUS0,1,2,3,5 (P128)
+
+Adds chg_status_raw and chg_status_decoded sysfs RO attributes on the
+existing 0x3D s2mu106-mfd-ro client. STATUS4 (0x12) excluded (no Stock
+consumers). Strictly zero writes, zero IRQs, zero new Kconfig options.
+---
+--- a/drivers/mfd/s2mu106_mfd_ro.c	2026-12-28 22:50:35.484309079 -0600
++++ b/drivers/mfd/s2mu106_mfd_ro.c	2026-12-28 22:50:35.484354558 -0600
+@@ -27,6 +27,18 @@
+ #define S2MU106_REG_PMICID		0xF5
+ #define S2MU106_REG_PMICID_MASK		0x0F
+ 
++/*
++ * S2MU106 Charger live status registers (0x3D, strictly RO, P128).
++ * STATUS4 (0x12) is intentionally excluded because it has zero consumers in
++ * Samsung 4.19.157 s2mu106_charger.c.
++ * INT registers (0x00..0x03) and CTRL registers (0x18..0x30) are excluded.
++ */
++#define S2MU106_REG_CHG_STATUS0		0x0E
++#define S2MU106_REG_CHG_STATUS1		0x0F
++#define S2MU106_REG_CHG_STATUS2		0x10
++#define S2MU106_REG_CHG_STATUS3		0x11
++#define S2MU106_REG_CHG_STATUS5		0x13
++
+ struct s2mu106_mfd_ro {
+ 	struct i2c_client *i2c;
+ 	struct mutex lock;
+@@ -89,11 +101,95 @@
+ }
+ static DEVICE_ATTR_RO(ipint_mask_raw);
+ 
++static const char *s2mu106_chg_fault_str(u8 fault)
++{
++	switch (fault) {
++	case 0: return "NORMAL";
++	case 1: return "WD_SUSPEND";
++	case 2: return "WD_RST";
++	case 3: return "TSD";
++	case 4: return "TFB";
++	case 6: return "TO_PRE_CHARGE";
++	case 7: return "TO_FAST_CHARGE";
++	default: return "UNKNOWN";
++	}
++}
++
++static int s2mu106_ro_read_chg_status(struct s2mu106_mfd_ro *s2, u8 out[5])
++{
++	static const u8 regs[5] = {
++		S2MU106_REG_CHG_STATUS0,
++		S2MU106_REG_CHG_STATUS1,
++		S2MU106_REG_CHG_STATUS2,
++		S2MU106_REG_CHG_STATUS3,
++		S2MU106_REG_CHG_STATUS5,
++	};
++	int i, ret;
++
++	for (i = 0; i < 5; i++) {
++		ret = s2mu106_ro_read_byte(s2, regs[i], &out[i]);
++		if (ret < 0)
++			return ret;
++	}
++	return 0;
++}
++
++static ssize_t chg_status_raw_show(struct device *dev,
++				   struct device_attribute *attr, char *buf)
++{
++	struct s2mu106_mfd_ro *s2 = dev_get_drvdata(dev);
++	u8 st[5] = { 0 };
++	int ret = s2mu106_ro_read_chg_status(s2, st);
++
++	if (ret < 0)
++		return ret;
++	return sysfs_emit(buf,
++			  "s0(0x0e)=0x%02x s1(0x0f)=0x%02x s2(0x10)=0x%02x s3(0x11)=0x%02x s5(0x13)=0x%02x
++",
++			  st[0], st[1], st[2], st[3], st[4]);
++}
++static DEVICE_ATTR_RO(chg_status_raw);
++
++static ssize_t chg_status_decoded_show(struct device *dev,
++				       struct device_attribute *attr, char *buf)
++{
++	struct s2mu106_mfd_ro *s2 = dev_get_drvdata(dev);
++	u8 st[5] = { 0 };
++	u8 chgin, wcin, fault, bat, otg, tx;
++	int ret = s2mu106_ro_read_chg_status(s2, st);
++
++	if (ret < 0)
++		return ret;
++
++	chgin = st[0] & 0x07;
++	wcin = (st[0] >> 4) & 0x07;
++	fault = (st[1] >> 4) & 0x0F;
++	otg = (st[2] >> 6) & 0x03;
++	tx = (st[2] >> 4) & 0x03;
++	bat = (st[3] >> 1) & 0x07;
++
++	/*
++	 * Note: bit 3 is CV_STATUS per CHG_CV_STATUS_SHIFT=3 (Samsung 4.19
++	 * header had a typo defining CHG_CV_STATUS_MASK as BIT(2)).
++	 */
++	return sysfs_emit(buf,
++			  "chgin=%u wcin=%u fault=%u(%s) cv=%u restart=%u topoff=%u done=%u otg=%u tx=%u bat=%u det_bat=%u ivr=%u icr=%u
++",
++			  chgin, wcin, fault, s2mu106_chg_fault_str(fault),
++			  (st[1] >> 3) & 1, (st[1] >> 2) & 1,
++			  (st[1] >> 1) & 1, st[1] & 1,
++			  otg, tx, bat, st[3] & 1,
++			  (st[4] >> 3) & 1, (st[4] >> 2) & 1);
++}
++static DEVICE_ATTR_RO(chg_status_decoded);
++
+ static struct attribute *s2mu106_mfd_ro_attrs[] = {
+ 	&dev_attr_pmic_id.attr,
+ 	&dev_attr_pmic_rev.attr,
+ 	&dev_attr_pmic_ver.attr,
+ 	&dev_attr_ipint_mask_raw.attr,
++	&dev_attr_chg_status_raw.attr,
++	&dev_attr_chg_status_decoded.attr,
+ 	NULL,
+ };
+ ATTRIBUTE_GROUPS(s2mu106_mfd_ro);
